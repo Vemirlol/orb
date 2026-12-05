@@ -114,9 +114,10 @@ public final class CrystalBloomRenderer {
         int r = channel(hue[0] * vertex.r() * facet);
         int g = channel(hue[1] * vertex.g() * facet);
         int b = channel(hue[2] * vertex.b() * facet);
+        // DEBUG_QUADS is the vanilla POSITION_COLOR pipeline; mesh normals are retained
+        // in the geometry for the later lit-material pipeline, not submitted to this format.
         out.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
-            .setColor(r, g, b, 255)
-            .setNormal(pose, vertex.nx(), vertex.ny(), vertex.nz());
+            .setColor(r, g, b, 255);
     }
 
     /** Same six-stop hue wheel and smooth interpolation as crystalbloom.wgsl. */
