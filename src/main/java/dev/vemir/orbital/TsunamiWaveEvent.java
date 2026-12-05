@@ -16,15 +16,25 @@ public final class TsunamiWaveEvent {
     private final BlockPos target;
     private final TsunamiGeometry geometry;
     private int ageTicks;
+    private final int roarTick, crashTick, drainTick;
 
     public TsunamiWaveEvent(ServerLevel level, BlockPos target, double playerX, double playerZ, float seed) {
         this.level = level;
         this.target = target.immutable();
         this.geometry = new TsunamiGeometry(target.getX(), target.getY(), target.getZ(), playerX, playerZ, seed);
+        double arrival = geometry.playerArrival();
+        this.roarTick = Math.max(0, (int)Math.round((arrival - 4.0) * 20.0));
+        this.crashTick = Math.max(0, (int)Math.round(arrival * 20.0));
+        this.drainTick = Math.max(0, (int)Math.round((arrival + 9.0) * 20.0));
     }
 
     /** @return true while the 42-second wave timeline is active. */
     public boolean tick() {
+        if (ageTicks == 1) EventSounds.play(level, target, EventSounds.TSUNAMI_RUPTURE, 1.0F);
+        if (ageTicks == 30) EventSounds.play(level, target, EventSounds.TSUNAMI_RUMBLE, 0.9F);
+        if (ageTicks == roarTick) EventSounds.play(level, target, EventSounds.TSUNAMI_ROAR, 0.9F);
+        if (ageTicks == crashTick) EventSounds.play(level, target, EventSounds.TSUNAMI_CRASH, 1.0F);
+        if (ageTicks == drainTick) EventSounds.play(level, target, EventSounds.TSUNAMI_DRAIN, 0.9F);
         if (ageTicks % TICK_INTERVAL == 0) renderFront(ageTicks / 20.0);
         ageTicks++;
         return ageTicks <= Math.ceil(TsunamiGeometry.LENGTH * 20.0);

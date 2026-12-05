@@ -29,6 +29,10 @@ public final class CrystalBloomEvent {
     /** @return true while the event is active. */
     public boolean tick() {
         double time = ageTicks / 20.0;
+        if (ageTicks == 70) EventSounds.play(level, target, EventSounds.CRYSTAL_WAKE, 0.9F);
+        if (ageTicks == 152) EventSounds.play(level, target, EventSounds.CRYSTAL_BLOOM, 1.0F);
+        if (ageTicks == 280) EventSounds.play(level, target, EventSounds.CRYSTAL_RESONANCE, 0.9F);
+        if (ageTicks == 440) EventSounds.play(level, target, EventSounds.CRYSTAL_SHATTER, 1.0F);
         if (ageTicks % 4 == 0 && time < DETONATION) renderSpires(time);
         if (!shattered && time >= DETONATION) shatter();
         ageTicks++;

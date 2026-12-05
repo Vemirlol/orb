@@ -1,0 +1,155 @@
+{
+  "mothership_arrival": {
+    "subtitle": "subtitles.orbital_events.mothership_arrival",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/arrival",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_charge": {
+    "subtitle": "subtitles.orbital_events.mothership_charge",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/charge",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_fire": {
+    "subtitle": "subtitles.orbital_events.mothership_fire",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/fire",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_depart": {
+    "subtitle": "subtitles.orbital_events.mothership_depart",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/depart",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_approach": {
+    "subtitle": "subtitles.orbital_events.downfall_approach",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/approach",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_battery": {
+    "subtitle": "subtitles.orbital_events.downfall_battery",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/battery1",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_fall": {
+    "subtitle": "subtitles.orbital_events.downfall_fall",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/fall",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_vortex": {
+    "subtitle": "subtitles.orbital_events.downfall_vortex",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/vortex",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "crystal_wake": {
+    "subtitle": "subtitles.orbital_events.crystal_wake",
+    "sounds": [
+      {
+        "name": "orbital_events:crystalbloom/wake",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "crystal_bloom": {
+    "subtitle": "subtitles.orbital_events.crystal_bloom",
+    "sounds": [
+      {
+        "name": "orbital_events:crystalbloom/bloom",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "crystal_resonance": {
+    "subtitle": "subtitles.orbital_events.crystal_resonance",
+    "sounds": [
+      {
+        "name": "orbital_events:crystalbloom/resonance",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "crystal_shatter": {
+    "subtitle": "subtitles.orbital_events.crystal_shatter",
+    "sounds": [
+      {
+        "name": "orbital_events:crystalbloom/shatter",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "tsunami_rupture": {
+    "subtitle": "subtitles.orbital_events.tsunami_rupture",
+    "sounds": [
+      {
+        "name": "orbital_events:tsunami/rupture",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "tsunami_rumble": {
+    "subtitle": "subtitles.orbital_events.tsunami_rumble",
+    "sounds": [
+      {
+        "name": "orbital_events:tsunami/rumble",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "tsunami_roar": {
+    "subtitle": "subtitles.orbital_events.tsunami_roar",
+    "sounds": [
+      {
+        "name": "orbital_events:tsunami/roar_near",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "tsunami_crash": {
+    "subtitle": "subtitles.orbital_events.tsunami_crash",
+    "sounds": [
+      {
+        "name": "orbital_events:tsunami/crash",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "tsunami_drain": {
+    "subtitle": "subtitles.orbital_events.tsunami_drain",
+    "sounds": [
+      {
+        "name": "orbital_events:tsunami/drain",
+        "attenuation_distance": 256
+      }
+    ]
+  }
+}

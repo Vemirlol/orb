@@ -25,6 +25,10 @@ public final class MothershipEvent {
 
     public boolean tick() {
         double t = ageTicks / 20.0;
+        if (ageTicks == 60) EventSounds.play(level, target, EventSounds.MOTHERSHIP_ARRIVAL, 1.0F);
+        if (ageTicks == 120) EventSounds.play(level, target, EventSounds.MOTHERSHIP_CHARGE, 0.9F);
+        if (ageTicks == 164) EventSounds.play(level, target, EventSounds.MOTHERSHIP_FIRE, 1.0F);
+        if (ageTicks == 460) EventSounds.play(level, target, EventSounds.MOTHERSHIP_DEPART, 0.9F);
         if (ageTicks % 3 == 0 && t >= MothershipTimeline.ARRIVAL && t <= MothershipTimeline.END) {
             renderShip(t);
         }

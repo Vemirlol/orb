@@ -1,0 +1,50 @@
+package dev.vemir.orbital;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public final class EventSounds {
+    public static final DeferredRegister<SoundEvent> SOUNDS =
+        DeferredRegister.create(Registries.SOUND_EVENT, OrbitalEvents.MOD_ID);
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_ARRIVAL = register("mothership_arrival", "mothership/arrival");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_CHARGE = register("mothership_charge", "mothership/charge");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_FIRE = register("mothership_fire", "mothership/fire");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_DEPART = register("mothership_depart", "mothership/depart");
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_APPROACH = register("downfall_approach", "downfall/approach");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_BATTERY = register("downfall_battery", "downfall/battery1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_FALL = register("downfall_fall", "downfall/fall");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_VORTEX = register("downfall_vortex", "downfall/vortex");
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_WAKE = register("crystal_wake", "crystalbloom/wake");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_BLOOM = register("crystal_bloom", "crystalbloom/bloom");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_RESONANCE = register("crystal_resonance", "crystalbloom/resonance");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_SHATTER = register("crystal_shatter", "crystalbloom/shatter");
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> TSUNAMI_RUPTURE = register("tsunami_rupture", "tsunami/rupture");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TSUNAMI_RUMBLE = register("tsunami_rumble", "tsunami/rumble");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TSUNAMI_ROAR = register("tsunami_roar", "tsunami/roar_near");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TSUNAMI_CRASH = register("tsunami_crash", "tsunami/crash");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TSUNAMI_DRAIN = register("tsunami_drain", "tsunami/drain");
+
+    private EventSounds() {}
+
+    private static DeferredHolder<SoundEvent, SoundEvent> register(String id, String soundPath) {
+        ResourceLocation location = ResourceLocation.fromNamespaceAndPath(OrbitalEvents.MOD_ID, soundPath);
+        return SOUNDS.register(id, () -> SoundEvent.createVariableRangeEvent(location));
+    }
+
+    public static void play(ServerLevel level, BlockPos pos,
+                            DeferredHolder<SoundEvent, SoundEvent> sound, float volume) {
+        if (level.hasChunkAt(pos)) {
+            level.playSound(null, pos, sound.get(), SoundSource.AMBIENT, volume, 1.0F);
+        }
+    }
+}

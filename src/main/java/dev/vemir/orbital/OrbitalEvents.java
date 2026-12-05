@@ -26,6 +26,7 @@ public final class OrbitalEvents {
 
     public OrbitalEvents(IEventBus modBus, ModContainer container) {
         ITEMS.register(modBus);
+        EventSounds.SOUNDS.register(modBus);
         modBus.addListener(this::addCreative);
         StrikeController.register(modBus);
     }

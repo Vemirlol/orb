@@ -30,6 +30,10 @@ public final class DownfallEvent {
 
     public boolean tick() {
         double t = ageTicks / 20.0;
+        if (ageTicks == 1) EventSounds.play(level, target, EventSounds.DOWNFALL_APPROACH, 0.9F);
+        if (ageTicks == Math.round(DownfallTimeline.BATTERY_FIRE_START * 20.0)) EventSounds.play(level, target, EventSounds.DOWNFALL_BATTERY, 0.85F);
+        if (ageTicks == Math.round(DownfallTimeline.FALL_START * 20.0)) EventSounds.play(level, target, EventSounds.DOWNFALL_FALL, 1.0F);
+        if (ageTicks == Math.round(DownfallTimeline.BLACK_HOLE_OPEN * 20.0)) EventSounds.play(level, target, EventSounds.DOWNFALL_VORTEX, 1.0F);
         if (ageTicks % 4 == 0 && t < DownfallTimeline.SHIP_ROCKED) renderShip(t);
         if (ageTicks % 2 == 0 && t >= DownfallTimeline.BATTERY_FIRE_START && t <= DownfallTimeline.METEOR_SPLIT) renderBattery(t);
         if (ageTicks % 2 == 0 && DownfallTimeline.isFalling(t)) renderMeteor(t);
