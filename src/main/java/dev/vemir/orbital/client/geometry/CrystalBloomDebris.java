@@ -225,20 +225,16 @@ public final class CrystalBloomDebris {
     }
 
     private static double mh(int i, int seed, int k) {
-        int s = seed * 747_796_405 + (int)2_891_336_453L;
-        int shift = (s >>> 28) + 4;
-        int w = ((s >>> shift) ^ s) * 277_803_737;
-        int pcgSeed = (w >>> 22) ^ w;
-        int inner = k * 747_796_405 + (int)2_891_336_453L;
-        int innerShift = (inner >>> 28) + 4;
-        int innerWord = ((inner >>> innerShift) ^ inner) * 277_803_737;
-        int pcgK = (innerWord >>> 22) ^ innerWord;
-        int combined = pcgSeed ^ pcgK;
-        int finalS = combined * 747_796_405 + (int)2_891_336_453L;
-        int finalShift = (finalS >>> 28) + 4;
-        int finalWord = ((finalS >>> finalShift) ^ finalS) * 277_803_737;
-        int result = (finalWord >>> 22) ^ finalWord;
-        return Integer.toUnsignedLong(result) / 4294967296.0;
+        int inner = pcg(k);
+        int seeded = pcg(seed ^ inner);
+        return Integer.toUnsignedLong(pcg(i ^ seeded)) / 4294967296.0;
+    }
+
+    private static int pcg(int value) {
+        int state = value * 747_796_405 + (int)2_891_336_453L;
+        int shift = (state >>> 28) + 4;
+        int word = ((state >>> shift) ^ state) * 277_803_737;
+        return (word >>> 22) ^ word;
     }
 
     private static double bowlDepth(double radius) {
