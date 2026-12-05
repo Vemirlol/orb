@@ -63,7 +63,7 @@ tasks.register('decodeCrystalBloomAudio') {
             def soundName = encoded.name.substring(0, encoded.name.length() - '.ogg.b64'.length())
             def target = new File(outputDir, "assets/orbital_events/sounds/crystalbloom/${soundName}.ogg")
             target.parentFile.mkdirs()
-            byte[] decoded = java.util.Base64.decoder.decode(encoded.getText('UTF-8').trim())
+            byte[] decoded = java.util.Base64.decoder.decode(encoded.getText('UTF-8').replaceAll('\\s', ''))
             target.bytes = decoded
             if (target.length() == 0L) throw new GradleException("Empty original Crystal Bloom audio: ${soundName}")
         }
