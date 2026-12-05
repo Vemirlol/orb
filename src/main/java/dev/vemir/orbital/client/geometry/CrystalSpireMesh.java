@@ -135,6 +135,71 @@ public final class CrystalSpireMesh {
         return new Mesh(vertices, indexArray);
     }
 
+    public record PlaneSpec(double nx, double ny, double nz, double distance) {}
+
+    /**
+     * Builds one of the original broken spire chunks from the thirteen crystal
+     * planes plus its lower, upper and optional radial split planes.
+     * The returned vertices are relative to the chunk centre, in world axes.
+     */
+    public static Mesh buildPiece(List<PlaneSpec> sourcePlanes,
+                                  double e1x, double e1y, double e1z,
+                                  double ax, double ay, double az,
+                                  double e2x, double e2y, double e2z,
+                                  double centerX, double centerY, double centerZ) {
+        List<Plane> planes = new ArrayList<>(sourcePlanes.size());
+        for (PlaneSpec spec : sourcePlanes) {
+            if (spec.distance() < 1.0e6) {
+                planes.add(new Plane(new V(spec.nx(), spec.ny(), spec.nz()), spec.distance()));
+            }
+        }
+        List<V> localVertices = intersectHalfSpaces(planes);
+        if (localVertices.size() < 4) return new Mesh(List.of(), new int[0]);
+
+        V e1 = new V(e1x, e1y, e1z);
+        V axis = new V(ax, ay, az);
+        V e2 = new V(e2x, e2y, e2z);
+        List<Vertex> vertices = new ArrayList<>();
+        List<Integer> indices = new ArrayList<>();
+        for (Plane plane : planes) {
+            List<V> polygon = new ArrayList<>();
+            for (V point : localVertices) {
+                if (Math.abs(plane.normal().dot(point) - plane.distance()) < 2.0e-4) polygon.add(point);
+            }
+            if (polygon.size() < 3) continue;
+            V center = new V(0, 0, 0);
+            for (V point : polygon) center = center.add(point);
+            center = center.multiply(1.0 / polygon.size());
+            V normal = plane.normal().normalized();
+            V helper = Math.abs(normal.y()) > 0.9 ? new V(1, 0, 0) : new V(0, 1, 0);
+            V faceU = normal.cross(helper).normalized();
+            V faceV = normal.cross(faceU);
+            V finalCenter = center;
+            polygon.sort(Comparator.comparingDouble(point -> {
+                V delta = point.subtract(finalCenter);
+                return Math.atan2(delta.dot(faceV), delta.dot(faceU));
+            }));
+            V worldNormal = transform(normal, e1, axis, e2).normalized();
+            int first = vertices.size();
+            for (V point : polygon) {
+                V world = e1.multiply(point.x() - centerX)
+                    .add(axis.multiply(point.y() - centerY))
+                    .add(e2.multiply(point.z() - centerZ));
+                vertices.add(new Vertex((float)world.x(), (float)world.y(), (float)world.z(),
+                    (float)worldNormal.x(), (float)worldNormal.y(), (float)worldNormal.z(),
+                    0.94f, 0.94f, 0.94f, 1.0f));
+            }
+            for (int j = 1; j < polygon.size() - 1; j++) {
+                indices.add(first);
+                indices.add(first + j);
+                indices.add(first + j + 1);
+            }
+        }
+        int[] indexArray = new int[indices.size()];
+        for (int i = 0; i < indexArray.length; i++) indexArray[i] = indices.get(i);
+        return new Mesh(vertices, indexArray);
+    }
+
     private static List<V> intersectHalfSpaces(List<Plane> planes) {
         List<V> result = new ArrayList<>();
         for (int i = 0; i < planes.size(); i++) {
