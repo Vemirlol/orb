@@ -141,7 +141,7 @@ public final class CrystalBloomEvent {
             };
             float pitch = i == 5 ? 0.82F : (float)(0.94 + nextPlanRandom(randomState) * 0.14);
             cues.add(new SoundCue(spire.startsAt() - 0.7, targetX + spire.x(), targetY,
-                targetZ + spire.z(), sound, SoundSource.BLOCK, 4.0F, pitch, true));
+                targetZ + spire.z(), sound, SoundSource.BLOCKS, 4.0F, pitch, true));
         }
         cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, SoundSource.AMBIENT, 1.0F, 1.0F, false));
         cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, SoundSource.AMBIENT, 1.0F, 1.0F, false));
