@@ -443,20 +443,8 @@ public final class CrystalBloomEvent {
                 }
             }
         }
-        // One deterministic, persistent broken-spire ruin per selected chunk.
-        // These are placed as ordinary world blocks and are not tied to the client renderer.
-        int formationPart = formationPartForChunk(chunk);
-        if (part == formationPart) placeBrokenCrystalFormation(chunk);
     }
 
-    private int formationPartForChunk(ChunkPos chunk) {
-        double dx = chunk.getMinBlockX() + 8.0 - targetX;
-        double dz = chunk.getMinBlockZ() + 8.0 - targetZ;
-        double radius = Math.hypot(dx, dz);
-        return Math.max(0, Math.min(11, (int)(Math.max(0.0, radius - 35.0) / 200.0 * 12.0)));
-    }
-
-    private void placeBrokenCrystalFormation(ChunkPos chunk) {
         int minChunkX = chunk.getMinBlockX();
         int minChunkZ = chunk.getMinBlockZ();
         for (int index = 0; index < CrystalBloomGeometry.SPIRE_COUNT; index++) {
@@ -502,49 +490,6 @@ public final class CrystalBloomEvent {
                             ? Blocks.PURPLE_STAINED_GLASS.defaultBlockState()
                             : Blocks.AMETHYST_BLOCK.defaultBlockState();
                         level.setBlock(base, state, 3);
-                    }
-                }
-            }
-        }
-    }
-
-    /** Builds a jagged, tapered, persistent block shard lying or leaning on the terrain. */
-    private void placeBrokenCrystalShard(int startX, int startY, int startZ,
-                                         double dirX, double dirZ, double rise,
-                                         int length, double width, int key) {
-        double sideX = -dirZ;
-        double sideZ = dirX;
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int step = 0; step <= length; step++) {
-            double t = step / (double)length;
-            int cx = startX + (int)Math.round(dirX * step);
-            int cz = startZ + (int)Math.round(dirZ * step);
-            int cy = startY + (int)Math.round(rise * step);
-            double taper = Math.max(0.0, width * (1.0 - t) + 0.12);
-            int sideBlocks = taper > 0.88 && step < length - 1 ? 1 : 0;
-            for (int side = -sideBlocks; side <= sideBlocks; side++) {
-                int bx = cx + (int)Math.round(sideX * side);
-                int bz = cz + (int)Math.round(sideZ * side);
-                if (!level.hasChunkAt(new BlockPos(bx, startY, bz))) continue;
-                int terrainY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
-                int by = Math.max(cy, terrainY);
-                pos.set(bx, by, bz);
-                if (!level.isEmptyBlock(pos)) continue;
-
-                int material = Math.floorMod(step * 7 + side * 3 + key, 11);
-                BlockState block = material == 0 || material == 7
-                    ? Blocks.CALCITE.defaultBlockState()
-                    : material == 3 || material == 9
-                        ? Blocks.PURPLE_STAINED_GLASS.defaultBlockState()
-                        : Blocks.AMETHYST_BLOCK.defaultBlockState();
-                level.setBlock(pos, block, 3);
-
-                // Occasional raised splinters make the cross-section visibly broken, not a straight beam.
-                if (side == 0 && step > 1 && step < length - 1
-                    && Math.floorMod(step * 13 + key, 5) == 0) {
-                    pos.set(bx, by + 1, bz);
-                    if (level.isEmptyBlock(pos)) {
-                        level.setBlock(pos, Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
                     }
                 }
             }
