@@ -4,6 +4,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.vemir.orbital.CrystalBloomGeometry;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
+import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
+import net.minecraft.world.level.levelgen.Heightmap;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import dev.vemir.orbital.network.EventStateCache;
 import dev.vemir.orbital.network.EventSyncPayload;
 import net.minecraft.client.Minecraft;
@@ -27,6 +33,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
+    private static final ConcurrentHashMap<Integer, List<CrystalBloomDebris.Piece>> DEBRIS = new ConcurrentHashMap<>();
+
     private CrystalBloomRenderer() {}
 
     @SubscribeEvent
@@ -40,7 +48,7 @@ public final class CrystalBloomRenderer {
         if (!minecraft.level.dimension().location().toString().equals(state.dimension())) return;
 
         double age = minecraft.level.getGameTime() - state.startGameTime();
-        if (age < 0.0 || age >= state.durationTicks() / 20.0 || age >= 22.0) return;
+        if (age < 0.0 || age >= state.durationTicks() / 20.0) return;
 
         PoseStack poseStack = event.getPoseStack();
         if (poseStack == null) return;
@@ -51,6 +59,7 @@ public final class CrystalBloomRenderer {
         RenderType renderType = RenderType.debugQuads();
         VertexConsumer consumer = buffers.getBuffer(renderType);
 
+        if (age < 22.0) {
         for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
             double elapsed = age - spire.startsAt();
             if (elapsed <= 0.0) continue;
@@ -86,9 +95,80 @@ public final class CrystalBloomRenderer {
             writeMesh(consumer, poseStack.last(), mesh, hueColor(form.hue()));
             poseStack.popPose();
         }
+        } else {
+            renderDebris(minecraft, poseStack, consumer, state, age, camera.x, camera.y, camera.z);
+        }
 
         buffers.endBatch(renderType);
         poseStack.popPose();
+    }
+
+    /** Draws the original clipped crystal fragments through their ballistic flight and impact. */
+    private static void renderDebris(Minecraft minecraft, PoseStack poseStack, VertexConsumer consumer,
+                                     EventSyncPayload state, double age,
+                                     double cameraX, double cameraY, double cameraZ) {
+        List<CrystalBloomDebris.Piece> pieces =
+            DEBRIS.computeIfAbsent(state.shaderSeed(), CrystalBloomDebris::layout);
+        double elapsed = age - 22.0;
+        for (CrystalBloomDebris.Piece piece : pieces) {
+            if (elapsed < 0.0) continue;
+            double t = Math.min(elapsed, piece.flightTime());
+            double px = piece.x() + piece.vx() * t;
+            double py = piece.y() + piece.vy() * t - 11.0 * t * t;
+            double pz = piece.z() + piece.vz() * t;
+            double rotation = piece.spinRate() * t;
+
+            if (elapsed >= piece.flightTime()) {
+                double landingRadius = Math.hypot(piece.landingX(), piece.landingZ());
+                int groundY = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING,
+                    (int)Math.floor(state.targetX() + piece.landingX()),
+                    (int)Math.floor(state.targetZ() + piece.landingZ()));
+                double bowlDrop = landingRadius < 88.0
+                    ? 28.0 * Math.pow(1.0 - Math.pow(landingRadius / 88.0, 2.0), 0.75) : 0.0;
+                double dy = groundY - state.targetY() + bowlDrop;
+                double velocityY = piece.vy() + dy / piece.flightTime() - 22.0 * piece.flightTime();
+                double axisY = rotateAxisY(piece.axisX(), piece.axisY(), piece.axisZ(),
+                    piece.spinX(), piece.spinY(), piece.spinZ(), piece.spinRate() * piece.flightTime());
+                double halfExtent = 0.5 * 0.5 * (piece.length() * Math.abs(axisY)
+                    + 2.0 * piece.width() * Math.sqrt(Math.max(0.0, 1.0 - axisY * axisY)));
+                double wedge = Math.min(0.5 + 0.003 * Math.pow(piece.length() + piece.width(), 2.0),
+                    0.4 * halfExtent / Math.max(Math.abs(velocityY), 0.3));
+                double impact = Math.max(0.0, Math.min(1.0,
+                    (piece.restTime() - piece.flightTime()) / 0.15));
+                double driven = wedge * (1.0 - Math.pow(1.0 - impact, 3.0));
+                px += piece.vx() * driven;
+                py += (piece.vy() + dy / piece.flightTime() - 22.0 * piece.flightTime()) * driven + dy;
+                pz += piece.vz() * driven;
+                rotation = piece.spinRate() * piece.flightTime();
+            }
+
+            poseStack.pushPose();
+            poseStack.translate(state.targetX() + px - cameraX,
+                state.targetY() + py - cameraY,
+                state.targetZ() + pz - cameraZ);
+            poseStack.mulPose(new Quaternionf().rotationAxis((float)rotation,
+                new Vector3f((float)piece.spinX(), (float)piece.spinY(), (float)piece.spinZ())));
+            writeMesh(consumer, poseStack.last(), piece.mesh(), familyColor(piece.family()));
+            poseStack.popPose();
+        }
+    }
+
+    private static double rotateAxisY(double ax, double ay, double az,
+                                      double sx, double sy, double sz, double angle) {
+        double cosine = Math.cos(angle), sine = Math.sin(angle);
+        double dot = sx * ax + sy * ay + sz * az;
+        return ay * cosine + (sz * ax - sx * az) * sine + sy * dot * (1.0 - cosine);
+    }
+
+    private static float[] familyColor(int family) {
+        return switch (family) {
+            case 0 -> new float[] {0.58f, 0.32f, 1.0f};
+            case 1 -> new float[] {0.92f, 0.32f, 0.92f};
+            case 2 -> new float[] {1.0f, 0.5f, 0.75f};
+            case 3 -> new float[] {0.8f, 0.86f, 1.0f};
+            case 4 -> new float[] {0.3f, 0.8f, 1.0f};
+            default -> new float[] {0.32f, 0.38f, 1.0f};
+        };
     }
 
     private static void writeMesh(VertexConsumer out, PoseStack.Pose pose,
