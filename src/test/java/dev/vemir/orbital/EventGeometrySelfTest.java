@@ -6,7 +6,8 @@ import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
 import dev.vemir.orbital.client.geometry.CrystalBloomMotes;
 import dev.vemir.orbital.client.geometry.CrystalBloomGlitter;
-import dev.vemir.orbital.client.geometry.CrystalBloomStumps;\nimport dev.vemir.orbital.client.geometry.CrystalBloomShockwave;
+import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
+import dev.vemir.orbital.client.geometry.CrystalBloomShockwave;
 import dev.vemir.orbital.client.geometry.MothershipMesh;
 
 /** Dependency-free regression checks for the source-derived event geometry. */
