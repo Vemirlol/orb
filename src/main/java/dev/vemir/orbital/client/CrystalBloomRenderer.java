@@ -183,38 +183,44 @@ public final class CrystalBloomRenderer {
         if (dt <= 0.0 || dt >= 4.0) return;
         double t = Math.min(1.0, Math.max(0.0, dt / 2.5));
         double frontRadius = 170.0 * dt * (1.0 - 0.18 * t);
-        double width = 5.0;
-        double strength = Math.exp(-dt * 1.4) * 1.3;
+        double halfWidth = 10.0;
         int segments = 192;
+        int radialBands = 4;
+        double bandWidth = halfWidth * 2.0 / radialBands;
+        double fade = Math.exp(-dt * 1.4) * 1.3;
         for (int i = 0; i < segments; i++) {
             double a0 = i * Math.PI * 2.0 / segments;
             double a1 = (i + 1) * Math.PI * 2.0 / segments;
-            double mid = (a0 + a1) * 0.5;
-            double innerRadius = Math.max(0.0, frontRadius - width);
-            double outerRadius = frontRadius + width;
-            double x0 = state.targetX() + Math.cos(a0) * innerRadius;
-            double z0 = state.targetZ() + Math.sin(a0) * innerRadius;
-            double x1 = state.targetX() + Math.cos(a1) * innerRadius;
-            double z1 = state.targetZ() + Math.sin(a1) * innerRadius;
-            double x2 = state.targetX() + Math.cos(a1) * outerRadius;
-            double z2 = state.targetZ() + Math.sin(a1) * outerRadius;
-            double x3 = state.targetX() + Math.cos(a0) * outerRadius;
-            double z3 = state.targetZ() + Math.sin(a0) * outerRadius;
-            int y0 = shockGroundY(minecraft, x0, z0, state.targetY());
-            int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
-            int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
-            int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
-            float[] spectral = spectrum((float)(i / (double)segments * 6.0 + dt * 0.8));
-            double gaussian = 1.0;
-            float pulse = (float)(strength * gaussian);
-            // Source: mix((0.95, 0.9, 1.05), spectrum(...), 0.18) * front * 1.3
-            int red = channel((float)((0.95 * 0.82 + spectral[0] * 0.18) * pulse));
-            int green = channel((float)((0.90 * 0.82 + spectral[1] * 0.18) * pulse));
-            int blue = channel((float)((1.05 * 0.82 + spectral[2] * 0.18) * pulse));
-            shockVertex(out, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
-            shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
-            shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
-            shockVertex(out, x3-cameraX, y3+0.18-cameraY, z3-cameraZ, red, green, blue);
+            for (int band = 0; band < radialBands; band++) {
+                double offset = -halfWidth + (band + 0.5) * bandWidth;
+                double gaussian = Math.exp(-Math.pow(offset / 5.0, 2.0));
+                double innerRadius = Math.max(0.0,
+                    frontRadius - halfWidth + band * bandWidth);
+                double outerRadius = Math.max(0.0, frontRadius - halfWidth
+                    + (band + 1) * bandWidth);
+                double x0 = state.targetX() + Math.cos(a0) * innerRadius;
+                double z0 = state.targetZ() + Math.sin(a0) * innerRadius;
+                double x1 = state.targetX() + Math.cos(a1) * innerRadius;
+                double z1 = state.targetZ() + Math.sin(a1) * innerRadius;
+                double x2 = state.targetX() + Math.cos(a1) * outerRadius;
+                double z2 = state.targetZ() + Math.sin(a1) * outerRadius;
+                double x3 = state.targetX() + Math.cos(a0) * outerRadius;
+                double z3 = state.targetZ() + Math.sin(a0) * outerRadius;
+                int y0 = shockGroundY(minecraft, x0, z0, state.targetY());
+                int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
+                int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
+                int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
+                float[] spectral = spectrum((float)(i / (double)segments * 6.0 + dt * 0.8));
+                float pulse = (float)(fade * gaussian);
+                // Source: mix((0.95, 0.9, 1.05), spectrum(...), 0.18) * front * 1.3
+                int red = channel((float)((0.95 * 0.82 + spectral[0] * 0.18) * pulse));
+                int green = channel((float)((0.90 * 0.82 + spectral[1] * 0.18) * pulse));
+                int blue = channel((float)((1.05 * 0.82 + spectral[2] * 0.18) * pulse));
+                shockVertex(out, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
+                shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
+                shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
+                shockVertex(out, x3-cameraX, y3+0.18-cameraY, z3-cameraZ, red, green, blue);
+            }
         }
     }
 
