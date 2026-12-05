@@ -172,13 +172,13 @@ public final class CrystalBloomDebris {
         return faces;
     }
 
-    private static double breakHeight(int i, int seed, double height) {
+    public static double breakHeight(int i, int seed, double height) {
         if (i == 5) return 0.0;
         if (!(i < 6 || (i - 6) % 4 == 0 || mh(i, seed, 26) < 0.3)) return 0.0;
         return clamp(height * (0.06 + 0.14 * mh(i, seed, 18)), 6.0, 34.0);
     }
-    private static double breakTiltX(int i, int seed) { return Math.cos(mh(i, seed, 19) * TAU) * (0.25 + 0.55 * mh(i, seed, 20)); }
-    private static double breakTiltZ(int i, int seed) { return Math.sin(mh(i, seed, 19) * TAU) * (0.25 + 0.55 * mh(i, seed, 20)); }
+    public static double breakTiltX(int i, int seed) { return Math.cos(mh(i, seed, 19) * TAU) * (0.25 + 0.55 * mh(i, seed, 20)); }
+    public static double breakTiltZ(int i, int seed) { return Math.sin(mh(i, seed, 19) * TAU) * (0.25 + 0.55 * mh(i, seed, 20)); }
 
     private static double[] cutAt(int i, int k, int segments, double h0, double span, double radius, int seed) {
         double total = 0.0, at = 0.0;
