@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.UUID;
 
 public final class StrikeController {
-    private static Pending pending;
     private static final List<TsunamiWaveEvent> ACTIVE_TSUNAMIS = new ArrayList<>();
     private static final List<CrystalBloomEvent> ACTIVE_CRYSTAL_BLOOMS = new ArrayList<>();
     private static final List<MothershipEvent> ACTIVE_MOTHERSHIPS = new ArrayList<>();
@@ -28,13 +27,14 @@ public final class StrikeController {
     }
 
     public static boolean queue(ServerLevel level, BlockPos pos, StrikeType type, ServerPlayer player) {
-        if (isBusy()) return false;
-        pending = new Pending(level, pos.immutable(), type, player.getUUID(), 20 * 180);
+        CampaignData data = CampaignData.get(level.getServer());
+        if (isBusy(data)) return false;
+        data.queue(level, pos.immutable(), type, player.getUUID(), 20 * 180);
         return true;
     }
 
-    private static boolean isBusy() {
-        return pending != null
+    private static boolean isBusy(CampaignData data) {
+        return data.hasQueuedEvent()
             || !ACTIVE_TSUNAMIS.isEmpty()
             || !ACTIVE_CRYSTAL_BLOOMS.isEmpty()
             || !ACTIVE_MOTHERSHIPS.isEmpty()
@@ -42,12 +42,17 @@ public final class StrikeController {
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
-        if (pending != null) {
-            pending.ticks--;
-            if (pending.ticks <= 0) {
-                Pending p = pending;
-                pending = null;
-                if (p.level.getServer() != null && !p.level.isClientSide) execute(p);
+        var server = event.getServer();
+        CampaignData campaign = CampaignData.get(server);
+        if (campaign.hasQueuedEvent()) {
+            campaign.tickQueue();
+            if (campaign.ticksRemaining() <= 0) {
+                ServerLevel level = campaign.resolveLevel(server);
+                CampaignData.PendingEvent saved = campaign.takePending();
+                if (level != null && saved != null) {
+                    execute(new Pending(level, new BlockPos(saved.x(), saved.y(), saved.z()),
+                        saved.type(), saved.starter()));
+                }
             }
         }
         Iterator<TsunamiWaveEvent> waves = ACTIVE_TSUNAMIS.iterator();
@@ -135,14 +140,12 @@ public final class StrikeController {
         final BlockPos pos;
         final StrikeType type;
         final UUID starter;
-        int ticks;
 
-        Pending(ServerLevel level, BlockPos pos, StrikeType type, UUID starter, int ticks) {
+        Pending(ServerLevel level, BlockPos pos, StrikeType type, UUID starter) {
             this.level = level;
             this.pos = pos;
             this.type = type;
             this.starter = starter;
-            this.ticks = ticks;
         }
     }
 }
