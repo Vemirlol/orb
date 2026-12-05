@@ -18,6 +18,8 @@ public final class StrikeController {
     private static Pending pending;
     private static final List<TsunamiWaveEvent> ACTIVE_TSUNAMIS = new ArrayList<>();
     private static final List<CrystalBloomEvent> ACTIVE_CRYSTAL_BLOOMS = new ArrayList<>();
+    private static final List<MothershipEvent> ACTIVE_MOTHERSHIPS = new ArrayList<>();
+    private static final List<DownfallEvent> ACTIVE_DOWNFALLS = new ArrayList<>();
 
     private StrikeController() {}
 
@@ -48,12 +50,20 @@ public final class StrikeController {
         while (blooms.hasNext()) {
             if (!blooms.next().tick()) blooms.remove();
         }
+        Iterator<MothershipEvent> motherships = ACTIVE_MOTHERSHIPS.iterator();
+        while (motherships.hasNext()) {
+            if (!motherships.next().tick()) motherships.remove();
+        }
+        Iterator<DownfallEvent> downfalls = ACTIVE_DOWNFALLS.iterator();
+        while (downfalls.hasNext()) {
+            if (!downfalls.next().tick()) downfalls.remove();
+        }
     }
 
     private static void execute(Pending p) {
         switch (p.type) {
-            case MOTHERSHIP -> mothership(p.level, p.pos);
-            case DOWNFALL -> downfall(p.level, p.pos);
+            case MOTHERSHIP -> startMothership(p);
+            case DOWNFALL -> startDownfall(p);
             case CRYSTAL_BLOOM -> startCrystalBloom(p);
             case TSUNAMI -> startTsunami(p);
         }
@@ -76,21 +86,18 @@ public final class StrikeController {
         return level.setBlock(pos, state, 3);
     }
 
-    private static void mothership(ServerLevel level, BlockPos center) {
-        int top = Math.min(level.getMaxBuildHeight() - 2, center.getY() + 80);
-        for (int y = top; y > level.getMinBuildHeight(); y -= 1) {
-            BlockPos at = new BlockPos(center.getX(), y, center.getZ());
-            if (level.hasChunkAt(at))
-                level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
-                    at.getX() + .5, y, at.getZ() + .5, 3, .15, .2, .15, .01);
-        }
-        crater(level, center, 14, 7, Blocks.MAGMA_BLOCK.defaultBlockState());
+    private static void startMothership(Pending p) {
+        ServerPlayer player = p.level.getServer().getPlayerList().getPlayer(p.starter);
+        double px = player == null ? p.pos.getX() + 400.0 : player.getX();
+        double pz = player == null ? p.pos.getZ() : player.getZ();
+        ACTIVE_MOTHERSHIPS.add(new MothershipEvent(p.level, p.pos, px, pz));
     }
 
-    private static void downfall(ServerLevel level, BlockPos center) {
-        crater(level, center, 18, 10, Blocks.BLACKSTONE.defaultBlockState());
-        level.explode(null, center.getX() + .5, center.getY() + 2,
-            center.getZ() + .5, 5.5f, Level.ExplosionInteraction.NONE);
+    private static void startDownfall(Pending p) {
+        ServerPlayer player = p.level.getServer().getPlayerList().getPlayer(p.starter);
+        double px = player == null ? p.pos.getX() + 400.0 : player.getX();
+        double pz = player == null ? p.pos.getZ() : player.getZ();
+        ACTIVE_DOWNFALLS.add(new DownfallEvent(p.level, p.pos, px, pz));
     }
 
     private static void startCrystalBloom(Pending p) {
