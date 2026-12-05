@@ -12,6 +12,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
+import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,6 +31,8 @@ public final class CrystalBloomEvent {
     private final ServerLevel level;
     private final BlockPos target;
     private final List<TerrainStep> terrainSteps;
+    private final List<CrystalBloomDebris.Piece> landedPieces;
+    private int nextLandedPiece;
     private final double targetX, targetY, targetZ;
     private final int shaderSeed;
     private int ageTicks;
@@ -44,6 +48,8 @@ public final class CrystalBloomEvent {
         this.targetZ = targetZ;
         this.shaderSeed = seed;
         this.terrainSteps = buildTerrainSteps();
+        this.landedPieces = CrystalBloomDebris.layout(seed).stream()
+            .sorted(Comparator.comparingDouble(CrystalBloomDebris.Piece::restTime)).toList();
     }
 
     /** @return true while the event or its staged crater is still active. */
@@ -71,8 +77,17 @@ public final class CrystalBloomEvent {
             else if (step.chunk() != null) digChunk(step.chunk());
             else digFissureSegment(step.fissureIndex(), step.radius());
         }
+        // Original cb_landed: each clipped flying shard becomes a permanent block shell
+        // at its computed rest pose. Keep this staged so a burst cannot monopolize a tick.
+        for (int i = 0; i < 2 && nextLandedPiece < landedPieces.size(); i++) {
+            CrystalBloomDebris.Piece piece = landedPieces.get(nextLandedPiece);
+            if (DETONATION + piece.restTime() > time) break;
+            buildLandedPiece(piece, nextLandedPiece);
+            nextLandedPiece++;
+        }
         ageTicks++;
-        return ageTicks < 60 * 20 || nextTerrainStep < terrainSteps.size();
+        return ageTicks < 60 * 20 || nextTerrainStep < terrainSteps.size()
+            || nextLandedPiece < landedPieces.size();
     }
 
     private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius, int spireIndex, int spireHalf, int skySlice, int frostPart) {}
@@ -445,6 +460,111 @@ public final class CrystalBloomEvent {
         }
     }
 
+
+    /**
+     * Port of cb_draped_blocks: voxelizes the very same convex fragment planes
+     * used by the client flight mesh. Only the one-block outer shell is built;
+     * the source does not leave a solid opaque cuboid.
+     */
+    private void buildLandedPiece(CrystalBloomDebris.Piece piece, int ordinal) {
+        double reach = (0.62 * piece.length() + 1.1 * piece.width() + 2.0) * 0.5 + 1.0;
+        int x0 = (int)Math.floor(targetX + piece.restX() - reach);
+        int x1 = (int)Math.ceil(targetX + piece.restX() + reach);
+        int z0 = (int)Math.floor(targetZ + piece.restZ() - reach);
+        int z1 = (int)Math.ceil(targetZ + piece.restZ() + reach);
+        int baseY = target.getY();
+        int seed = shaderSeed ^ ordinal * 0x9e37;
+        String[] palette = landedPalette(piece.family());
+
+        for (int z = z0; z <= z1; z++) {
+            for (int x = x0; x <= x1; x++) {
+                if (!level.hasChunkAt(new BlockPos(x, baseY, z))) continue;
+                double fx = x + 0.5 - targetX;
+                double fz = z + 0.5 - targetZ;
+                double[] span = verticalSpan(piece.restPlanes(), fx, fz);
+                if (span == null) continue;
+
+                double ground = -bowlDepth(Math.hypot(fx, fz));
+                int lo = Math.max(0, (int)Math.ceil(span[0] - ground - 0.5));
+                int hi = (int)Math.floor(span[1] - ground - 0.5);
+                if (hi < lo) continue;
+                double patchNoise = CrystalBloomGeometry.terrainNoise(
+                    fx + targetX, fz + targetZ, 3.0, seed ^ 0x540);
+
+                for (int y = lo; y <= hi; y++) {
+                    double fy = ground + y + 0.5;
+                    double side = Double.POSITIVE_INFINITY;
+                    for (CrystalSpireMesh.PlaneSpec plane : piece.restPlanes()) {
+                        double n = Math.max(Math.abs(plane.nx()),
+                            Math.max(Math.abs(plane.ny()), Math.abs(plane.nz())));
+                        side = Math.min(side, plane.distance()
+                            - plane.nx() * fx - plane.ny() * fy - plane.nz() * fz - n);
+                    }
+                    if (side >= 0.0) continue;
+
+                    int blockY = baseY + y;
+                    if (blockY < level.getMinBuildHeight() || blockY >= level.getMaxBuildHeight()) continue;
+                    BlockPos pos = new BlockPos(x, blockY, z);
+                    BlockState old = level.getBlockState(pos);
+                    if (old.hasBlockEntity() || (!old.isAir() && !old.canBeReplaced())) continue;
+
+                    String block = patchNoise > 0.72 && (y + (x ^ z)) % 3 != 0
+                        ? palette[2] : ((y ^ x ^ z) % 4 == 0 ? palette[1] : palette[0]);
+                    level.setBlock(pos, landedBlock(block), 3);
+                }
+            }
+        }
+    }
+
+    private static double[] verticalSpan(List<CrystalSpireMesh.PlaneSpec> planes, double x, double z) {
+        double low = -1.0e9, high = 1.0e9;
+        for (CrystalSpireMesh.PlaneSpec plane : planes) {
+            double numerator = plane.distance() - plane.nx() * x - plane.nz() * z;
+            if (Math.abs(plane.ny()) < 1.0e-9) {
+                if (numerator < 0.0) return null;
+                continue;
+            }
+            double y = numerator / plane.ny();
+            if (plane.ny() < 0.0) low = Math.max(low, y);
+            else high = Math.min(high, y);
+        }
+        return low <= high ? new double[]{low, high} : null;
+    }
+
+    private static double bowlDepth(double radius) {
+        return radius < 88.0
+            ? 28.0 * Math.pow(1.0 - (radius / 88.0) * (radius / 88.0), 0.75) : 0.0;
+    }
+
+    private static String[] landedPalette(int family) {
+        return switch (family) {
+            case 0 -> new String[]{"minecraft:amethyst_block", "minecraft:purple_stained_glass", "minecraft:tinted_glass"};
+            case 1 -> new String[]{"minecraft:amethyst_block", "minecraft:magenta_stained_glass", "minecraft:purple_stained_glass"};
+            case 2 -> new String[]{"minecraft:calcite", "minecraft:pink_stained_glass", "minecraft:magenta_stained_glass"};
+            case 3 -> new String[]{"minecraft:quartz_block", "minecraft:light_gray_stained_glass", "minecraft:light_blue_stained_glass"};
+            case 4 -> new String[]{"minecraft:packed_ice", "minecraft:cyan_stained_glass", "minecraft:light_blue_stained_glass"};
+            default -> new String[]{"minecraft:blue_ice", "minecraft:blue_stained_glass", "minecraft:tinted_glass"};
+        };
+    }
+
+    private static BlockState landedBlock(String id) {
+        return switch (id) {
+            case "minecraft:amethyst_block" -> Blocks.AMETHYST_BLOCK.defaultBlockState();
+            case "minecraft:purple_stained_glass" -> Blocks.PURPLE_STAINED_GLASS.defaultBlockState();
+            case "minecraft:tinted_glass" -> Blocks.TINTED_GLASS.defaultBlockState();
+            case "minecraft:magenta_stained_glass" -> Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
+            case "minecraft:pink_stained_glass" -> Blocks.PINK_STAINED_GLASS.defaultBlockState();
+            case "minecraft:calcite" -> Blocks.CALCITE.defaultBlockState();
+            case "minecraft:quartz_block" -> Blocks.QUARTZ_BLOCK.defaultBlockState();
+            case "minecraft:light_gray_stained_glass" -> Blocks.LIGHT_GRAY_STAINED_GLASS.defaultBlockState();
+            case "minecraft:light_blue_stained_glass" -> Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
+            case "minecraft:packed_ice" -> Blocks.PACKED_ICE.defaultBlockState();
+            case "minecraft:cyan_stained_glass" -> Blocks.CYAN_STAINED_GLASS.defaultBlockState();
+            case "minecraft:blue_ice" -> Blocks.BLUE_ICE.defaultBlockState();
+            case "minecraft:blue_stained_glass" -> Blocks.BLUE_STAINED_GLASS.defaultBlockState();
+            default -> Blocks.AMETHYST_BLOCK.defaultBlockState();
+        };
+    }
 
     private static double smoothstep(double a, double b, double value) {
         double t = Math.max(0.0, Math.min(1.0, (value - a) / (b - a)));
