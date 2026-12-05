@@ -17,6 +17,7 @@ import java.util.UUID;
 public final class StrikeController {
     private static Pending pending;
     private static final List<TsunamiWaveEvent> ACTIVE_TSUNAMIS = new ArrayList<>();
+    private static final List<CrystalBloomEvent> ACTIVE_CRYSTAL_BLOOMS = new ArrayList<>();
 
     private StrikeController() {}
 
@@ -43,13 +44,17 @@ public final class StrikeController {
         while (waves.hasNext()) {
             if (!waves.next().tick()) waves.remove();
         }
+        Iterator<CrystalBloomEvent> blooms = ACTIVE_CRYSTAL_BLOOMS.iterator();
+        while (blooms.hasNext()) {
+            if (!blooms.next().tick()) blooms.remove();
+        }
     }
 
     private static void execute(Pending p) {
         switch (p.type) {
             case MOTHERSHIP -> mothership(p.level, p.pos);
             case DOWNFALL -> downfall(p.level, p.pos);
-            case CRYSTAL_BLOOM -> crystalBloom(p.level, p.pos);
+            case CRYSTAL_BLOOM -> startCrystalBloom(p);
             case TSUNAMI -> startTsunami(p);
         }
     }
@@ -88,25 +93,9 @@ public final class StrikeController {
             center.getZ() + .5, 5.5f, Level.ExplosionInteraction.NONE);
     }
 
-    private static void crystalBloom(ServerLevel level, BlockPos center) {
-        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(
-            center.getX() * 31 ^ center.getZ() * 17 ^ center.getY())) {
-            int x = center.getX() + (int) Math.round(spire.x());
-            int z = center.getZ() + (int) Math.round(spire.z());
-            BlockPos base = new BlockPos(x, center.getY(), z);
-            if (!level.hasChunkAt(base)) continue;
-            if (level.getBlockState(base).isAir() || level.getBlockState(base).canBeReplaced()) {
-                int h = Math.max(2, Math.min(7, (int) Math.round(spire.height() / 45.0)));
-                for (int y = 0; y < h; y++) {
-                    BlockPos at = base.above(y);
-                    if (!level.hasChunkAt(at)) break;
-                    if (!level.getBlockState(at).isAir() && !level.getBlockState(at).canBeReplaced()) break;
-                    level.setBlock(at, (y % 3 == 0 ? Blocks.AMETHYST_BLOCK : Blocks.CALCITE).defaultBlockState(), 3);
-                }
-                level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
-                    x + .5, center.getY() + h, z + .5, 8, 1.2, 2.0, 1.2, .05);
-            }
-        }
+    private static void startCrystalBloom(Pending p) {
+        int seed = p.pos.getX() * 31 ^ p.pos.getZ() * 17 ^ p.pos.getY();
+        ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos, seed));
     }
 
     private static void crater(ServerLevel level, BlockPos center, int radius, int depth, BlockState floor) {
