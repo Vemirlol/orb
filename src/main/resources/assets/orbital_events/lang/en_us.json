@@ -11,13 +11,18 @@
   "subtitles.orbital_events.downfall_battery": "The vessel's batteries fire",
   "subtitles.orbital_events.downfall_fall": "A meteor begins to fall",
   "subtitles.orbital_events.downfall_vortex": "A vortex opens",
-  "subtitles.orbital_events.crystal_wake": "Crystals begin to awaken",
-  "subtitles.orbital_events.crystal_bloom": "Crystals erupt from the ground",
-  "subtitles.orbital_events.crystal_resonance": "Crystals resonate",
-  "subtitles.orbital_events.crystal_shatter": "Crystals shatter",
+  "subtitles.orbital_events.crystal_wake": "Crystal Bloom: wake",
+  "subtitles.orbital_events.crystal_bloom": "Crystal Bloom: bloom",
+  "subtitles.orbital_events.crystal_resonance": "Crystal Bloom: resonance",
+  "subtitles.orbital_events.crystal_shatter": "Crystal Bloom: shatter",
   "subtitles.orbital_events.tsunami_rupture": "The ground ruptures",
   "subtitles.orbital_events.tsunami_rumble": "A distant wave rumbles",
   "subtitles.orbital_events.tsunami_roar": "A colossal wave roars",
   "subtitles.orbital_events.tsunami_crash": "A colossal wave crashes",
-  "subtitles.orbital_events.tsunami_drain": "The flood begins to drain"
+  "subtitles.orbital_events.tsunami_drain": "The flood begins to drain",
+  "subtitles.orbital_events.crystal_punch1": "Crystal Bloom: punch1",
+  "subtitles.orbital_events.crystal_punch2": "Crystal Bloom: punch2",
+  "subtitles.orbital_events.crystal_punch3": "Crystal Bloom: punch3",
+  "subtitles.orbital_events.crystal_tinkle": "Crystal Bloom: tinkle",
+  "subtitles.orbital_events.crystal_after": "Crystal Bloom: after"
 }
