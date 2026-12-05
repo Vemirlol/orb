@@ -22,6 +22,7 @@ public final class CrystalBloomDebris {
                         double vx, double vy, double vz,
                         double flightTime, double restTime,
                         double spinX, double spinY, double spinZ, double spinRate,
+                        double axisX, double axisY, double axisZ,
                         double length, double width, int family,
                         double landingX, double landingZ) {}
 
@@ -138,7 +139,7 @@ public final class CrystalBloomDebris {
                     if (mesh.triangleCount() == 0) continue;
                     out.add(new Piece(pieceIndex, mesh, centerX, centerY, centerZ,
                         outX * vh, vy, outZ * vh, flight, rest,
-                        spin.x(), spin.y(), spin.z(), rate, len, width,
+                        spin.x(), spin.y(), spin.z(), rate, axis.x(), axis.y(), axis.z(), len, width,
                         CrystalBloomGeometry.family(form.hue()), landingX, landingZ));
                 }
             }
