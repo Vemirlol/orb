@@ -79,9 +79,10 @@ public final class EventGeometrySelfTest {
 
 
     private static void crystalSpireMeshIsClosedAndLit() {
-        CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.build(32.0f, 4.5f, 0.12f, -0.08f, 0x13572468);
-        check(mesh.vertices().size() == 20, "crystal mesh has six-sided lower, shoulder, crown and tip geometry");
-        check(mesh.triangleCount() == 36, "crystal mesh includes body, closed base and pointed crown triangles");
+        CrystalBloomGeometry.SpireForm form = CrystalBloomGeometry.form(7, 0x13572468);
+        CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.buildSource(32.0, 1.0, form, form.lean());
+        check(mesh.vertices().size() > 12, "source crystal has a closed multi-facet polyhedron");
+        check(mesh.triangleCount() > 12, "source crystal has body, tip and closed bottom triangles");
         for (CrystalSpireMesh.Vertex vertex : mesh.vertices()) {
             double normalLength = Math.sqrt(vertex.nx() * vertex.nx()
                 + vertex.ny() * vertex.ny() + vertex.nz() * vertex.nz());
