@@ -1,0 +1,55 @@
+/*
+ * Tsunami kinematics ported from Orbital Laser (MIT, Copyright (c) 2026 Stink-O).
+ * The original event uses a GPU water surface and a separate staged terrain aftermath.
+ * This NeoForge class currently ports the moving surface's timing/shape as server particles only.
+ */
+package dev.vemir.orbital;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+
+public final class TsunamiWaveEvent {
+    private static final int WIDTH_SAMPLES = 17;
+    private static final int TICK_INTERVAL = 2;
+    private final ServerLevel level;
+    private final BlockPos target;
+    private final TsunamiGeometry geometry;
+    private int ageTicks;
+
+    public TsunamiWaveEvent(ServerLevel level, BlockPos target, double playerX, double playerZ, float seed) {
+        this.level = level;
+        this.target = target.immutable();
+        this.geometry = new TsunamiGeometry(target.getX(), target.getY(), target.getZ(), playerX, playerZ, seed);
+    }
+
+    /** @return true while the 42-second wave timeline is active. */
+    public boolean tick() {
+        if (ageTicks % TICK_INTERVAL == 0) renderFront(ageTicks / 20.0);
+        ageTicks++;
+        return ageTicks <= Math.ceil(TsunamiGeometry.LENGTH * 20.0);
+    }
+
+    private void renderFront(double time) {
+        double s = TsunamiGeometry.front(time);
+        for (int i = 0; i < WIDTH_SAMPLES; i++) {
+            double u = -TsunamiGeometry.HALF_WIDTH
+                + (2.0 * TsunamiGeometry.HALF_WIDTH * i / (WIDTH_SAMPLES - 1));
+            double height = geometry.surfaceLevel(s, u, time);
+            if (Double.isNaN(height) || height <= 0.5) continue;
+
+            double x = geometry.worldX(s, u);
+            double z = geometry.worldZ(s, u);
+            int bx = (int) Math.floor(x);
+            int bz = (int) Math.floor(z);
+            int by = Math.min(level.getMaxBuildHeight() - 1,
+                Math.max(level.getMinBuildHeight(), (int) Math.floor(geometry.targetY() + height)));
+            BlockPos sample = new BlockPos(bx, by, bz);
+            // Never load terrain just to draw the wave.
+            if (!level.hasChunkAt(sample)) continue;
+
+            level.sendParticles(ParticleTypes.SPLASH, x, by, z, 5, 4.0, 2.0, 4.0, 0.18);
+            level.sendParticles(ParticleTypes.CLOUD, x, by - 2.0, z, 2, 3.0, 1.0, 3.0, 0.04);
+        }
+    }
+}
