@@ -284,11 +284,6 @@ public final class MothershipEvent {
             }
             deepest = y0;
 
-            if (Math.floorMod(c + step * 7, 11) == 0) {
-                int side = (Math.floorMod(c, 2) == 0) ? n0 - 1 : n1 + 1;
-                setNaturalAtColumn(pos, c, side, y0 + 1, Blocks.CALCITE.defaultBlockState());
-                setNaturalAtColumn(pos, c, side, y0 + 2, Blocks.AMETHYST_BLOCK.defaultBlockState());
-            }
         }
 
         // Two deterministic inlays selected from the source's weighted secondary lining palette.
