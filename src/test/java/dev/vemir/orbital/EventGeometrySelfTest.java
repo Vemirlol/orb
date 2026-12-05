@@ -11,6 +11,7 @@ public final class EventGeometrySelfTest {
         tsunamiReferencePoints();
         crystalBloomLayoutIsStable();
         crystalBloomTerrainDepthMatchesSourceShape();
+        crystalBloomFissuresMatchSourceSchedule();
         crystalSpireMeshIsClosedAndLit();
         crystalBloomSourceFormAndGrowthAreStable();
         everyCrystalBloomSpireProducesAValidSolidMesh();
@@ -59,6 +60,22 @@ public final class EventGeometrySelfTest {
             "crater noise is deterministic for the same seed");
         check(CrystalBloomGeometry.depth(0.0, 0.0, seed, 0) == 0,
             "well depth respects the dimension bedrock limit");
+    }
+
+    private static void crystalBloomFissuresMatchSourceSchedule() {
+        int seed = 0x24681357;
+        for (int i = 0; i < CrystalBloomGeometry.CRACK_COUNT; i++) {
+            CrystalBloomGeometry.Fissure a = CrystalBloomGeometry.fissure(i, seed);
+            CrystalBloomGeometry.Fissure b = CrystalBloomGeometry.fissure(i, seed);
+            check(a.equals(b), "fissure path is deterministic");
+            check(a.length() >= 138.0 && a.length() <= 205.0, "fissure ends within source radial bounds");
+            double start = CrystalBloomGeometry.fissureAngle(i, CrystalBloomGeometry.CRACK_START_RADIUS, seed);
+            double middle = CrystalBloomGeometry.fissureAngle(i, (CrystalBloomGeometry.CRACK_START_RADIUS + a.length()) * 0.5, seed);
+            check(Double.isFinite(start) && Double.isFinite(middle), "fissure wander remains finite");
+            double first = CrystalBloomGeometry.fissureOpenTime(CrystalBloomGeometry.CRACK_START_RADIUS);
+            double last = CrystalBloomGeometry.fissureOpenTime(a.length());
+            check(first >= 22.2 && last > first, "fissure opens behind the shock and crater dig");
+        }
     }
 
     private static void mothershipAndDownfallReferencePoints() {
