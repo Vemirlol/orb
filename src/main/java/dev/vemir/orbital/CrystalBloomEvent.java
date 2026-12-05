@@ -146,7 +146,7 @@ public final class CrystalBloomEvent {
                     double dx = cx * 16.0 + 8.0 - targetX;
                     double dz = cz * 16.0 + 8.0 - targetZ;
                     if (Math.hypot(dx, dz) <= frostReach + 12.0) {
-                        steps.add(new TerrainStep(20.8 + part * 0.25, new ChunkPos(cx, cz),
+                        steps.add(new TerrainStep(24.8 + part * 0.25, new ChunkPos(cx, cz),
                             -1, 0.0, -1, -1, -1, part));
                     }
                 }
