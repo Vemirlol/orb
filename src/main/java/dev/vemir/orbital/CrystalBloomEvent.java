@@ -62,7 +62,7 @@ public final class CrystalBloomEvent {
             TerrainStep step = terrainSteps.get(nextTerrainStep);
             if (step.at() > time) break;
             nextTerrainStep++;
-            if (step.spireIndex() >= 0) digSpireFoot(step.spireIndex());
+            if (step.spireIndex() >= 0) digSpireFoot(step.spireIndex(), step.spireHalf());
             else if (step.chunk() != null) digChunk(step.chunk());
             else digFissureSegment(step.fissureIndex(), step.radius());
         }
@@ -70,7 +70,7 @@ public final class CrystalBloomEvent {
         return ageTicks < 60 * 20 || nextTerrainStep < terrainSteps.size();
     }
 
-    private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius, int spireIndex) {}
+    private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius, int spireIndex, int spireHalf) {}
 
     /**
      * Source schedule: chunk columns are dug from the centre outward, while nine
@@ -83,7 +83,15 @@ public final class CrystalBloomEvent {
         List<TerrainStep> steps = new ArrayList<>();
         for (int i = 0; i < CrystalBloomGeometry.SPIRE_COUNT; i++) {
             CrystalBloomGeometry.Spire spire = CrystalBloomGeometry.place(i, shaderSeed);
-            steps.add(new TerrainStep(spire.startsAt() - 0.3, null, -1, 0.0, i));
+            CrystalBloomGeometry.SpireForm form = CrystalBloomGeometry.form(i, shaderSeed);
+            double holeRadius = form.radius() * 1.15 + 1.0;
+            int extent = (int)Math.ceil(holeRadius + 4.0);
+            if (extent > 22) {
+                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, 0));
+                steps.add(new TerrainStep(spire.startsAt() - 0.25, null, -1, 0.0, i, 1));
+            } else {
+                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, -1));
+            }
         }
         for (int cz = centerChunkZ - reach; cz <= centerChunkZ + reach; cz++) {
             for (int cx = centerChunkX - reach; cx <= centerChunkX + reach; cx++) {
@@ -91,7 +99,7 @@ public final class CrystalBloomEvent {
                 double dz = (cz * 16.0 + 8.0) - targetZ;
                 double radius = Math.hypot(dx, dz);
                 if (radius <= BLAST_RADIUS + 24.0) {
-                    steps.add(new TerrainStep(22.1 + radius / 70.0, new ChunkPos(cx, cz), -1, 0.0, -1));
+                    steps.add(new TerrainStep(22.1 + radius / 70.0, new ChunkPos(cx, cz), -1, 0.0, -1, -1));
                 }
             }
         }
@@ -100,7 +108,7 @@ public final class CrystalBloomEvent {
             for (double radius = CrystalBloomGeometry.CRACK_START_RADIUS;
                  radius < fissure.length(); radius += 3.0) {
                 steps.add(new TerrainStep(CrystalBloomGeometry.fissureOpenTime(radius),
-                    null, i, radius, -1));
+                    null, i, radius, -1, -1));
             }
         }
         steps.sort(Comparator.comparingDouble(TerrainStep::at));
@@ -108,7 +116,7 @@ public final class CrystalBloomEvent {
     }
 
     /** Original cb_punch: the spire breaks through a small hole and heaves rough earth around its foot. */
-    private void digSpireFoot(int index) {
+    private void digSpireFoot(int index, int half) {
         CrystalBloomGeometry.Spire spire = CrystalBloomGeometry.place(index, shaderSeed);
         CrystalBloomGeometry.SpireForm form = CrystalBloomGeometry.form(index, shaderSeed);
         double centerX = targetX + spire.x();
@@ -118,9 +126,11 @@ public final class CrystalBloomEvent {
         int extent = (int)Math.ceil(holeRadius + 4.0);
         int cx = (int)Math.floor(centerX);
         int cz = (int)Math.floor(centerZ);
+        int minZ = half == 0 ? cz - extent : half == 1 ? cz + 1 : cz - extent;
+        int maxZ = half == 0 ? cz : half == 1 ? cz + extent : cz + extent;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
-        for (int z = cz - extent; z <= cz + extent; z++) {
+        for (int z = minZ; z <= maxZ; z++) {
             for (int x = cx - extent; x <= cx + extent; x++) {
                 if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
                 double distance = Math.hypot(x + 0.5 - centerX, z + 0.5 - centerZ);
