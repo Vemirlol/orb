@@ -81,8 +81,9 @@ public final class CrystalBloomShaderData {
 
             int first = cursor;
             while (cursor < pieces.size() && pieces.get(cursor).id() / 16 == i) cursor++;
-            words[base + 31] = first;
-            words[base + 32] = cursor - first;
+            int count = cursor - first;
+            words[base + 31] = count == 0 ? 0 : first;
+            words[base + 32] = count;
 
             for (int k = 0; k < 2; k++) {
                 double[] h = CrystalBloomDebris.random3(i * 2 + k, 601, seed);
