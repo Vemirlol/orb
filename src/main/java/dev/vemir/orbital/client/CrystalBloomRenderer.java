@@ -189,9 +189,9 @@ public final class CrystalBloomRenderer {
             float hue = (float)(i / (double)segments * 6.0 + dt * 0.8);
             float[] rgb = spectrum(hue);
             float pulse = (float)(strength * (0.72 + 0.28 * Math.sin(mid * 13.0 - dt * 9.0)));
-            int red = channel(rgb[0] * pulse);
-            int green = channel(rgb[1] * pulse);
-            int blue = channel(rgb[2] * pulse);
+            int red = channel((float)(rgb[0] * pulse));
+            int green = channel((float)(rgb[1] * pulse));
+            int blue = channel((float)(rgb[2] * pulse));
             shockVertex(out, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
             shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
             shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
@@ -208,9 +208,9 @@ public final class CrystalBloomRenderer {
         double pulse = 0.82 + 0.18 * Math.sin(age * 1.7);
         double radius = 10.0 * (1.0 + 0.2 * Math.sin(state.shaderSeed() * 0.013));
         int segments = 64;
-        int red = channel(0.55 * fade * pulse);
-        int green = channel(0.78 * fade * pulse);
-        int blue = channel(1.0 * fade * pulse);
+        int red = channel((float)(0.55 * fade * pulse));
+        int green = channel((float)(0.78 * fade * pulse));
+        int blue = channel((float)(1.0 * fade * pulse));
         // The well is at the bottom of the 28-block geode bowl, not halfway up it.
         double y = state.targetY() - 27.65 - cameraY;
         // A filled inner pool plus a soft-looking stepped rim; colour varies around the geode.
@@ -218,9 +218,9 @@ public final class CrystalBloomRenderer {
             double a0 = i * Math.PI * 2.0 / segments;
             double a1 = (i + 1) * Math.PI * 2.0 / segments;
             float[] rgb = spectrum((float)(i / (double)segments * 0.45 + 0.58));
-            int cr = channel((0.85 * rgb[0] + 0.15 * 0.85) * fade * pulse);
-            int cg = channel((0.85 * rgb[1] + 0.15 * 0.8) * fade * pulse);
-            int cb = channel((0.85 * rgb[2] + 0.15 * 1.0) * fade * pulse);
+            int cr = channel((float)((0.85 * rgb[0] + 0.15 * 0.85) * fade * pulse));
+            int cg = channel((float)((0.85 * rgb[1] + 0.15 * 0.8) * fade * pulse));
+            int cb = channel((float)((0.85 * rgb[2] + 0.15 * 1.0) * fade * pulse));
             double inner = radius * 0.12, outer = radius * (0.72 + 0.12 * Math.sin(age * 0.7 + i * 0.19));
             shockVertex(out, state.targetX()-cameraX, y, state.targetZ()-cameraZ, cr, cg, cb);
             shockVertex(out, state.targetX()+Math.cos(a1)*inner-cameraX, y, state.targetZ()+Math.sin(a1)*inner-cameraZ, cr, cg, cb);
