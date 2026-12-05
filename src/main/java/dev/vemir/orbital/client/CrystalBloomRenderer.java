@@ -8,7 +8,7 @@ import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
 import dev.vemir.orbital.client.geometry.CrystalBloomMotes;
 import dev.vemir.orbital.client.geometry.CrystalBloomGlitter;
-import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
+import dev.vemir.orbital.client.geometry.CrystalBloomStumps;\nimport dev.vemir.orbital.client.geometry.CrystalBloomShockwave;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -176,24 +176,24 @@ public final class CrystalBloomRenderer {
     private static void renderShockwave(Minecraft minecraft, VertexConsumer out,
                                         EventSyncPayload state, double age,
                                         double cameraX, double cameraY, double cameraZ) {
-        // Ground front from crystalbloom.wgsl:
-        // rs = CB_SHOCK_V * dt * (1 - 0.18 * saturate(dt / 2.5))
-        // fr = exp(-((r-rs)/5)^2) * exp(-dt*1.4) * on_ground
-        double dt = age - 22.0;
-        if (dt <= 0.0 || dt >= 4.0) return;
-        double t = Math.min(1.0, Math.max(0.0, dt / 2.5));
-        double frontRadius = 170.0 * dt * (1.0 - 0.18 * t);
+        // World-space model of the original WGSL ground front. The source itself
+        // shades pixels; the radial bands below sample its exact Gaussian envelope.
+        if (age <= CrystalBloomShockwave.START_TIME
+            || age >= CrystalBloomShockwave.GROUND_END_TIME) return;
+        double frontRadius = CrystalBloomShockwave.groundRadius(age);
         double halfWidth = 10.0;
+        double cameraRadius = Math.hypot(cameraX - state.targetX(), cameraZ - state.targetZ());
+        // Keep the same practical 180-block model draw radius as the crystal meshes.
+        if (Math.abs(cameraRadius - frontRadius) > 180.0 + halfWidth) return;
+
         int segments = 192;
         int radialBands = 4;
         double bandWidth = halfWidth * 2.0 / radialBands;
-        double fade = Math.exp(-dt * 1.4) * 1.3;
         for (int i = 0; i < segments; i++) {
             double a0 = i * Math.PI * 2.0 / segments;
             double a1 = (i + 1) * Math.PI * 2.0 / segments;
             for (int band = 0; band < radialBands; band++) {
                 double offset = -halfWidth + (band + 0.5) * bandWidth;
-                double gaussian = Math.exp(-Math.pow(offset / 5.0, 2.0));
                 double innerRadius = Math.max(0.0,
                     frontRadius - halfWidth + band * bandWidth);
                 double outerRadius = Math.max(0.0, frontRadius - halfWidth
@@ -210,9 +210,8 @@ public final class CrystalBloomRenderer {
                 int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
                 int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
                 int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
-                float[] spectral = spectrum((float)(i / (double)segments * 6.0 + dt * 0.8));
-                float pulse = (float)(fade * gaussian);
-                // Source: mix((0.95, 0.9, 1.05), spectrum(...), 0.18) * front * 1.3
+                float[] spectral = spectrum((float)(i / (double)segments * 6.0 + (age - 22.0) * 0.8));
+                float pulse = (float)CrystalBloomShockwave.groundIntensity(age, frontRadius + offset);
                 int red = channel((float)((0.95 * 0.82 + spectral[0] * 0.18) * pulse));
                 int green = channel((float)((0.90 * 0.82 + spectral[1] * 0.18) * pulse));
                 int blue = channel((float)((1.05 * 0.82 + spectral[2] * 0.18) * pulse));
