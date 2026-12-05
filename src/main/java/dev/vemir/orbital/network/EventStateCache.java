@@ -6,10 +6,12 @@ package dev.vemir.orbital.network;
  */
 public final class EventStateCache {
     private static volatile EventSyncPayload current;
+    private static volatile EventSyncPayload latest;
 
     private EventStateCache() {}
 
     public static void accept(EventSyncPayload payload) {
+        latest = payload;
         current = payload.active() ? payload : null;
     }
 
@@ -17,7 +19,13 @@ public final class EventStateCache {
         return current;
     }
 
+    /** Includes stop packets, allowing client renderers to release retained event visuals. */
+    public static EventSyncPayload latest() {
+        return latest;
+    }
+
     public static void clear() {
         current = null;
+        latest = null;
     }
 }
