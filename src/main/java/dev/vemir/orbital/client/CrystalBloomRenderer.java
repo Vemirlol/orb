@@ -7,6 +7,7 @@ import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
 import dev.vemir.orbital.client.geometry.CrystalBloomMotes;
+import dev.vemir.orbital.client.geometry.CrystalBloomGlitter;
 import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Quaternionf;
@@ -50,6 +51,8 @@ public final class CrystalBloomRenderer {
     private static List<CrystalBloomStumps.Cluster> cachedClusters = List.of();
     private static List<CrystalBloomMotes.Mote> cachedMotes = List.of();
     private static int moteSeed = Integer.MIN_VALUE;
+    private static List<CrystalBloomGlitter.Shard> cachedGlitter = List.of();
+    private static int glitterSeed = Integer.MIN_VALUE;
     private static final ConcurrentHashMap<Long, Integer> LAND_HEIGHTS = new ConcurrentHashMap<>();
 
     private record SpireMeshKey(int index, int growthBin, int leanBin) {}
@@ -72,6 +75,8 @@ public final class CrystalBloomRenderer {
                 cachedClusters = List.of();
                 cachedMotes = List.of();
                 moteSeed = Integer.MIN_VALUE;
+                cachedGlitter = List.of();
+                glitterSeed = Integer.MIN_VALUE;
                 SPIRE_MESHES.clear();
                 spireSeed = Integer.MIN_VALUE;
                 spireStartTime = Long.MIN_VALUE;
@@ -157,6 +162,7 @@ public final class CrystalBloomRenderer {
         renderCraterLining(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderLateWellGlow(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderMotes(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
+        renderGlitter(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(renderType);
         poseStack.popPose();
     }
@@ -422,6 +428,76 @@ public final class CrystalBloomRenderer {
         }
     }
 
+
+    /**
+     * The five source shells of falling glitter (22–32 s). The original shader
+     * rasterizes luminous points on expanding spherical surfaces; this port places
+     * the same deterministic cells as tiny faceted 3D crystal models.
+     */
+    private static void renderGlitter(PoseStack poseStack, VertexConsumer out,
+                                      EventSyncPayload state, double age,
+                                      double cameraX, double cameraY, double cameraZ) {
+        double elapsed = age - CrystalBloomGlitter.START_TIME;
+        if (elapsed <= 0.0 || elapsed >= 10.0) return;
+        if (glitterSeed != state.shaderSeed()) {
+            cachedGlitter = CrystalBloomGlitter.layout(state.shaderSeed());
+            glitterSeed = state.shaderSeed();
+        }
+        CrystalSpireMesh.Mesh mesh = CrystalBloomOrbiters.mesh();
+        for (CrystalBloomGlitter.Shard shard : cachedGlitter) {
+            int shell = shard.shell();
+            double radius = CrystalBloomGlitter.radius(shell, elapsed);
+            double rotation = CrystalBloomGlitter.rotation(shell, elapsed);
+            double cosRotation = Math.cos(rotation);
+            double sinRotation = Math.sin(rotation);
+            double dirX = shard.cosLongitude() * cosRotation + shard.sinLongitude() * sinRotation;
+            double dirZ = shard.sinLongitude() * cosRotation - shard.cosLongitude() * sinRotation;
+            double x = state.targetX() + radius * shard.cosLatitude() * dirX;
+            double y = state.targetY() + CrystalBloomGlitter.centerY(shell, elapsed)
+                + radius * shard.sinLatitude();
+            double z = state.targetZ() + radius * shard.cosLatitude() * dirZ;
+            double dx = x - cameraX, dy = y - cameraY, dz = z - cameraZ;
+            if (dx*dx + dy*dy + dz*dz > 180.0*180.0) continue;
+
+            double density = CrystalBloomGlitter.density(shard, elapsed);
+            if (density < 0.012) continue;
+            double twinkle = CrystalBloomGlitter.twinkle(shard, age);
+            double intensity = Math.min(1.0, density * (0.2 + 3.0 * twinkle * twinkle) * 2.4);
+            if (intensity < 0.025) continue;
+            float[] color = prismaticColor(shard.randomX() * 3.7 + elapsed * 0.3);
+            float hueScale = (float)(1.0 - 0.6 * shard.randomY());
+            for (int channel = 0; channel < 3; channel++) {
+                color[channel] *= hueScale * (float)intensity;
+            }
+
+            poseStack.pushPose();
+            poseStack.translate(dx, dy, dz);
+            poseStack.mulPose(new Quaternionf().rotationAxis(
+                (float)(age * 2.7 + shard.randomX() * Math.PI * 2.0),
+                new Vector3f(0.35f + (float)shard.randomX(), 1.0f,
+                    0.35f + (float)shard.randomY()).normalize()));
+            float scale = (float)(shard.size() * (0.75 + 0.55 * twinkle));
+            poseStack.scale(scale, scale * 1.25f, scale);
+            writeMesh(out, poseStack.last(), mesh, color);
+            poseStack.popPose();
+        }
+    }
+
+    /** Original three-band cb_spectrum used by the explosion glitter. */
+    private static float[] prismaticColor(double value) {
+        double h = value - Math.floor(value);
+        double r = clamp01(1.5 - Math.abs(h - 0.15) * 4.5)
+            + 0.5 * smoothstep(0.85, 1.0, h);
+        double g = clamp01(1.5 - Math.abs(h - 0.45) * 4.5);
+        double b = clamp01(1.5 - Math.abs(h - 0.78) * 4.5)
+            + 0.5 * smoothstep(0.85, 1.0, h);
+        return new float[]{(float)Math.min(1.0, r), (float)Math.min(1.0, g), (float)Math.min(1.0, b)};
+    }
+
+    private static double clamp01(double value) {
+        return Math.max(0.0, Math.min(1.0, value));
+    }
+
     private static void renderOrbiters(PoseStack poseStack, VertexConsumer consumer,
                                        EventSyncPayload state, double time,
                                        double cameraX, double cameraY, double cameraZ) {
@@ -448,6 +524,10 @@ public final class CrystalBloomRenderer {
         cachedDebris = List.of();
         cachedStumps = List.of();
         cachedClusters = List.of();
+        cachedMotes = List.of();
+        moteSeed = Integer.MIN_VALUE;
+        cachedGlitter = List.of();
+        glitterSeed = Integer.MIN_VALUE;
         debrisSeed = Integer.MIN_VALUE;
         debrisStartTime = Long.MIN_VALUE;
         LAND_HEIGHTS.clear();
