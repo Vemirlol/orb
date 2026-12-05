@@ -116,6 +116,7 @@ public final class CrystalBloomRenderer {
         // Prefer the original ray-marched post pass. The CPU mesh path below is
         // retained only as a fallback for systems without OpenGL 4.3.
         if (CrystalBloomPostShader.render(event, minecraft, state, age)) return;
+        if (event.getPoseStack() == null) return;
 
         PoseStack poseStack = event.getPoseStack();
         if (poseStack == null) return;
