@@ -17,6 +17,7 @@ import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.GL33;
 import org.lwjgl.opengl.GL43;
 
 import java.io.IOException;
@@ -45,6 +46,8 @@ final class CrystalBloomPostShader {
     private static int dataBuffer;
     private static int sceneCopyTexture;
     private static int sceneCopyFramebuffer;
+    private static int linearSampler;
+    private static int nearestSampler;
     private static int textureWidth = -1;
     private static int textureHeight = -1;
     private static int dataSeed = Integer.MIN_VALUE;
@@ -91,8 +94,10 @@ final class CrystalBloomPostShader {
             int oldActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             int oldTexture0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            int oldSampler0 = GL11.glGetInteger(GL33.GL_SAMPLER_BINDING);
             GL13.glActiveTexture(GL13.GL_TEXTURE1);
             int oldTexture1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            int oldSampler1 = GL11.glGetInteger(GL33.GL_SAMPLER_BINDING);
             GL13.glActiveTexture(oldActiveTexture);
             boolean depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
             boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
@@ -111,6 +116,8 @@ final class CrystalBloomPostShader {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopyTexture);
             GL13.glActiveTexture(GL13.GL_TEXTURE1);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, main.getDepthTextureId());
+            GL33.glBindSampler(0, linearSampler);
+            GL33.glBindSampler(1, nearestSampler);
             GL13.glActiveTexture(oldActiveTexture);
 
             GL30.glBindVertexArray(vertexArray);
@@ -120,6 +127,8 @@ final class CrystalBloomPostShader {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture0);
             GL13.glActiveTexture(GL13.GL_TEXTURE1);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture1);
+            GL33.glBindSampler(0, oldSampler0);
+            GL33.glBindSampler(1, oldSampler1);
             GL20.glUseProgram(oldProgram);
             GL30.glBindVertexArray(oldVao);
             GL11.glViewport(0, 0, width, height);
@@ -213,6 +222,16 @@ final class CrystalBloomPostShader {
         GL15.glBufferData(GL31.GL_UNIFORM_BUFFER, FRAME_BYTES, GL15.GL_DYNAMIC_DRAW);
         dataBuffer = GL15.glGenBuffers();
         vertexArray = GL30.glGenVertexArrays();
+        linearSampler = GL33.glGenSamplers();
+        nearestSampler = GL33.glGenSamplers();
+        GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_WRAP_S, GL12Compat.CLAMP_TO_EDGE);
+        GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_WRAP_T, GL12Compat.CLAMP_TO_EDGE);
+        GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_WRAP_S, GL12Compat.CLAMP_TO_EDGE);
+        GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_WRAP_T, GL12Compat.CLAMP_TO_EDGE);
         GL30.glBindVertexArray(vertexArray);
         GL30.glBindVertexArray(0);
     }
@@ -323,7 +342,10 @@ final class CrystalBloomPostShader {
         if (dataBuffer != 0) GL15.glDeleteBuffers(dataBuffer);
         if (sceneCopyTexture != 0) GL11.glDeleteTextures(sceneCopyTexture);
         if (sceneCopyFramebuffer != 0) GL30.glDeleteFramebuffers(sceneCopyFramebuffer);
+        if (linearSampler != 0) GL33.glDeleteSamplers(linearSampler);
+        if (nearestSampler != 0) GL33.glDeleteSamplers(nearestSampler);
         program = vertexArray = frameBuffer = dataBuffer = sceneCopyTexture = sceneCopyFramebuffer = 0;
+        linearSampler = nearestSampler = 0;
         textureWidth = textureHeight = -1;
         dataSeed = Integer.MIN_VALUE;
         shaderData = null;
