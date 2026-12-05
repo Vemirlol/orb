@@ -122,16 +122,16 @@ public final class MothershipEvent {
             for (int x = target.getX() - 40; x <= target.getX() + 40; x++) {
                 if (!level.hasChunkAt(new BlockPos(x, by, z))) continue;
                 double radius = Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ);
-                if (radius < 34.0 || radius >= 40.0) continue;
+                if (radius >= 40.0) continue;
                 for (int y = by - 3; y <= by + 1; y++) {
                     pos.set(x, y, z);
                     BlockState old = level.getBlockState(pos);
-                    if (old.hasBlockEntity()) continue;
-                    if (radius < 36.0 && old.is(Blocks.GRASS_BLOCK)) {
+                    if (old.hasBlockEntity() || terrainHash(x + y, z - y) < 0.12) continue;
+                    if (old.is(Blocks.GRASS_BLOCK)) {
                         level.setBlock(pos, Blocks.BLACKSTONE.defaultBlockState(), 3);
-                    } else if (radius < 38.0 && old.is(Blocks.SAND)) {
+                    } else if (radius < 36.0 && old.is(Blocks.SAND)) {
                         level.setBlock(pos, Blocks.SMOOTH_BASALT.defaultBlockState(), 3);
-                    } else if (old.is(Blocks.DIRT)) {
+                    } else if (radius < 34.0 && old.is(Blocks.DIRT)) {
                         level.setBlock(pos, Blocks.COARSE_DIRT.defaultBlockState(), 3);
                     }
                 }
@@ -317,11 +317,18 @@ public final class MothershipEvent {
         int x = alongX ? majorCell : minorCell;
         int z = alongX ? minorCell : majorCell;
         if (!level.hasChunkAt(new BlockPos(x, by, z))) return;
-        double n = terrainHash(x, z);
-        BlockState scorch = n > 0.6 ? Blocks.MAGMA_BLOCK.defaultBlockState()
-            : n > 0.3 ? Blocks.BLACKSTONE.defaultBlockState()
-            : Blocks.POLISHED_BLACKSTONE.defaultBlockState();
-        for (int y = by - 3; y <= by + 1; y++) setNatural(pos, x, y, z, scorch);
+        for (int y = by - 3; y <= by + 1; y++) {
+            pos.set(x, y, z);
+            BlockState old = level.getBlockState(pos);
+            if (old.hasBlockEntity() || terrainHash(x + y, z - y) < 0.12) continue;
+            if (old.is(Blocks.GRASS_BLOCK)) {
+                level.setBlock(pos, Blocks.BLACKSTONE.defaultBlockState(), 3);
+            } else if (old.is(Blocks.SAND)) {
+                level.setBlock(pos, Blocks.SMOOTH_BASALT.defaultBlockState(), 3);
+            } else if (old.is(Blocks.DIRT)) {
+                level.setBlock(pos, Blocks.COARSE_DIRT.defaultBlockState(), 3);
+            }
+        }
     }
 
     private void setNaturalAtColumn(BlockPos.MutableBlockPos pos, int majorCell, int minorCell,
