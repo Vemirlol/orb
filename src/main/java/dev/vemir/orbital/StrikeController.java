@@ -173,7 +173,7 @@ public final class StrikeController {
         int planSeed = eventPlanSeed(p);
         ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos,
             roundTargetPoint(p.targetX), roundTargetPoint(p.targetY), roundTargetPoint(p.targetZ), planSeed));
-        broadcastStart(p, shaderSeed, planSeed, 24 * 20);
+        broadcastStart(p, shaderSeed, planSeed, 60 * 20);
     }
 
     private static void crater(ServerLevel level, BlockPos center, int radius, int depth, BlockState floor) {
