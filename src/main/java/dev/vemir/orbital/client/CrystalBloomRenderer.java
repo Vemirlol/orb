@@ -33,12 +33,9 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 /**
  * Client-side solid-mesh renderer for Crystal Bloom.
  *
- * Layout, per-spire form, hue and growth curves are ported from the original
- * mod's cb_place/cb_form/cb_hue/cb_grow functions. The mesh is real triangle
- * geometry, not particles or screen-space billboards.
- *
- * Remaining rendering work: scene refraction/reflection, internal light transport
- * and the original post-processing pass.
+ * The primary render path is the original crystalbloom.wgsl ray-marched post pass,
+ * composed with the original strike.wgsl helpers and the Minecraft depth adapter.
+ * The older triangle renderer below remains only as a compatibility fallback.
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
