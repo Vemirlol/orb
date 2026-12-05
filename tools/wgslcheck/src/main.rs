@@ -94,7 +94,7 @@ fn write_glsl_pair(
 
     fs::create_dir_all(dir)?;
     let options = Options {
-        version: Version::Desktop(450),
+        version: Version::Desktop(430),
         writer_flags: WriterFlags::empty(),
         binding_map: Default::default(),
         zero_initialize_workgroup_memory: true,
