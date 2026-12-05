@@ -176,11 +176,18 @@ public final class CrystalBloomRenderer {
     private static void renderShockwave(Minecraft minecraft, VertexConsumer out,
                                         EventSyncPayload state, double age,
                                         double cameraX, double cameraY, double cameraZ) {
+        // crystalbloom.wgsl: the shock shell expands around the heart, which is
+        // 150 blocks above the target. Its visible ground front is the sphere's
+        // intersection with the terrain, not a ring moving at a guessed constant speed.
         double dt = age - 22.0;
-        if (dt <= 0.0 || dt >= 4.0) return;
-        double radius = 170.0 * dt * (1.0 - 0.18 * Math.min(1.0, dt / 2.5));
-        double halfWidth = 5.0;
-        double strength = Math.exp(-dt * 1.4);
+        if (dt <= 0.0 || dt >= 6.0) return;
+        double sphereRadius = 40.0 + 260.0 * (1.0 - Math.exp(-dt * 1.4));
+        double nominalVertical = 150.0;
+        if (sphereRadius <= nominalVertical) return;
+        double radius = Math.sqrt(sphereRadius * sphereRadius
+            - nominalVertical * nominalVertical);
+        double halfWidth = 3.5 + dt * 1.8;
+        double strength = Math.exp(-dt * 2.5) * 0.18;
         int segments = 192;
         for (int i = 0; i < segments; i++) {
             double a0 = i * Math.PI * 2.0 / segments;
@@ -202,14 +209,15 @@ public final class CrystalBloomRenderer {
             int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
             int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
             int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
-            float hue = (float)(i / (double)segments * 6.0 + dt * 0.8);
-            float[] rgb = spectrum(hue);
-            float pulse = (float)(strength * (0.72 + 0.28 * Math.sin(mid * 13.0 - dt * 9.0)));
-            int red = channel((float)(rgb[0] * pulse));
-            int green = channel((float)(rgb[1] * pulse));
-            int blue = channel((float)(rgb[2] * pulse));
+            float[] spectral = spectrum((float)(i / (double)segments * 6.0 + dt * 0.8));
+            float pulse = (float)(strength
+                * (0.72 + 0.28 * Math.sin(mid * 13.0 - dt * 9.0)));
+            // The source mixes a mostly white front with only a small prismatic tint.
+            int red = channel((float)((0.85 + spectral[0] * 0.15) * pulse));
+            int green = channel((float)((0.85 + spectral[1] * 0.15) * pulse));
+            int blue = channel((float)((0.85 + spectral[2] * 0.15) * pulse));
             shockVertex(out, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
-            shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
+            shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraY, red, green, blue);
             shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
             shockVertex(out, x3-cameraX, y3+0.18-cameraY, z3-cameraZ, red, green, blue);
         }
