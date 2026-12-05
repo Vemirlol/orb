@@ -24,9 +24,14 @@ public final class EventSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_VORTEX = register("downfall_vortex", "downfall/vortex");
 
     public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_WAKE = register("crystal_wake", "crystalbloom/wake");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_PUNCH1 = register("crystal_punch1", "crystalbloom/punch1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_PUNCH2 = register("crystal_punch2", "crystalbloom/punch2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_PUNCH3 = register("crystal_punch3", "crystalbloom/punch3");
     public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_BLOOM = register("crystal_bloom", "crystalbloom/bloom");
     public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_RESONANCE = register("crystal_resonance", "crystalbloom/resonance");
     public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_SHATTER = register("crystal_shatter", "crystalbloom/shatter");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_TINKLE = register("crystal_tinkle", "crystalbloom/tinkle");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_AFTER = register("crystal_after", "crystalbloom/after");
 
     public static final DeferredHolder<SoundEvent, SoundEvent> TSUNAMI_RUPTURE = register("tsunami_rupture", "tsunami/rupture");
     public static final DeferredHolder<SoundEvent, SoundEvent> TSUNAMI_RUMBLE = register("tsunami_rumble", "tsunami/rumble");
