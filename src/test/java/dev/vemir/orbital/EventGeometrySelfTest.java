@@ -312,6 +312,20 @@ public final class EventGeometrySelfTest {
         int seed = 0x1234abcd;
         List<CrystalBloomStumps.Cluster> clusters = CrystalBloomStumps.clusters(seed);
         List<CrystalBloomStumps.Cluster> repeated = CrystalBloomStumps.clusters(seed);
+        List<CrystalBloomStumps.Solid> solids = CrystalBloomStumps.solids(seed);
+        check(solids.size() == stumps.size() + clusters.size(),
+            "server block solids include every original stump and foot crystal");
+        for (CrystalBloomStumps.Solid solid : solids) {
+            check(solid.planes().size() >= 13 && solid.reach() > 0.0,
+                "each persistent stump solid retains its convex source planes and reach");
+            check(solid.family() >= 0 && solid.family() < 6,
+                "persistent stump solid retains its original colour family");
+            for (CrystalSpireMesh.PlaneSpec plane : solid.planes()) {
+                check(Double.isFinite(plane.distance()) && Double.isFinite(plane.nx())
+                    && Double.isFinite(plane.ny()) && Double.isFinite(plane.nz()),
+                    "persistent stump solid planes remain finite");
+            }
+        }
         int expectedCount = 0;
         for (CrystalBloomStumps.Stump stump : stumps) {
             expectedCount += 4 + (int)(CrystalBloomGeometry.terrainRandom(stump.index(), seed, 40) * 5.0);
