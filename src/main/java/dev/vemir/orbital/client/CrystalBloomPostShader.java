@@ -54,13 +54,20 @@ final class CrystalBloomPostShader {
     private static int[] shaderData;
     private static int frameNumber;
     private static boolean failed;
+    private static boolean unsupportedLogged;
 
     private CrystalBloomPostShader() {}
 
     static boolean render(RenderLevelStageEvent event, Minecraft minecraft,
                           EventSyncPayload state, double age) {
         if (failed) return true;
-        if (!GL.getCapabilities().OpenGL43) return false;
+        if (!GL.getCapabilities().OpenGL43) {
+            if (!unsupportedLogged) {
+                unsupportedLogged = true;
+                System.err.println("[Orbital Events] Crystal Bloom requires OpenGL 4.3; the inaccurate legacy crystal mesh is intentionally disabled.");
+            }
+            return true;
+        }
         RenderSystem.assertOnRenderThread();
         try {
             ensureProgram(minecraft);
@@ -280,7 +287,13 @@ final class CrystalBloomPostShader {
     private static void uploadFrame(Minecraft minecraft, RenderLevelStageEvent event,
                                     EventSyncPayload state, double age, int width, int height) {
         var camera = event.getCamera().getPosition();
+        // RenderLevelStageEvent's model-view matrix includes the camera translation.
+        // Orbital Laser's post shader expects a rotation-only view matrix: all world
+        // positions are already made camera-relative with target - camera_position.
+        // Keeping the translation here subtracts the camera twice and makes the
+        // ray-marched 3D event follow/overlap the player instead of staying in the world.
         Matrix4f view = new Matrix4f(event.getModelViewMatrix());
+        view.m30(0.0F).m31(0.0F).m32(0.0F);
         Matrix4f projection = new Matrix4f(event.getProjectionMatrix());
         Matrix4f inverseView = new Matrix4f(view).invert();
         Matrix4f inverseProjection = new Matrix4f(projection).invert();
@@ -354,6 +367,7 @@ final class CrystalBloomPostShader {
         shaderData = null;
         frameNumber = 0;
         failed = false;
+        unsupportedLogged = false;
     }
 
     private static final class GL12Compat {
