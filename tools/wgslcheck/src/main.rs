@@ -75,13 +75,22 @@ fn main() {
                                 "@group(0) @binding(5) var<storage, read> mod_data: array<u32>;",
                                 "@group(0) @binding(5) var mod_data: texture_1d<u32>;",
                             )
-                            .replace(
-                                "arrayLength(&mod_data)",
-                                "textureDimensions(mod_data)",
-                            )
+                            .replace("arrayLength(&mod_data)", "textureDimensions(mod_data)")
                             .replace(
                                 "mod_data[min(i, textureDimensions(mod_data) - 1u)]",
                                 "textureLoad(mod_data, i32(min(i, textureDimensions(mod_data) - 1u)), 0).r",
+                            )
+                            .replace(
+                                "mod_data[n - 1u]",
+                                "textureLoad(mod_data, i32(n - 1u), 0).r",
+                            )
+                            .replace(
+                                "mod_data[n - 1u - TUNE_SLOTS + slot]",
+                                "textureLoad(mod_data, i32(n - 1u - TUNE_SLOTS + slot), 0).r",
+                            )
+                            .replace(
+                                "mod_data[i]",
+                                "textureLoad(mod_data, i32(i), 0).r",
                             );
                         match naga::front::wgsl::parse_str(&compat_source) {
                             Ok(compat_module) => match naga::valid::Validator::new(
