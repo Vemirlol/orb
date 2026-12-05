@@ -239,9 +239,9 @@ public final class CrystalBloomRenderer {
             int blue = channel(Math.min(1.0f, hue[2] * 1.08f));
 
             double radius = Math.max(5.5, Math.min(25.0, form.radius() * 1.15));
-            int groundAlpha = channel((float)(0.27 * strength));
-            int upperAlpha = channel((float)(0.15 * strength));
-            int veilAlpha = channel((float)(0.11 * strength));
+            int groundAlpha = channel((float)(0.62 * strength));
+            int upperAlpha = channel((float)(0.44 * strength));
+            int veilAlpha = channel((float)(0.34 * strength));
 
             poseStack.pushPose();
             poseStack.translate(dx, groundY + 0.22 - cameraY, dz);
