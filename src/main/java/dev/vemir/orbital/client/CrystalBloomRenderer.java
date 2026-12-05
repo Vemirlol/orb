@@ -623,16 +623,10 @@ public final class CrystalBloomRenderer {
         if (age >= DEBRIS_VISUAL_END) return;
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (elapsed < 0.0) continue;
+            if (elapsed > piece.restTime() + 0.25) continue;
             double dy = REST_OFFSETS.computeIfAbsent(piece.id(), ignored ->
                 CrystalBloomDebris.restOffset(piece, state.targetX(), state.targetY(),
-                    state.targetZ(), (x, z) -> {
-                        net.minecraft.core.BlockPos groundPos =
-                            new net.minecraft.core.BlockPos(x, (int)state.targetY(), z);
-                        if (!minecraft.level.hasChunkAt(groundPos)) return Integer.MIN_VALUE;
-                        long landKey = ((long)x << 32) ^ (z & 0xffffffffL);
-                        return LAND_HEIGHTS.computeIfAbsent(landKey, key -> minecraft.level.getHeight(
-                            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
-                    }));
+                    state.targetZ(), (x, z) -> landedGroundY(minecraft, state, piece, x, z)));
 
             double t = Math.min(elapsed, piece.flightTime());
             double px = piece.x() + piece.vx() * t;
@@ -692,6 +686,44 @@ public final class CrystalBloomRenderer {
             debrisStartTime = startTime;
         }
         return cachedDebris;
+    }
+
+    /**
+     * Source CbLand::at: predicts the ground after the crater's scheduled dig
+     * for this fragment's landing time, even while the client still sees the
+     * pre-detonation terrain. Already-dug columns remain unchanged by min().
+     */
+    private static int landedGroundY(Minecraft minecraft, EventSyncPayload state,
+                                     CrystalBloomDebris.Piece piece, int x, int z) {
+        net.minecraft.core.BlockPos pos =
+            new net.minecraft.core.BlockPos(x, state.y(), z);
+        if (!minecraft.level.hasChunkAt(pos)) return Integer.MIN_VALUE;
+        long key = ((long)x << 32) ^ (z & 0xffffffffL);
+        int ground = LAND_HEIGHTS.computeIfAbsent(key, ignored -> minecraft.level.getHeight(
+            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+
+        double dx = x + 0.5 - state.targetX();
+        double dz = z + 0.5 - state.targetZ();
+        double radius = Math.hypot(dx, dz);
+        double landingTime = 22.0 + piece.restTime();
+        if (radius > 130.0 * 1.07 + 1.0 || 22.1 + radius / 70.0 + 0.06 > landingTime) {
+            return ground;
+        }
+
+        int floorY = switch (state.dimension()) {
+            case "minecraft:overworld" -> -59;
+            case "minecraft:the_nether" -> 5;
+            default -> 1;
+        };
+        int bottom = state.y() - floorY;
+        int depth = CrystalBloomGeometry.depth(dx, dz, state.shaderSeed(), bottom);
+        double blast = 130.0 * (0.93 + 0.14
+            * CrystalBloomGeometry.terrainNoise(dx, dz, 50.0, state.shaderSeed() ^ 0x505));
+        if (radius < blast || depth > 0) {
+            int top = depth >= bottom ? floorY + 1 : state.y() - depth + 1;
+            return Math.min(ground, top);
+        }
+        return ground;
     }
 
     private static double rotateAxisY(double ax, double ay, double az,
