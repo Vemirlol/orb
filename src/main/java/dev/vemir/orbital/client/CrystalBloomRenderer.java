@@ -44,6 +44,7 @@ public final class CrystalBloomRenderer {
     private static final ConcurrentHashMap<SpireMeshKey, CrystalSpireMesh.Mesh> SPIRE_MESHES = new ConcurrentHashMap<>();
     private static List<CrystalBloomDebris.Piece> cachedDebris = List.of();
     private static List<CrystalBloomStumps.Stump> cachedStumps = List.of();
+    private static List<CrystalBloomStumps.Cluster> cachedClusters = List.of();
     private static final ConcurrentHashMap<Long, Integer> LAND_HEIGHTS = new ConcurrentHashMap<>();
 
     private record SpireMeshKey(int index, int growthBin, int leanBin) {}
@@ -63,6 +64,7 @@ public final class CrystalBloomRenderer {
                 lastCrystalState = null;
                 cachedDebris = List.of();
                 cachedStumps = List.of();
+                cachedClusters = List.of();
                 SPIRE_MESHES.clear();
                 spireSeed = Integer.MIN_VALUE;
                 spireStartTime = Long.MIN_VALUE;
@@ -169,6 +171,7 @@ public final class CrystalBloomRenderer {
         spireStartTime = Long.MIN_VALUE;
         cachedDebris = List.of();
         cachedStumps = List.of();
+        cachedClusters = List.of();
         debrisSeed = Integer.MIN_VALUE;
         debrisStartTime = Long.MIN_VALUE;
         LAND_HEIGHTS.clear();
@@ -199,6 +202,15 @@ public final class CrystalBloomRenderer {
                 state.targetY() - cameraY,
                 state.targetZ() + stump.z() - cameraZ);
             writeMesh(consumer, poseStack.last(), stump.mesh(), familyColor(stump.family()));
+            poseStack.popPose();
+        }
+        for (CrystalBloomStumps.Cluster cluster : cachedClusters) {
+            if (age < cluster.visibleFrom()) continue;
+            poseStack.pushPose();
+            poseStack.translate(state.targetX() + cluster.x() - cameraX,
+                state.targetY() + cluster.y() - cameraY,
+                state.targetZ() + cluster.z() - cameraZ);
+            writeMesh(consumer, poseStack.last(), cluster.mesh(), familyColor(cluster.family()));
             poseStack.popPose();
         }
         for (CrystalBloomDebris.Piece piece : pieces) {
@@ -267,6 +279,7 @@ public final class CrystalBloomRenderer {
         if (debrisSeed != seed || debrisStartTime != startTime) {
             cachedDebris = CrystalBloomDebris.layout(seed);
             cachedStumps = CrystalBloomStumps.layout(seed);
+            cachedClusters = CrystalBloomStumps.clusters(seed);
             LAND_HEIGHTS.clear();
             debrisSeed = seed;
             debrisStartTime = startTime;
