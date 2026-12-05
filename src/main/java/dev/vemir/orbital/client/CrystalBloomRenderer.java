@@ -36,6 +36,8 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
+    // Original crystalbloom.wgsl: shard debris finishes its visible burst by CB_END.
+    private static final double DEBRIS_VISUAL_END = 31.0;
     private static EventSyncPayload lastCrystalState;
     private static int debrisSeed = Integer.MIN_VALUE;
     private static long debrisStartTime = Long.MIN_VALUE;
@@ -213,6 +215,9 @@ public final class CrystalBloomRenderer {
             writeMesh(consumer, poseStack.last(), cluster.mesh(), familyColor(cluster.family()));
             poseStack.popPose();
         }
+        // Shards are temporary event geometry. They must not remain as permanent
+        // client-side models after the original burst has settled (CB_END = 31 s).
+        if (age >= DEBRIS_VISUAL_END) return;
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (elapsed < 0.0) continue;
             double landingRadius = Math.hypot(piece.landingX(), piece.landingZ());
