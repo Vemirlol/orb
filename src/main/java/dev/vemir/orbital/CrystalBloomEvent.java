@@ -54,10 +54,10 @@ public final class CrystalBloomEvent {
             double h = maxHeight * grow;
             for (double fraction : new double[] {0.35, 0.7, 1.0}) {
                 double y = targetY + h * fraction;
-                level.sendParticles(ParticleTypes.END_ROD, x, y, z, 1, 0.35, 0.8, 0.35, 0.015);
+                EventParticles.send(level, ParticleTypes.END_ROD, x, y, z, 1, 0.35, 0.8, 0.35, 0.015);
             }
             if (time >= RESONANCE_START && time < DETONATION) {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, targetY + h,
+                EventParticles.send(level, ParticleTypes.ELECTRIC_SPARK, x, targetY + h,
                     z, 2, 1.0, 1.0, 1.0, 0.04);
             }
         }
@@ -65,9 +65,9 @@ public final class CrystalBloomEvent {
 
     private void shatter() {
         shattered = true;
-        level.sendParticles(ParticleTypes.EXPLOSION, targetX, targetY + 3.0,
+        EventParticles.send(level, ParticleTypes.EXPLOSION, targetX, targetY + 3.0,
             targetZ, 12, 5.0, 3.0, 5.0, 0.08);
-        level.sendParticles(ParticleTypes.END_ROD, targetX, targetY + 6.0,
+        EventParticles.send(level, ParticleTypes.END_ROD, targetX, targetY + 6.0,
             targetZ, 180, 12.0, 8.0, 12.0, 0.16);
 
         // Small inert remnants only. No crater excavation and no replacement of existing terrain or block entities.
