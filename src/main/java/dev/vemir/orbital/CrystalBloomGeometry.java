@@ -1,0 +1,100 @@
+/*
+ * Ported from Orbital Laser (MIT License, Copyright (c) 2026 Stink-O).
+ * Original source: mod/src/strike/crystal.rs (cb_place / cb_family).
+ * This class preserves the deterministic spire layout used by the original event.
+ */
+package dev.vemir.orbital;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public final class CrystalBloomGeometry {
+    public static final int SPIRE_COUNT = 46;
+    public static final double FIELD_RADIUS = 150.0;
+    public static final double BLOOM_START = 7.6;
+    public static final double BLOOM_SPEED = 4.6;
+    private static final double TAU = Math.PI * 2.0;
+
+    // body, skin, bands, heart; order: violet, magenta, rose, ice, cyan, deep blue.
+    public static final String[][] FAMILIES = {
+        {"minecraft:amethyst_block", "minecraft:purple_stained_glass", "minecraft:magenta_stained_glass", "minecraft:pearlescent_froglight"},
+        {"minecraft:amethyst_block", "minecraft:magenta_stained_glass", "minecraft:pink_stained_glass", "minecraft:pearlescent_froglight"},
+        {"minecraft:calcite", "minecraft:pink_stained_glass", "minecraft:magenta_stained_glass", "minecraft:pearlescent_froglight"},
+        {"minecraft:quartz_block", "minecraft:white_stained_glass", "minecraft:light_blue_stained_glass", "minecraft:sea_lantern"},
+        {"minecraft:packed_ice", "minecraft:light_blue_stained_glass", "minecraft:cyan_stained_glass", "minecraft:sea_lantern"},
+        {"minecraft:blue_ice", "minecraft:blue_stained_glass", "minecraft:light_blue_stained_glass", "minecraft:sea_lantern"}
+    };
+
+    private CrystalBloomGeometry() {}
+
+    public record Spire(int index, double x, double z, double startsAt, double height) {
+        public double radiusFromTarget() { return Math.hypot(x, z); }
+    }
+
+    public static List<Spire> layout(int seed) {
+        List<Spire> out = new ArrayList<>(SPIRE_COUNT);
+        for (int i = 0; i < SPIRE_COUNT; i++) out.add(place(i, seed));
+        return List.copyOf(out);
+    }
+
+    public static Spire place(int i, int seed) {
+        if (i < 0 || i >= SPIRE_COUNT) throw new IllegalArgumentException("spire index must be 0..45");
+        if (i < 5) {
+            double a = mh(0, seed, 1) * TAU + i * 2.39996 + (mh(i, seed, 2) - 0.5) * 0.5;
+            double r = 42.0 + 34.0 * mh(i, seed, 3);
+            double t = 3.5 + i * 0.62 + (mh(i, seed, 4) - 0.5) * 0.12;
+            return new Spire(i, Math.cos(a) * r, Math.sin(a) * r, t,
+                170.0 + 80.0 * mh(i, seed, 5));
+        }
+        if (i == 5) {
+            return new Spire(i, (mh(i, seed, 3) - 0.5) * 4.0,
+                (mh(i, seed, 4) - 0.5) * 4.0, 3.5 + 5.0 * 0.62 + 0.1, 330.0);
+        }
+
+        int c = (i - 6) / 4;
+        int j = (i - 6) % 4;
+        double fc = c;
+        double ac = mh(7, seed, 6) * TAU + fc * 2.39996 + (mh(c, seed, 7) - 0.5) * 0.4;
+        double rc = 34.0 + 108.0 * Math.sqrt((fc + 0.5) / 10.0)
+            + (mh(c, seed, 8) - 0.5) * 16.0;
+        double x = Math.cos(ac) * rc;
+        double z = Math.sin(ac) * rc;
+        if (j > 0) {
+            double aj = ac + (j - 2.0) * 1.9 + (mh(i, seed, 9) - 0.5) * 1.2;
+            double dj = 7.0 + 11.0 * mh(i, seed, 10);
+            x += Math.cos(aj) * dj;
+            z += Math.sin(aj) * dj;
+        }
+        double r = Math.hypot(x, z);
+        double big = j == 0 ? 0.75 + 0.25 * mh(i, seed, 11)
+            : 0.25 + 0.45 * mh(i, seed, 11);
+        double h = (36.0 + 230.0 * big * big)
+            * (1.0 - 0.45 * clamp(r / FIELD_RADIUS, 0.0, 1.0));
+        double t = BLOOM_START + BLOOM_SPEED * clamp(r / FIELD_RADIUS, 0.0, 1.0)
+            + 0.35 * mh(i, seed, 12) + 0.12 * j;
+        return new Spire(i, x, z, t, h);
+    }
+
+    /** Exact unsigned 32-bit PCG hash and mh random stream used by the source model. */
+    private static int pcg(int x) {
+        int s = x * 747796405 + 2891336453L > Integer.MAX_VALUE
+            ? x * 747796405 + (int) 2891336453L : x * 747796405 + 2891336453;
+        int shift = (s >>> 28) + 4;
+        int w = ((s >>> shift) ^ s) * 277803737;
+        return (w >>> 22) ^ w;
+    }
+
+    private static double mh(int i, int seed, int k) {
+        return Integer.toUnsignedLong(pcg(i ^ pcg(seed ^ pcg(k)))) / 4294967296.0;
+    }
+
+    public static int family(double hue) {
+        double wrapped = hue + 0.45;
+        wrapped -= Math.floor(wrapped);
+        return ((int) (wrapped * 6.0)) % 6;
+    }
+
+    private static double clamp(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+}
