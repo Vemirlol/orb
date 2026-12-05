@@ -29,6 +29,7 @@ public final class MothershipEvent {
     private final ServerLevel level;
     private final BlockPos target;
     private final double targetX, targetY, targetZ;
+    private final double playerX, playerZ;
     private final double[] axis;
     private final boolean alongX;
     private final double major, minor, majorPoint, minorPoint;
@@ -48,6 +49,8 @@ public final class MothershipEvent {
         this.targetX = targetPointX;
         this.targetY = targetPointY;
         this.targetZ = targetPointZ;
+        this.playerX = playerX;
+        this.playerZ = playerZ;
         this.axis = MothershipTimeline.beamAxis(targetPointX, targetPointZ, playerX, playerZ);
         this.alongX = Math.abs(axis[0]) >= Math.abs(axis[1]);
         this.major = alongX ? axis[0] : axis[1];
