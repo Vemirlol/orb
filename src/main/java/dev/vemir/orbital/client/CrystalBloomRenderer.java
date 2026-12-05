@@ -584,6 +584,7 @@ public final class CrystalBloomRenderer {
         debrisStartTime = Long.MIN_VALUE;
         LAND_HEIGHTS.clear();
         REST_OFFSETS.clear();
+        CrystalBloomPostShader.destroy();
     }
 
     private static CrystalSpireMesh.Mesh spireMesh(CrystalBloomGeometry.Spire spire, double fraction,
@@ -757,11 +758,6 @@ public final class CrystalBloomRenderer {
             return Math.min(ground, top);
         }
         return ground;
-    }
-
-    @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-        CrystalBloomPostShader.destroy();
     }
 
     private static double rotateAxisY(double ax, double ay, double az,
