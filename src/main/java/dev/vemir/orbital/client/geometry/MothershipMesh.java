@@ -22,7 +22,7 @@ public final class MothershipMesh {
     private static final double HANGAR_HALF_Z = 100.0;
     private static final double STEP = 8.0;
     private static final int NX = (int)(HL * 2.0 / STEP);
-    private static final int NZ = (int)(HW * 2.0 + 80.0) / (int)STEP;
+    private static final int NZ = (int)((HW + 70.0) * 2.0 / STEP);
     private static final double Z_MIN = -320.0;
 
     private MothershipMesh() {}
