@@ -105,10 +105,10 @@ final class CrystalBloomPostShader {
             int oldTexture1DUnit2 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_1D);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             int oldTexture0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            int oldSampler0 = GL11.glGetInteger(GL33.GL_SAMPLER_BINDING);
+            int oldSampler0 = GL.getCapabilities().OpenGL33 ? GL11.glGetInteger(GL33.GL_SAMPLER_BINDING) : 0;
             GL13.glActiveTexture(GL13.GL_TEXTURE1);
             int oldTexture1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            int oldSampler1 = GL11.glGetInteger(GL33.GL_SAMPLER_BINDING);
+            int oldSampler1 = GL.getCapabilities().OpenGL33 ? GL11.glGetInteger(GL33.GL_SAMPLER_BINDING) : 0;
             GL13.glActiveTexture(oldActiveTexture);
             boolean depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
             boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
