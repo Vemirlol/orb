@@ -253,10 +253,11 @@ final class CrystalBloomPostShader {
         Matrix4f inverseView = new Matrix4f(view).invert();
         Matrix4f inverseProjection = new Matrix4f(projection).invert();
 
-        float partial = 0.0F;
-        float day = (float)((minecraft.level.getDayTime() % 24000L) / 24000.0);
-        double sunAngle = day * Math.PI * 2.0 - Math.PI;
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float day = (float)(((minecraft.level.getDayTime() % 24000L) + partial) / 24000.0);
+        double sunAngle = minecraft.level.getSunAngle(partial);
         Vec3 sky = minecraft.level.getSkyColor(camera, partial);
+        float[] fog = RenderSystem.getShaderFogColor();
 
         ByteBuffer frame = BufferUtils.createByteBuffer(FRAME_BYTES).order(ByteOrder.nativeOrder());
         putMatrix(frame, view);
@@ -266,11 +267,12 @@ final class CrystalBloomPostShader {
         put4(frame, camera.x, camera.y, camera.z, 1.0);
         put4(frame, width, height, 1.0 / width, 1.0 / height);
         put4(frame, minecraft.level.getGameTime() / 20.0, frameNumber, day, partial);
-        put4(frame, 0.0, Math.cos(sunAngle), Math.sin(sunAngle), sunAngle);
+        put4(frame, 0.0, Math.cos(sunAngle), -Math.sin(sunAngle), sunAngle);
         put4(frame, sky.x, sky.y, sky.z, 1.0);
-        put4(frame, sky.x, sky.y, sky.z, 1.0);
-        double far = Math.max(128.0, minecraft.options.renderDistance().get() * 16.0);
-        put4(frame, 0.05, far, minecraft.options.renderDistance().get() * 16.0,
+        put4(frame, fog[0], fog[1], fog[2], fog[3]);
+        double renderDistance = minecraft.options.renderDistance().get() * 16.0;
+        double far = Math.max(128.0, renderDistance);
+        put4(frame, 0.05, far, renderDistance,
             Math.toRadians(minecraft.options.fov().get()));
         put4(frame, state.targetX(), state.targetY(), state.targetZ(), age);
         put4(frame, state.targetX(), state.targetZ(), 0.0, 7.0);
