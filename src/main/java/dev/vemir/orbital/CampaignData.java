@@ -23,6 +23,7 @@ public final class CampaignData extends SavedData {
     private String eventId = "";
     private String starter = "";
     private int x, y, z;
+    private double playerX, playerZ;
     private int ticksRemaining;
 
     public static CampaignData get(MinecraftServer server) {
@@ -39,6 +40,8 @@ public final class CampaignData extends SavedData {
             data.x = tag.getInt("X");
             data.y = tag.getInt("Y");
             data.z = tag.getInt("Z");
+            data.playerX = tag.getDouble("PlayerX");
+            data.playerZ = tag.getDouble("PlayerZ");
             data.ticksRemaining = Math.max(0, tag.getInt("TicksRemaining"));
         }
         return data;
@@ -54,18 +57,21 @@ public final class CampaignData extends SavedData {
             tag.putInt("X", x);
             tag.putInt("Y", y);
             tag.putInt("Z", z);
+            tag.putDouble("PlayerX", playerX);
+            tag.putDouble("PlayerZ", playerZ);
             tag.putInt("TicksRemaining", ticksRemaining);
         }
         return tag;
     }
 
     public void queue(ServerLevel level, net.minecraft.core.BlockPos pos, StrikeType type,
-                      UUID player, int ticks) {
+                      net.minecraft.server.level.ServerPlayer player, int ticks) {
         queued = true;
         dimension = level.dimension().location().toString();
         eventId = type.id;
-        starter = player.toString();
+        starter = player.getUUID().toString();
         x = pos.getX(); y = pos.getY(); z = pos.getZ();
+        playerX = player.getX(); playerZ = player.getZ();
         ticksRemaining = Math.max(0, ticks);
         setDirty();
     }
@@ -92,7 +98,7 @@ public final class CampaignData extends SavedData {
         PendingEvent result;
         try {
             result = new PendingEvent(StrikeType.valueOf(eventId.toUpperCase(java.util.Locale.ROOT)),
-                UUID.fromString(starter), x, y, z);
+                UUID.fromString(starter), x, y, z, playerX, playerZ);
         } catch (IllegalArgumentException ex) {
             clearQueue();
             return null;
@@ -108,5 +114,5 @@ public final class CampaignData extends SavedData {
         setDirty();
     }
 
-    public record PendingEvent(StrikeType type, UUID starter, int x, int y, int z) {}
+    public record PendingEvent(StrikeType type, UUID starter, int x, int y, int z, double playerX, double playerZ) {}
 }
