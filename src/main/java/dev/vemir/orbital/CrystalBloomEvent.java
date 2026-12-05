@@ -746,9 +746,7 @@ public final class CrystalBloomEvent {
         // Source cb_rest_on: settle the rigid fragment against the ground as it
         // exists when it lands, rather than leaving it at a fixed target-height.
         double dy = CrystalBloomDebris.restOffset(piece, targetX, targetY, targetZ,
-            (x, z) -> level.hasChunkAt(new BlockPos(x, target.getY(), z))
-                ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)
-                : Integer.MIN_VALUE);
+            (x, z) -> pieceGroundY(piece, x, z));
         CrystalBloomDebris.RestPose pose = piece.restPose(dy);
         List<CrystalSpireMesh.PlaneSpec> planes = pose.planes();
         List<CrystalSpireMesh.PlaneSpec> innerPlanes = new ArrayList<>(planes.size());
@@ -773,7 +771,8 @@ public final class CrystalBloomEvent {
         for (int z = z0; z <= z1; z++) {
             for (int x = x0; x <= x1; x++) {
                 if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
-                int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                int groundY = pieceGroundY(piece, x, z);
+                if (groundY == Integer.MIN_VALUE) continue;
                 double fx = x + 0.5 - targetX;
                 double fz = z + 0.5 - targetZ;
                 double[] span = verticalSpan(planes, fx, fz);
@@ -819,6 +818,30 @@ public final class CrystalBloomEvent {
                 level.setBlock(fallback, landedBlock(palette[1]), 3);
             }
         }
+    }
+
+    /** Source CbLand::at for a fragment at CB_DET + piece.tp. */
+    private int pieceGroundY(CrystalBloomDebris.Piece piece, int x, int z) {
+        BlockPos column = new BlockPos(x, target.getY(), z);
+        if (!level.hasChunkAt(column)) return Integer.MIN_VALUE;
+        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        double dx = x + 0.5 - targetX;
+        double dz = z + 0.5 - targetZ;
+        double radius = Math.hypot(dx, dz);
+        double landingTime = DETONATION + piece.restTime();
+        if (radius > BLAST_RADIUS * 1.07 + 1.0
+            || 22.1 + radius / 70.0 + 0.06 > landingTime) return ground;
+
+        int floorY = bedrockTop();
+        int bottom = target.getY() - floorY;
+        int depth = CrystalBloomGeometry.depth(dx, dz, shaderSeed, bottom);
+        double blast = BLAST_RADIUS * (0.93
+            + 0.14 * CrystalBloomGeometry.terrainNoise(dx, dz, 50.0, shaderSeed ^ 0x505));
+        if (radius < blast || depth > 0) {
+            int top = depth >= bottom ? floorY + 1 : target.getY() - depth + 1;
+            ground = Math.min(ground, top);
+        }
+        return ground;
     }
 
     private static double[] verticalSpan(List<CrystalSpireMesh.PlaneSpec> planes, double x, double z) {
