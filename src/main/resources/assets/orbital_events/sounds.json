@@ -196,5 +196,185 @@
         "attenuation_distance": 256
       }
     ]
+  },
+  "mothership_boom": {
+    "subtitle": "subtitles.orbital_events.mothership_boom",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/boom",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_hum": {
+    "subtitle": "subtitles.orbital_events.mothership_hum",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/hum",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_beam1": {
+    "subtitle": "subtitles.orbital_events.mothership_beam1",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/beam1",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_beam2": {
+    "subtitle": "subtitles.orbital_events.mothership_beam2",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/beam2",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_rumble": {
+    "subtitle": "subtitles.orbital_events.mothership_rumble",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/rumble",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_cutoff": {
+    "subtitle": "subtitles.orbital_events.mothership_cutoff",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/cutoff",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_sweep1": {
+    "subtitle": "subtitles.orbital_events.mothership_sweep1",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/sweep1",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "mothership_sweep2": {
+    "subtitle": "subtitles.orbital_events.mothership_sweep2",
+    "sounds": [
+      {
+        "name": "orbital_events:mothership/sweep2",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_battery2": {
+    "subtitle": "subtitles.orbital_events.downfall_battery2",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/battery2",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_divert": {
+    "subtitle": "subtitles.orbital_events.downfall_divert",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/divert",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_split": {
+    "subtitle": "subtitles.orbital_events.downfall_split",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/split",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_crash": {
+    "subtitle": "subtitles.orbital_events.downfall_crash",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/crash",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_groan1": {
+    "subtitle": "subtitles.orbital_events.downfall_groan1",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/groan1",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_groan2": {
+    "subtitle": "subtitles.orbital_events.downfall_groan2",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/groan2",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_rupture": {
+    "subtitle": "subtitles.orbital_events.downfall_rupture",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/rupture",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_evaporate": {
+    "subtitle": "subtitles.orbital_events.downfall_evaporate",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/evaporate",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_after": {
+    "subtitle": "subtitles.orbital_events.downfall_after",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/after",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_hit1": {
+    "subtitle": "subtitles.orbital_events.downfall_hit1",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/hit1",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_hit2": {
+    "subtitle": "subtitles.orbital_events.downfall_hit2",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/hit2",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "downfall_hit3": {
+    "subtitle": "subtitles.orbital_events.downfall_hit3",
+    "sounds": [
+      {
+        "name": "orbital_events:downfall/hit3",
+        "attenuation_distance": 256
+      }
+    ]
   }
 }
