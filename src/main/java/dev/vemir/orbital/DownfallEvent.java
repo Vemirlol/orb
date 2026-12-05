@@ -11,17 +11,19 @@ import net.minecraft.server.level.ServerLevel;
 public final class DownfallEvent {
     private final ServerLevel level;
     private final BlockPos target;
+    private final double targetPointX, targetPointY, targetPointZ;
     private final double playerX, playerZ;
     private final double dx, dz, playerDistance;
     private int ageTicks;
     private boolean impactRendered;
 
-    public DownfallEvent(ServerLevel level, BlockPos target, double playerX, double playerZ) {
+    public DownfallEvent(ServerLevel level, BlockPos target, double targetPointX, double targetPointY, double targetPointZ, double playerX, double playerZ) {
         this.level = level;
         this.target = target.immutable();
+        this.targetPointX = targetPointX; this.targetPointY = targetPointY; this.targetPointZ = targetPointZ;
         this.playerX = playerX;
         this.playerZ = playerZ;
-        double vx = target.getX() - playerX, vz = target.getZ() - playerZ;
+        double vx = targetPointX - playerX, vz = targetPointZ - playerZ;
         double len = Math.max(1.0, Math.hypot(vx, vz));
         this.dx = vx / len;
         this.dz = vz / len;
@@ -50,8 +52,8 @@ public final class DownfallEvent {
         double sideZ = dx * Math.cos(yaw) - dz * Math.sin(yaw);
         double rest = DownfallTimeline.sternRestDistance(playerDistance);
         double fall = DownfallTimeline.isFalling(t) ? (t - DownfallTimeline.FALL_START) / (DownfallTimeline.STERN_IMPACT - DownfallTimeline.FALL_START) : 0;
-        double cx = target.getX() + .5 + dx * (rest + 160 - fall * 160);
-        double cz = target.getZ() + .5 + dz * (rest + 160 - fall * 160);
+        double cx = targetPointX + dx * (rest + 160 - fall * 160);
+        double cz = targetPointZ + dz * (rest + 160 - fall * 160);
         double y = target.getY() + 420 - fall * 350;
         // Hull spine and paired wings form a readable elongated silhouette.
         for (int i = -8; i <= 8; i++) {
@@ -75,8 +77,8 @@ public final class DownfallEvent {
         double f = (t - DownfallTimeline.BATTERY_FIRE_START) /
             (DownfallTimeline.BATTERY_FIRE_END - DownfallTimeline.BATTERY_FIRE_START);
         for (int i = -3; i <= 3; i++) {
-            double x = target.getX() + .5 + dx * (120 + f * 180) + dz * i * 5;
-            double z = target.getZ() + .5 + dz * (120 + f * 180) - dx * i * 5;
+            double x = targetPointX + dx * (120 + f * 180) + dz * i * 5;
+            double z = targetPointZ + dz * (120 + f * 180) - dx * i * 5;
             if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
             level.sendParticles(ParticleTypes.FLAME, x, target.getY() + 65, z, 3, .6, .5, .6, .02);
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 68, z, 2, .4, .4, .4, .03);
@@ -87,8 +89,8 @@ public final class DownfallEvent {
         double f = Math.max(0, Math.min(1, (t - DownfallTimeline.FALL_START) /
             (DownfallTimeline.STERN_IMPACT - DownfallTimeline.FALL_START)));
         double distance = DownfallTimeline.METEOR_APPROACH * (1 - f);
-        double x = target.getX() + .5 + dx * distance;
-        double z = target.getZ() + .5 + dz * distance;
+        double x = targetPointX + dx * distance;
+        double z = targetPointZ + dz * distance;
         double y = target.getY() + 260 + 520 * (1 - f);
         if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) return;
         level.sendParticles(ParticleTypes.FLAME, x, y, z, 18, 2.0, 2.0, 2.0, .12);
@@ -98,18 +100,18 @@ public final class DownfallEvent {
 
     private void renderImpact() {
         impactRendered = true;
-        level.sendParticles(ParticleTypes.EXPLOSION, target.getX() + .5, target.getY() + 2, target.getZ() + .5,
+        level.sendParticles(ParticleTypes.EXPLOSION, targetPointX, targetPointY + 2, targetPointZ,
             8, 5, 2, 5, .04);
-        level.sendParticles(ParticleTypes.CLOUD, target.getX() + .5, target.getY() + 3, target.getZ() + .5,
+        level.sendParticles(ParticleTypes.CLOUD, targetPointX, targetPointY + 3, targetPointZ,
             80, 8, 4, 8, .16);
     }
 
     private void renderBlackHole(double t) {
         double phase = t - DownfallTimeline.BLACK_HOLE_OPEN;
         double radius = 2.0 + Math.sin(phase * .7) * .5;
-        double cx = target.getX() + .5 + dx * DownfallTimeline.sternRestDistance(playerDistance);
-        double cz = target.getZ() + .5 + dz * DownfallTimeline.sternRestDistance(playerDistance);
-        double cy = target.getY() + 5;
+        double cx = targetPointX + dx * DownfallTimeline.sternRestDistance(playerDistance);
+        double cz = targetPointZ + dz * DownfallTimeline.sternRestDistance(playerDistance);
+        double cy = targetPointY + 5;
         if (!level.hasChunkAt(new BlockPos((int)Math.floor(cx), target.getY(), (int)Math.floor(cz)))) return;
         for (int i = 0; i < 12; i++) {
             double a = phase * .8 + i * Math.PI / 6;

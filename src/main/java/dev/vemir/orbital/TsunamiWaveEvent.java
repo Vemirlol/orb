@@ -18,10 +18,10 @@ public final class TsunamiWaveEvent {
     private int ageTicks;
     private final int roarTick, crashTick, drainTick;
 
-    public TsunamiWaveEvent(ServerLevel level, BlockPos target, double playerX, double playerZ, float seed) {
+    public TsunamiWaveEvent(ServerLevel level, BlockPos target, double aimX, double aimY, double aimZ, double playerX, double playerY, double playerZ, float seed) {
         this.level = level;
         this.target = target.immutable();
-        this.geometry = new TsunamiGeometry(target.getX(), target.getY(), target.getZ(), playerX, playerZ, seed);
+        this.geometry = new TsunamiGeometry(target.getX(), target.getY(), target.getZ(), aimX, aimZ, playerX, playerZ, seed);
         double arrival = geometry.playerArrival();
         this.roarTick = Math.max(0, (int)Math.round((arrival - 4.0) * 20.0));
         this.crashTick = Math.max(0, (int)Math.round(arrival * 20.0));

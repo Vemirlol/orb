@@ -11,16 +11,18 @@ import net.minecraft.server.level.ServerLevel;
 public final class MothershipEvent {
     private final ServerLevel level;
     private final BlockPos target;
+    private final double targetPointX, targetPointZ;
     private final double playerX, playerZ;
     private final double[] axis;
     private int ageTicks;
 
-    public MothershipEvent(ServerLevel level, BlockPos target, double playerX, double playerZ) {
+    public MothershipEvent(ServerLevel level, BlockPos target, double targetPointX, double targetPointY, double targetPointZ, double playerX, double playerZ) {
         this.level = level;
         this.target = target.immutable();
+        this.targetPointX = targetPointX; this.targetPointZ = targetPointZ;
         this.playerX = playerX;
         this.playerZ = playerZ;
-        this.axis = MothershipTimeline.beamAxis(target.getX(), target.getZ(), playerX, playerZ);
+        this.axis = MothershipTimeline.beamAxis(targetPointX, targetPointZ, playerX, playerZ);
     }
 
     public boolean tick() {
@@ -47,8 +49,8 @@ public final class MothershipEvent {
         double departure = smooth((t - MothershipTimeline.DEPARTURE)
             / (MothershipTimeline.END - MothershipTimeline.DEPARTURE));
         double lift = (1.0 - progress) * 90.0 + departure * 180.0;
-        double cx = target.getX() + 0.5 - axis[0] * 24.0 + axis[0] * departure * 180.0;
-        double cz = target.getZ() + 0.5 - axis[1] * 24.0 + axis[1] * departure * 180.0;
+        double cx = targetPointX - axis[0] * 24.0 + axis[0] * departure * 180.0;
+        double cz = targetPointZ - axis[1] * 24.0 + axis[1] * departure * 180.0;
         double px = -axis[1], pz = axis[0];
         double y = target.getY() + MothershipTimeline.SHIP_HEIGHT + lift;
         // Layered, source-inspired hull silhouette: central spine, two wings and engine line.
@@ -75,13 +77,13 @@ public final class MothershipEvent {
     private void renderBeam(double t) {
         double fraction = MothershipTimeline.sweepFraction(t);
         double distance = t < MothershipTimeline.SWEEP_START ? 0.0 : fraction * MothershipTimeline.TRENCH_LENGTH;
-        double endX = target.getX() + .5 + axis[0] * distance;
-        double endZ = target.getZ() + .5 + axis[1] * distance;
+        double endX = targetPointX + axis[0] * distance;
+        double endZ = targetPointZ + axis[1] * distance;
         int samples = Math.max(1, (int)Math.ceil(distance / 3.0));
         for (int i = 0; i <= samples; i++) {
             double f = (double)i / samples;
-            double x = target.getX() + .5 + (endX - target.getX() - .5) * f;
-            double z = target.getZ() + .5 + (endZ - target.getZ() - .5) * f;
+            double x = targetPointX + (endX - targetPointX) * f;
+            double z = targetPointZ + (endZ - targetPointZ) * f;
             if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
             level.sendParticles(ParticleTypes.FLAME, x, target.getY() + .3, z, 2, .8, .15, .8, .01);
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 1.0, z, 1, .4, .2, .4, .02);
@@ -89,7 +91,7 @@ public final class MothershipEvent {
     }
 
     private void renderSweep(double t) {
-        double[] point = MothershipTimeline.beamPoint(target.getX(), target.getZ(), playerX, playerZ, t);
+        double[] point = MothershipTimeline.beamPoint(targetPointX, targetPointZ, playerX, playerZ, t);
         for (int y = 0; y < 9; y += 2) {
             level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, point[0], target.getY() + y, point[1],
                 5, 1.4, .7, 1.4, .025);
