@@ -67,8 +67,38 @@ fn main() {
                 if path.ends_with("/crystalbloom.wgsl") {
                     if let Some(dir) = &glsl_out {
                         if let Err(error) = write_glsl_pair(dir, &module, &info) {
-                            eprintln!("GLSL OUTPUT FAILED: {path}: {error}");
+                            eprintln!("GLSL 430 OUTPUT FAILED: {path}: {error}");
                             failed = true;
+                        }
+                        let compat_source = source
+                            .replace(
+                                "@group(0) @binding(5) var<storage, read> mod_data: array<u32>;",
+                                "@group(0) @binding(5) var mod_data: texture_1d<u32>;",
+                            )
+                            .replace(
+                                "fn cb_u(i: u32) -> u32 {\n    return select(0u, mod_data[min(i, arrayLength(&mod_data) - 1u)], i < arrayLength(&mod_data));\n}",
+                                "fn cb_u(i: u32) -> u32 {\n    let last = textureDimensions(mod_data) - 1u;\n    return textureLoad(mod_data, i32(min(i, last)), 0).r;\n}",
+                            );
+                        match naga::front::wgsl::parse_str(&compat_source) {
+                            Ok(compat_module) => match naga::valid::Validator::new(
+                                naga::valid::ValidationFlags::all(),
+                                naga::valid::Capabilities::all(),
+                            ).validate(&compat_module) {
+                                Ok(compat_info) => {
+                                    if let Err(error) = write_glsl_compat_pair(dir, &compat_module, &compat_info) {
+                                        eprintln!("GLSL 150 COMPAT OUTPUT FAILED: {path}: {error}");
+                                        failed = true;
+                                    }
+                                }
+                                Err(error) => {
+                                    eprintln!("GLSL 150 COMPAT VALIDATION FAILED: {path}\n{}", error.emit_to_string(&compat_source));
+                                    failed = true;
+                                }
+                            },
+                            Err(error) => {
+                                eprintln!("GLSL 150 COMPAT PARSE FAILED: {path}\n{}", error.emit_to_string(&compat_source));
+                                failed = true;
+                            }
                         }
                     }
                 }
@@ -119,6 +149,46 @@ fn write_glsl_pair(
         )?;
         writer.write()?;
         fs::write(dir.join(format!("crystalbloom.{extension}")), source)?;
+    }
+    Ok(())
+}
+
+
+fn write_glsl_compat_pair(
+    dir: &std::path::Path,
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use naga::back::glsl::{Options, PipelineOptions, Version, Writer, WriterFlags};
+    use naga::proc::BoundsCheckPolicies;
+    use naga::ShaderStage;
+
+    let options = Options {
+        version: Version::Desktop(150),
+        writer_flags: WriterFlags::empty(),
+        binding_map: Default::default(),
+        zero_initialize_workgroup_memory: true,
+    };
+    for (stage, entry, extension) in [
+        (ShaderStage::Vertex, "horizon_mod_post_vertex", "vert"),
+        (ShaderStage::Fragment, "fs_main", "frag"),
+    ] {
+        let pipeline = PipelineOptions {
+            shader_stage: stage,
+            entry_point: entry.to_string(),
+            multiview: None,
+        };
+        let mut source = String::new();
+        let mut writer = Writer::new(
+            &mut source,
+            module,
+            info,
+            &options,
+            &pipeline,
+            BoundsCheckPolicies::default(),
+        )?;
+        writer.write()?;
+        fs::write(dir.join(format!("crystalbloom_compat.{extension}")), source)?;
     }
     Ok(())
 }
