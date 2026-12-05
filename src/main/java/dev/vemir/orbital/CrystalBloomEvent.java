@@ -22,7 +22,7 @@ public final class CrystalBloomEvent {
     private static final int BLAST_RADIUS = 130;
     private static final int BLAST_ABOVE = 24;
     private static final int CORE_RADIUS = 16;
-    private static final int TERRAIN_WORK_PER_TICK = 2;
+    private static final int TERRAIN_WORK_PER_TICK = 16;
     private static final int CORE_SKY_SLICE = 32;
     private static final double[] CLEANUP_TIMES = {22.1, 22.8, 24.0, 26.0, 29.0};
 
@@ -65,7 +65,7 @@ public final class CrystalBloomEvent {
             TerrainStep step = terrainSteps.get(nextTerrainStep);
             if (step.at() > time) break;
             nextTerrainStep++;
-            if (step.frostPart() >= 0) frostAndStrew(step.frostPart());
+            if (step.frostPart() >= 0) frostAndStrew(step.chunk(), step.frostPart());
             else if (step.skySlice() >= 0) clearCoreSkyChunk(step.chunk(), step.skySlice());
             else if (step.spireIndex() >= 0) digSpireFoot(step.spireIndex(), step.spireHalf());
             else if (step.chunk() != null) digChunk(step.chunk());
@@ -135,7 +135,22 @@ public final class CrystalBloomEvent {
         }
         // Source cb_strew: twelve concentric passes frost the land and scatter small crystal remains.
         for (int part = 0; part < 12; part++) {
-            steps.add(new TerrainStep(24.8 + part * 0.25, null, -1, 0.0, -1, -1, -1, part));
+            double outer = 88.0 * 0.9 + (235.0 - 88.0 * 0.9) * (part + 1) / 12.0;
+            int frostReach = (int)Math.ceil(outer);
+            int minChunkX = Math.floorDiv((int)Math.floor(targetX) - frostReach, 16);
+            int maxChunkX = Math.floorDiv((int)Math.floor(targetX) + frostReach, 16);
+            int minChunkZ = Math.floorDiv((int)Math.floor(targetZ) - frostReach, 16);
+            int maxChunkZ = Math.floorDiv((int)Math.floor(targetZ) + frostReach, 16);
+            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+                    double dx = cx * 16.0 + 8.0 - targetX;
+                    double dz = cz * 16.0 + 8.0 - targetZ;
+                    if (Math.hypot(dx, dz) <= frostReach + 12.0) {
+                        steps.add(new TerrainStep(20.8 + part * 0.25, new ChunkPos(cx, cz),
+                            -1, 0.0, -1, -1, -1, part));
+                    }
+                }
+            }
         }
         steps.sort(Comparator.comparingDouble(TerrainStep::at));
         return List.copyOf(steps);
@@ -379,18 +394,16 @@ public final class CrystalBloomEvent {
 
     
     /** Source cb_strew: persistent calcite/amethyst frost and sparse small crystal deposits. */
-    private void frostAndStrew(int part) {
+    private void frostAndStrew(ChunkPos chunk, int part) {
         final double bowl = 88.0;
         final double frost = 165.0;
         final double strewn = 235.0;
         double inner = bowl * 0.9 + (strewn - bowl * 0.9) * part / 12.0;
         double outer = bowl * 0.9 + (strewn - bowl * 0.9) * (part + 1) / 12.0;
-        int extent = (int)Math.ceil(outer);
-        int centerX = (int)Math.floor(targetX);
-        int centerZ = (int)Math.floor(targetZ);
-        for (int z = centerZ - extent; z <= centerZ + extent; z++) {
+        int minX = chunk.getMinBlockX(), minZ = chunk.getMinBlockZ();
+        for (int z = minZ; z < minZ + 16; z++) {
             double dz = z + 0.5 - targetZ;
-            for (int x = centerX - extent; x <= centerX + extent; x++) {
+            for (int x = minX; x < minX + 16; x++) {
                 double dx = x + 0.5 - targetX;
                 double radius = Math.hypot(dx, dz);
                 if (radius < inner || radius >= outer || !level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
