@@ -273,6 +273,11 @@ public final class CrystalBloomGeometry {
         return mh(cell, seed, 77);
     }
 
+    /** The exact unsigned PCG hash value used by the original cb_table's mh(). */
+    public static double shaderRandom(int i, int seed, int stream) {
+        return mh(i, seed, stream);
+    }
+
     public static int family(double hue) {
         double wrapped = hue + 0.45;
         wrapped -= Math.floor(wrapped);
