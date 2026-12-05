@@ -3,6 +3,7 @@ package dev.vemir.orbital;
 import java.util.List;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
+import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
 
 /** Dependency-free regression checks for the source-derived event geometry. */
 public final class EventGeometrySelfTest {
@@ -17,6 +18,7 @@ public final class EventGeometrySelfTest {
         crystalBloomSourceFormAndGrowthAreStable();
         everyCrystalBloomSpireProducesAValidSolidMesh();
         crystalBloomDebrisMatchesSourceChunkPlan();
+        crystalBloomOrbitersMatchSourceTimingAndGeometry();
         mothershipAndDownfallReferencePoints();
         System.out.println("Orbital event geometry checks passed.");
     }
@@ -183,6 +185,27 @@ public final class EventGeometrySelfTest {
             check(Double.isFinite(piece.vx()) && Double.isFinite(piece.vy())
                 && Double.isFinite(piece.vz()), "debris velocity is finite");
             check(piece.family() >= 0 && piece.family() < 6, "debris uses one of six original crystal families");
+        }
+    }
+
+    private static void crystalBloomOrbitersMatchSourceTimingAndGeometry() {
+        int seed = 0x1234abcd;
+        check(CrystalBloomOrbiters.at(seed, 15.5).isEmpty(), "orbiters do not appear before source CB_ORBIT");
+        List<CrystalBloomOrbiters.Orbiter> early = CrystalBloomOrbiters.at(seed, 16.0);
+        List<CrystalBloomOrbiters.Orbiter> late = CrystalBloomOrbiters.at(seed, 21.8);
+        check(!early.isEmpty() && early.size() <= CrystalBloomOrbiters.COUNT,
+            "orbiters are born gradually after their individual source delays");
+        check(late.size() == CrystalBloomOrbiters.COUNT,
+            "all 32 orbiters are present near detonation");
+        check(CrystalBloomOrbiters.at(seed, 22.0).isEmpty(),
+            "orbiters leave at the source detonation time");
+        check(CrystalBloomOrbiters.mesh().triangleCount() == 8,
+            "orbiting shard is an actual eight-facet octahedral mesh");
+        for (CrystalBloomOrbiters.Orbiter orbiter : late) {
+            check(orbiter.size() > 0.0 && Double.isFinite(orbiter.angle()),
+                "orbiter has a positive size and finite rotation");
+            check(orbiter.family() >= 0 && orbiter.family() < 6,
+                "orbiter inherits one of six crystal colour families");
         }
     }
 
