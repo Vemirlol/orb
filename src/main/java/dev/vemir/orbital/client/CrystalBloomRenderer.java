@@ -9,28 +9,25 @@ import dev.vemir.orbital.network.EventSyncPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Vector3f;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * First in-world GPU renderer for Crystal Bloom's procedural spires.
- * Uses a triangle mesh and per-vertex normals; no particle sprites or billboards.
+ * Client-side solid-mesh renderer for Crystal Bloom.
  *
- * This is an initial geometry renderer. Refraction, scene-depth integration, animated
- * shattering and the original WGSL post pass are still separate porting work.
+ * Layout, per-spire form, hue and growth curves are ported from the original
+ * mod's cb_place/cb_form/cb_hue/cb_grow functions. The mesh is real triangle
+ * geometry, not particles or screen-space billboards.
+ *
+ * Remaining rendering work: scene refraction/reflection, internal light transport,
+ * orbiting shards and the original post-processing pass.
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
-    private static final Map<Integer, CrystalSpireMesh.Mesh[]> MESH_CACHE = new ConcurrentHashMap<>();
-    private static final int FULL_BRIGHT = 0x00F000F0;
+    private static final float SINK = 40.0f;
     private static final int NO_OVERLAY = 0;
 
     private CrystalBloomRenderer() {}
@@ -48,33 +45,56 @@ public final class CrystalBloomRenderer {
         double age = minecraft.level.getGameTime() - state.startGameTime();
         if (age < 0.0 || age >= state.durationTicks() / 20.0 || age >= 22.0) return;
 
-        CrystalBloomGeometry.Spire[] spires = CrystalBloomGeometry.layout(state.planSeed())
-            .toArray(CrystalBloomGeometry.Spire[]::new);
-        CrystalSpireMesh.Mesh[] meshes = MESH_CACHE.computeIfAbsent(state.planSeed(),
-            seed -> buildMeshes(spires, seed));
-
         PoseStack poseStack = event.getPoseStack();
         if (poseStack == null) return;
         var camera = event.getCamera().getPosition();
-        poseStack.pushPose();
-        poseStack.translate(state.targetX() - camera.x, state.targetY() - camera.y, state.targetZ() - camera.z);
 
+        poseStack.pushPose();
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         RenderType renderType = RenderType.debugQuads();
         VertexConsumer consumer = buffers.getBuffer(renderType);
 
-        for (int i = 0; i < spires.length; i++) {
-            CrystalBloomGeometry.Spire spire = spires[i];
-            double local = age - spire.startsAt();
-            if (local <= 0.0) continue;
-            double bloomDuration = i < 6 ? 2.4 : 1.3 + 2.2 * Mth.clamp((float)(spire.height() / 260.0), 0.0f, 1.0f);
-            float growth = smooth((float)(local / bloomDuration));
-            if (growth <= 0.001f) continue;
+        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.planSeed())) {
+            double elapsed = age - spire.startsAt();
+            if (elapsed <= 0.0) continue;
+
+            CrystalBloomGeometry.Growth growth =
+                CrystalBloomGeometry.growth(spire.index(), elapsed, spire.height());
+            float grownHeight = (float)(spire.height() * growth.heightFraction());
+            if (grownHeight <= 0.02f) continue;
+
+            CrystalBloomGeometry.SpireForm form =
+                CrystalBloomGeometry.form(spire.index(), state.planSeed());
+
+            double lean = form.lean();
+            if (spire.index() < 6) {
+                lean = lean * (1.0 + 0.6 * (1.0 - smoothstep(0.9, 1.7, elapsed)))
+                    + 0.003 * growth.shudder();
+            }
+            float slopeX = (float)(Math.sin(lean) * Math.cos(form.heading()));
+            float slopeZ = (float)(Math.sin(lean) * Math.sin(form.heading()));
+
+            // The original crystal runs 40 blocks below the target's ground level.
+            // Its base stays there while the top follows the source growth curve.
+            float totalMeshHeight = SINK + grownHeight;
+            float radius = (float)(form.radius() / Math.cos(Math.PI / 6.0));
+            int meshSeed = state.planSeed() ^ (spire.index() * 0x9E3779B9);
+            CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.build(
+                totalMeshHeight, radius, slopeX, slopeZ, form.rotation(), meshSeed);
+
+            float shudder = (float)growth.shudder();
+            float dx = (float)((Math.sin(age * 41.0 + spire.index() * 1.3)
+                + 0.5 * Math.sin(age * 73.0 + spire.index())) * shudder * 0.35);
+            float dz = (float)((Math.sin(age * 37.0 + spire.index() * 2.1)
+                + 0.5 * Math.sin(age * 67.0 + spire.index() * 0.7)) * shudder * 0.35);
 
             poseStack.pushPose();
-            poseStack.translate(spire.x(), 0.0, spire.z());
-            poseStack.scale(1.0f, growth, 1.0f);
-            writeMesh(consumer, poseStack.last(), meshes[i], CrystalBloomGeometry.family(i / 46.0));
+            poseStack.translate(
+                state.targetX() + spire.x() - SINK * slopeX + dx - camera.x,
+                state.targetY() - SINK - camera.y,
+                state.targetZ() + spire.z() - SINK * slopeZ + dz - camera.z);
+
+            writeMesh(consumer, poseStack.last(), mesh, hueColor(form.hue()));
             poseStack.popPose();
         }
 
@@ -82,63 +102,63 @@ public final class CrystalBloomRenderer {
         poseStack.popPose();
     }
 
-    private static CrystalSpireMesh.Mesh[] buildMeshes(CrystalBloomGeometry.Spire[] spires, int seed) {
-        CrystalSpireMesh.Mesh[] meshes = new CrystalSpireMesh.Mesh[spires.length];
-        for (int i = 0; i < spires.length; i++) {
-            CrystalBloomGeometry.Spire spire = spires[i];
-            int mixed = seed ^ (i * 0x9E3779B9);
-            float leanX = ((mixed & 1023) / 1023.0f - 0.5f) * 0.20f;
-            float leanZ = (((mixed >>> 10) & 1023) / 1023.0f - 0.5f) * 0.20f;
-            float height = (float) spire.height();
-            float radius = Mth.clamp(height * 0.025f, 1.25f, 7.5f);
-            meshes[i] = CrystalSpireMesh.build(height, radius, leanX, leanZ, mixed);
-        }
-        return meshes;
-    }
-
     private static void writeMesh(VertexConsumer out, PoseStack.Pose pose,
-                                  CrystalSpireMesh.Mesh mesh, int family) {
+                                  CrystalSpireMesh.Mesh mesh, float[] hue) {
         int[] indices = mesh.indices();
         var vertices = mesh.vertices();
-        int[] palette = palette(family);
-        for (int i = 0; i < indices.length; i += 3) {
-            CrystalSpireMesh.Vertex a = vertices.get(indices[i]);
-            CrystalSpireMesh.Vertex b = vertices.get(indices[i + 1]);
-            CrystalSpireMesh.Vertex c = vertices.get(indices[i + 2]);
-            int shade = (i / 3) % palette.length;
-            int tint = palette[shade];
-            put(out, pose, a, tint);
-            put(out, pose, b, tint);
-            put(out, pose, c, tint);
-            // DEBUG_QUADS consumes four vertices; repeating the third closes this triangle
-            // without adding a visible fourth edge or changing its filled area.
-            put(out, pose, c, tint);
+        for (int triangle = 0; triangle < indices.length; triangle += 3) {
+            CrystalSpireMesh.Vertex a = vertices.get(indices[triangle]);
+            CrystalSpireMesh.Vertex b = vertices.get(indices[triangle + 1]);
+            CrystalSpireMesh.Vertex c = vertices.get(indices[triangle + 2]);
+            // Small facet-to-facet variation keeps the hexagonal planes readable.
+            float facet = 0.76f + 0.075f * ((triangle / 3 * 7) % 4);
+            put(out, pose, a, hue, facet);
+            put(out, pose, b, hue, facet);
+            put(out, pose, c, hue, facet);
+            // debugQuads uses a quad vertex format; duplicate the final vertex to submit one triangle.
+            put(out, pose, c, hue, facet);
         }
     }
 
     private static void put(VertexConsumer out, PoseStack.Pose pose,
-                            CrystalSpireMesh.Vertex v, int tint) {
-        int r = ((tint >> 16) & 255) * Math.round(v.r() * 255.0f) / 255;
-        int g = ((tint >> 8) & 255) * Math.round(v.g() * 255.0f) / 255;
-        int b = (tint & 255) * Math.round(v.b() * 255.0f) / 255;
-        out.addVertex(pose, v.x(), v.y(), v.z())
+                            CrystalSpireMesh.Vertex vertex, float[] hue, float facet) {
+        int r = channel(hue[0] * vertex.r() * facet);
+        int g = channel(hue[1] * vertex.g() * facet);
+        int b = channel(hue[2] * vertex.b() * facet);
+        out.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
             .setColor(r, g, b, 255)
-            .setNormal(pose, v.nx(), v.ny(), v.nz());
+            .setNormal(pose, vertex.nx(), vertex.ny(), vertex.nz());
     }
 
-    private static int[] palette(int family) {
-        return switch (family) {
-            case 0 -> new int[] {0x6737A8, 0x9A5BCC, 0xC18CEB, 0xE2C9FF};
-            case 1 -> new int[] {0xA52A8D, 0xD34FAF, 0xF08CCB, 0xFFD1ED};
-            case 2 -> new int[] {0xC65D9A, 0xE88AB9, 0xFFC2D9, 0xFFF0F6};
-            case 3 -> new int[] {0xA9BBD0, 0xD9E6F2, 0xF2FAFF, 0xFFFFFF};
-            case 4 -> new int[] {0x258DAE, 0x46C3D9, 0x9BEAF2, 0xE0FFFF};
-            default -> new int[] {0x3158B5, 0x4E82DB, 0x8AB6F5, 0xD9EBFF};
+    /** Same six-stop hue wheel and smooth interpolation as crystalbloom.wgsl. */
+    private static float[] hueColor(double hue) {
+        float[][] palette = {
+            {0.58f, 0.32f, 1.0f},
+            {0.92f, 0.32f, 0.92f},
+            {1.0f, 0.5f, 0.75f},
+            {0.8f, 0.86f, 1.0f},
+            {0.3f, 0.8f, 1.0f},
+            {0.32f, 0.38f, 1.0f}
+        };
+        double h = (hue - Math.floor(hue)) * 6.0;
+        int index = (int)Math.floor(h);
+        float t = (float)(h - index);
+        t = t * t * (3.0f - 2.0f * t);
+        float[] a = palette[index % 6];
+        float[] b = palette[(index + 1) % 6];
+        return new float[] {
+            Mth.lerp(t, a[0], b[0]),
+            Mth.lerp(t, a[1], b[1]),
+            Mth.lerp(t, a[2], b[2])
         };
     }
 
-    private static float smooth(float value) {
-        float t = Mth.clamp(value, 0.0f, 1.0f);
-        return t * t * (3.0f - 2.0f * t);
+    private static int channel(float value) {
+        return Mth.clamp(Math.round(value * 255.0f), 0, 255);
+    }
+
+    private static double smoothstep(double a, double b, double value) {
+        double t = Mth.clamp((float)((value - a) / (b - a)), 0.0f, 1.0f);
+        return t * t * (3.0 - 2.0 * t);
     }
 }
