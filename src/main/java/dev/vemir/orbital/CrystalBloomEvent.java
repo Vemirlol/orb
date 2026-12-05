@@ -1,0 +1,87 @@
+/*
+ * Crystal Bloom placement/timing port from Orbital Laser (MIT, Copyright (c) 2026 Stink-O).
+ * Original source: mod/src/strike/crystal.rs. This is a particle/block stand-in, not the original 3D mesh/shatter.
+ */
+package dev.vemir.orbital;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+
+import java.util.List;
+
+public final class CrystalBloomEvent {
+    private static final double RESONANCE_START = 14.0;
+    private static final double DETONATION = 22.0;
+    private final ServerLevel level;
+    private final BlockPos target;
+    private final List<CrystalBloomGeometry.Spire> spires;
+    private int ageTicks;
+    private boolean shattered;
+
+    public CrystalBloomEvent(ServerLevel level, BlockPos target, int seed) {
+        this.level = level;
+        this.target = target.immutable();
+        this.spires = CrystalBloomGeometry.layout(seed);
+    }
+
+    /** @return true while the event is active. */
+    public boolean tick() {
+        double time = ageTicks / 20.0;
+        if (ageTicks % 4 == 0 && time < DETONATION) renderSpires(time);
+        if (!shattered && time >= DETONATION) shatter();
+        ageTicks++;
+        return ageTicks <= 24 * 20;
+    }
+
+    private void renderSpires(double time) {
+        for (CrystalBloomGeometry.Spire spire : spires) {
+            double local = time - spire.startsAt();
+            if (local < 0.0 || local > DETONATION - spire.startsAt()) continue;
+            double grow = smooth(local / 1.4);
+            double x = target.getX() + 0.5 + spire.x();
+            double z = target.getZ() + 0.5 + spire.z();
+            double maxHeight = Math.min(spire.height(), level.getMaxBuildHeight() - target.getY() - 4.0);
+            if (maxHeight <= 0.0) continue;
+            double h = maxHeight * grow;
+            for (double fraction : new double[] {0.35, 0.7, 1.0}) {
+                double y = target.getY() + 1.0 + h * fraction;
+                level.sendParticles(ParticleTypes.END_ROD, x, y, z, 1, 0.35, 0.8, 0.35, 0.015);
+            }
+            if (time >= RESONANCE_START && time < DETONATION) {
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 1.0 + h,
+                    z, 2, 1.0, 1.0, 1.0, 0.04);
+            }
+        }
+    }
+
+    private void shatter() {
+        shattered = true;
+        level.sendParticles(ParticleTypes.EXPLOSION, target.getX() + 0.5, target.getY() + 3.0,
+            target.getZ() + 0.5, 12, 5.0, 3.0, 5.0, 0.08);
+        level.sendParticles(ParticleTypes.END_ROD, target.getX() + 0.5, target.getY() + 6.0,
+            target.getZ() + 0.5, 180, 12.0, 8.0, 12.0, 0.16);
+
+        // Small inert remnants only. No crater excavation and no replacement of existing terrain or block entities.
+        for (CrystalBloomGeometry.Spire spire : spires) {
+            int x = target.getX() + (int) Math.round(spire.x());
+            int z = target.getZ() + (int) Math.round(spire.z());
+            BlockPos base = new BlockPos(x, target.getY(), z);
+            if (!level.hasChunkAt(base)) continue;
+            int stumpHeight = 1 + (int) Math.round(Math.min(2.0, spire.height() / 110.0));
+            for (int y = 1; y <= stumpHeight; y++) {
+                BlockPos at = base.above(y);
+                if (!level.hasChunkAt(at)) break;
+                if (!level.getBlockState(at).isAir() && !level.getBlockState(at).canBeReplaced()) break;
+                level.setBlock(at, y == stumpHeight ? Blocks.AMETHYST_BLOCK.defaultBlockState()
+                    : Blocks.CALCITE.defaultBlockState(), 3);
+            }
+        }
+    }
+
+    private static double smooth(double x) {
+        double t = Math.max(0.0, Math.min(1.0, x));
+        return t * t * (3.0 - 2.0 * t);
+    }
+}
