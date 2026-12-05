@@ -28,8 +28,8 @@ public final class CrystalBloomMotes {
         for (int layer = 0; layer < LAYERS; layer++) {
             double offsetX = layer * 13.1;
             double offsetZ = layer * 7.7;
-            for (int gx = -GRID_RADIUS; gx <= GRID_RADIUS; gx++) {
-                for (int gz = -GRID_RADIUS; gz <= GRID_RADIUS; gz++) {
+            for (int gx = (int)Math.floor(offsetX) - GRID_RADIUS; gx <= (int)Math.ceil(offsetX) + GRID_RADIUS; gx++) {
+                for (int gz = (int)Math.floor(offsetZ) - GRID_RADIUS; gz <= (int)Math.ceil(offsetZ) + GRID_RADIUS; gz++) {
                     double baseX = (gx - offsetX) * 6.0;
                     double baseZ = (gz - offsetZ) * 6.0;
                     if (baseX * baseX + baseZ * baseZ > (RADIUS + 9.0) * (RADIUS + 9.0)) continue;
