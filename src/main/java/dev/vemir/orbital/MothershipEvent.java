@@ -100,54 +100,122 @@ public final class MothershipEvent {
         return List.copyOf(columns);
     }
 
-    /** First blast, bowl, shaft and lava well under the mothership's beam focus. */
+    /** Source laser parameters: scorch radii 40/36/34, bowl 22x14, shaft 7->5. */
     private void digCrater() {
         int by = target.getY();
-        int minY = level.getMinBuildHeight() + 1;
+        int floorY = level.getMinBuildHeight() + 1;
         int maxY = Math.min(level.getMaxBuildHeight() - 1, by + 40);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
+        // Original two-band blast, radius 34, followed by the separately sliced sky clear.
+        for (int z = target.getZ() - 34; z <= target.getZ() + 34; z++) {
+            for (int x = target.getX() - 34; x <= target.getX() + 34; x++) {
+                if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= 34.0
+                    || !level.hasChunkAt(new BlockPos(x, by, z))) continue;
+                clearColumn(pos, x, z, by + 1, maxY);
+            }
+        }
+
+        // Original scorch bands only replace their corresponding surface materials.
         for (int z = target.getZ() - 40; z <= target.getZ() + 40; z++) {
             for (int x = target.getX() - 40; x <= target.getX() + 40; x++) {
                 if (!level.hasChunkAt(new BlockPos(x, by, z))) continue;
                 double radius = Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ);
-                if (radius > 40.0) continue;
-
-                if (radius < 34.0) {
-                    clearColumn(pos, x, z, by + 1, maxY);
-                    for (int depth = 0; depth < 16; depth += 2) {
-                        double bowlRadius = Math.max(3.0,
-                            30.0 * Math.sqrt(Math.max(0.0, 1.0 - depth / 16.5)));
-                        if (radius < bowlRadius) {
-                            clearColumn(pos, x, z, by - depth - 1, by - depth);
-                            setNatural(pos, x, by - depth - 2, z, Blocks.SMOOTH_BASALT.defaultBlockState());
-                        }
-                    }
-                    if (radius < 7.0) {
-                        int shaftIndex = 0;
-                        for (int y = by - 16; y >= minY; y -= 4, shaftIndex++) {
-                            int shaftRadius = Math.max(5, (int)Math.round(7.0 - shaftIndex * 0.25));
-                            if (radius < shaftRadius) clearColumn(pos, x, z, Math.max(minY, y - 3), y);
-                        }
-                        if (radius < 5.0) {
-                            pos.set(x, minY, z);
-                            if (!level.getBlockState(pos).hasBlockEntity()) {
-                                level.setBlock(pos, Blocks.LAVA.defaultBlockState(), 3);
-                            }
-                            setNatural(pos, x, minY - 1, z, Blocks.OBSIDIAN.defaultBlockState());
-                        }
-                    }
-                } else {
-                    double roll = terrainHash(x, z);
-                    BlockState scorch = roll > 0.66 ? Blocks.MAGMA_BLOCK.defaultBlockState()
-                        : roll > 0.33 ? Blocks.BLACKSTONE.defaultBlockState()
-                        : Blocks.POLISHED_BLACKSTONE.defaultBlockState();
-                    for (int y = by - 3; y <= by + 1; y++) {
-                        setNatural(pos, x, y, z, scorch);
+                if (radius < 34.0 || radius >= 40.0) continue;
+                for (int y = by - 3; y <= by + 1; y++) {
+                    pos.set(x, y, z);
+                    BlockState old = level.getBlockState(pos);
+                    if (old.hasBlockEntity()) continue;
+                    if (radius < 36.0 && old.is(Blocks.GRASS_BLOCK)) {
+                        level.setBlock(pos, Blocks.BLACKSTONE.defaultBlockState(), 3);
+                    } else if (radius < 38.0 && old.is(Blocks.SAND)) {
+                        level.setBlock(pos, Blocks.SMOOTH_BASALT.defaultBlockState(), 3);
+                    } else if (old.is(Blocks.DIRT)) {
+                        level.setBlock(pos, Blocks.COARSE_DIRT.defaultBlockState(), 3);
                     }
                 }
             }
         }
+
+        // Bowl: 22-block radius, 14-block depth, two-block terraces with fused mixed lining.
+        for (int depth = 0; depth < 14; depth += 2) {
+            int radius = Math.max(3, (int)(22.0
+                * Math.sqrt(1.0 - (double)depth / 14.5)));
+            int minX = (int)Math.floor(targetX - radius - 1);
+            int maxX = (int)Math.ceil(targetX + radius + 1);
+            int minZ = (int)Math.floor(targetZ - radius - 1);
+            int maxZ = (int)Math.ceil(targetZ + radius + 1);
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int x = minX; x <= maxX; x++) {
+                    if (!level.hasChunkAt(new BlockPos(x, by, z))) continue;
+                    if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius) continue;
+                    clearColumn(pos, x, z, by - depth - 1, by - depth);
+                    if (depth > 0 && Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius - 1.5) {
+                        BlockState lining = liningBlock(x, z, depth);
+                        setNatural(pos, x, by - depth - 2, z, lining);
+                    }
+                }
+            }
+        }
+        // The bowl floor is magma with irregular obsidian patches, matching MOTHERSHIP.bowl_floor.
+        fillDisc(pos, 18, by - 14, by - 13, Blocks.MAGMA_BLOCK.defaultBlockState(), 0.25, 0x41);
+
+        // Shaft drilled to the world floor; its radius tapers from 7 to 5 exactly as the source plan.
+        int shaftIndex = 0;
+        int yHigh = by - 14;
+        while (yHigh >= floorY) {
+            int radius = Math.max(5, (int)Math.round(7.0 - shaftIndex * 0.25));
+            int yLow = Math.max(floorY, yHigh - 3);
+            int minX = (int)Math.floor(targetX - radius - 1);
+            int maxX = (int)Math.ceil(targetX + radius + 1);
+            int minZ = (int)Math.floor(targetZ - radius - 1);
+            int maxZ = (int)Math.ceil(targetZ + radius + 1);
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int x = minX; x <= maxX; x++) {
+                    if (!level.hasChunkAt(new BlockPos(x, by, z))
+                        || Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius) continue;
+                    clearColumn(pos, x, z, yLow, yHigh);
+                    if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius - 1.0) {
+                        for (int y = yLow; y <= yHigh; y++) {
+                            setNatural(pos, x, y, z, liningBlock(x, z, shaftIndex));
+                        }
+                    }
+                }
+            }
+            yHigh -= 4;
+            shaftIndex++;
+        }
+
+        // Original bottom set: a four-block magma pad and a three-block lava core.
+        fillDisc(pos, 4, floorY, floorY, Blocks.MAGMA_BLOCK.defaultBlockState(), 0.0, 0x77);
+        fillDisc(pos, 3, floorY + 1, Math.min(level.getMaxBuildHeight() - 1, floorY + 3),
+            Blocks.LAVA.defaultBlockState(), 0.0, 0x78);
+    }
+
+    private void fillDisc(BlockPos.MutableBlockPos pos, int radius, int minY, int maxY,
+                          BlockState block, double roughness, int salt) {
+        for (int z = target.getZ() - radius; z <= target.getZ() + radius; z++) {
+            for (int x = target.getX() - radius; x <= target.getX() + radius; x++) {
+                if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))
+                    || Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius) continue;
+                for (int y = minY; y <= maxY; y++) {
+                    pos.set(x, y, z);
+                    BlockState old = level.getBlockState(pos);
+                    if (old.hasBlockEntity()) continue;
+                    if (roughness > 0.0 && terrainHash(x + salt, z - salt) < roughness) continue;
+                    level.setBlock(pos, block, 3);
+                }
+            }
+        }
+    }
+
+    private BlockState liningBlock(int x, int z, int layer) {
+        double roll = terrainHash(x + layer * 31, z - layer * 17);
+        if (roll < 0.35) return Blocks.OBSIDIAN.defaultBlockState();
+        if (roll < 0.57) return Blocks.MAGMA_BLOCK.defaultBlockState();
+        if (roll < 0.75) return Blocks.TINTED_GLASS.defaultBlockState();
+        if (roll < 0.90) return Blocks.SMOOTH_BASALT.defaultBlockState();
+        return Blocks.CYAN_STAINED_GLASS.defaultBlockState();
     }
 
     private void clearCraterSkySlice(int slice) {
