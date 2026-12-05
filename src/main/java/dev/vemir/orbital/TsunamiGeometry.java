@@ -133,6 +133,27 @@ public final class TsunamiGeometry {
         return arrival(playerDistance, 0.0);
     }
 
+    /** Time when the wave first reaches the player's eye; NaN if the crest never rises that high. */
+    public double playerEyeImpactTime(double playerFeetY) {
+        double s = playerDistance, u = 0.0;
+        double a = arrival(s, u);
+        double want = playerFeetY + 1.62 - ty;
+        double lo = a;
+        double hi = a + FACE_WIDTH / velocity(s) + HOLD;
+        double atHi = surfaceLevel(s, u, hi);
+        if (Double.isNaN(atHi) || atHi < want) return Double.NaN;
+        for (int i = 0; i < 24; i++) {
+            double mid = 0.5 * (lo + hi);
+            double lv = surfaceLevel(s, u, mid);
+            if (!Double.isNaN(lv) && lv >= want) hi = mid;
+            else lo = mid;
+        }
+        return hi;
+    }
+
+    public double worldX(double s, double u) { return tx + mx * s + nx * u; }
+    public double worldZ(double s, double u) { return tz + mz * s + nz * u; }
+
     public double getPlayerDistance() { return playerDistance; }
     public double getSendDistance() { return sendDistance; }
     public double targetX() { return tx; }
