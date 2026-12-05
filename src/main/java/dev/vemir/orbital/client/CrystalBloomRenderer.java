@@ -190,23 +190,22 @@ public final class CrystalBloomRenderer {
             double a0 = i * Math.PI * 2.0 / segments;
             double a1 = (i + 1) * Math.PI * 2.0 / segments;
             double mid = (a0 + a1) * 0.5;
-            double wobble = 1.0 + 0.006 * Math.sin(mid * 9.0 + state.shaderSeed())
-                + 0.003 * Math.sin(mid * 17.0 - dt * 4.0);
-            double radius = frontRadius * wobble;
-            double x0 = state.targetX() + Math.cos(a0) * (radius - width);
-            double z0 = state.targetZ() + Math.sin(a0) * (radius - width);
-            double x1 = state.targetX() + Math.cos(a1) * (radius - width);
-            double z1 = state.targetZ() + Math.sin(a1) * (radius - width);
-            double x2 = state.targetX() + Math.cos(a1) * (radius + width);
-            double z2 = state.targetZ() + Math.sin(a1) * (radius + width);
-            double x3 = state.targetX() + Math.cos(a0) * (radius + width);
-            double z3 = state.targetZ() + Math.sin(a0) * (radius + width);
+            double innerRadius = Math.max(0.0, frontRadius - width);
+            double outerRadius = frontRadius + width;
+            double x0 = state.targetX() + Math.cos(a0) * innerRadius;
+            double z0 = state.targetZ() + Math.sin(a0) * innerRadius;
+            double x1 = state.targetX() + Math.cos(a1) * innerRadius;
+            double z1 = state.targetZ() + Math.sin(a1) * innerRadius;
+            double x2 = state.targetX() + Math.cos(a1) * outerRadius;
+            double z2 = state.targetZ() + Math.sin(a1) * outerRadius;
+            double x3 = state.targetX() + Math.cos(a0) * outerRadius;
+            double z3 = state.targetZ() + Math.sin(a0) * outerRadius;
             int y0 = shockGroundY(minecraft, x0, z0, state.targetY());
             int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
             int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
             int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
             float[] spectral = spectrum((float)(i / (double)segments * 6.0 + dt * 0.8));
-            double gaussian = Math.exp(-Math.pow((radius - frontRadius) / width, 2.0));
+            double gaussian = 1.0;
             float pulse = (float)(strength * gaussian);
             // Source: mix((0.95, 0.9, 1.05), spectrum(...), 0.18) * front * 1.3
             int red = channel((float)((0.95 * 0.82 + spectral[0] * 0.18) * pulse));
