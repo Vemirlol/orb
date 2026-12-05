@@ -60,6 +60,7 @@ public final class CrystalBloomRenderer {
     private static List<CrystalBloomGlitter.Shard> cachedGlitter = List.of();
     private static int glitterSeed = Integer.MIN_VALUE;
     private static final ConcurrentHashMap<Long, Integer> LAND_HEIGHTS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Integer, Double> REST_OFFSETS = new ConcurrentHashMap<>();
 
     private record SpireMeshKey(int index, int growthBin, int leanBin) {}
 
@@ -89,6 +90,7 @@ public final class CrystalBloomRenderer {
                 debrisSeed = Integer.MIN_VALUE;
                 debrisStartTime = Long.MIN_VALUE;
                 LAND_HEIGHTS.clear();
+                REST_OFFSETS.clear();
             }
             return;
         }
@@ -577,6 +579,7 @@ public final class CrystalBloomRenderer {
         debrisSeed = Integer.MIN_VALUE;
         debrisStartTime = Long.MIN_VALUE;
         LAND_HEIGHTS.clear();
+        REST_OFFSETS.clear();
     }
 
     private static CrystalSpireMesh.Mesh spireMesh(CrystalBloomGeometry.Spire spire, double fraction,
@@ -620,15 +623,16 @@ public final class CrystalBloomRenderer {
         if (age >= DEBRIS_VISUAL_END) return;
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (elapsed < 0.0) continue;
-            double dy = CrystalBloomDebris.restOffset(piece, state.targetX(), state.targetY(),
-                state.targetZ(), (x, z) -> {
-                    net.minecraft.core.BlockPos groundPos =
-                        new net.minecraft.core.BlockPos(x, (int)state.targetY(), z);
-                    if (!minecraft.level.hasChunkAt(groundPos)) return Integer.MIN_VALUE;
-                    long landKey = ((long)x << 32) ^ (z & 0xffffffffL);
-                    return LAND_HEIGHTS.computeIfAbsent(landKey, ignored -> minecraft.level.getHeight(
-                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
-                });
+            double dy = REST_OFFSETS.computeIfAbsent(piece.id(), ignored ->
+                CrystalBloomDebris.restOffset(piece, state.targetX(), state.targetY(),
+                    state.targetZ(), (x, z) -> {
+                        net.minecraft.core.BlockPos groundPos =
+                            new net.minecraft.core.BlockPos(x, (int)state.targetY(), z);
+                        if (!minecraft.level.hasChunkAt(groundPos)) return Integer.MIN_VALUE;
+                        long landKey = ((long)x << 32) ^ (z & 0xffffffffL);
+                        return LAND_HEIGHTS.computeIfAbsent(landKey, key -> minecraft.level.getHeight(
+                            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+                    }));
 
             double t = Math.min(elapsed, piece.flightTime());
             double px = piece.x() + piece.vx() * t;
@@ -683,6 +687,7 @@ public final class CrystalBloomRenderer {
             cachedStumps = CrystalBloomStumps.layout(seed);
             cachedClusters = CrystalBloomStumps.clusters(seed);
             LAND_HEIGHTS.clear();
+            REST_OFFSETS.clear();
             debrisSeed = seed;
             debrisStartTime = startTime;
         }
