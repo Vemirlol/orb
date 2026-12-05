@@ -21,15 +21,16 @@ public final class CrystalBloomEvent {
     private static final int BLAST_ABOVE = 24;
     private static final int CORE_RADIUS = 16;
     private static final int TERRAIN_WORK_PER_TICK = 4;
+    private static final double[] CLEANUP_TIMES = {22.1, 22.8, 24.0, 26.0, 29.0};
 
     private final ServerLevel level;
     private final BlockPos target;
-    private final List<CrystalBloomGeometry.Spire> spires;
     private final List<TerrainStep> terrainSteps;
     private final double targetX, targetY, targetZ;
     private final int shaderSeed;
     private int ageTicks;
     private int nextTerrainStep;
+    private int cleanupIndex;
     private boolean shattered;
 
     public CrystalBloomEvent(ServerLevel level, BlockPos target, double targetX, double targetY, double targetZ, int seed) {
@@ -39,23 +40,23 @@ public final class CrystalBloomEvent {
         this.targetY = targetY;
         this.targetZ = targetZ;
         this.shaderSeed = seed;
-        this.spires = CrystalBloomGeometry.layout(seed);
         this.terrainSteps = buildTerrainSteps();
     }
 
     /** @return true while the event or its staged crater is still active. */
     public boolean tick() {
         double time = ageTicks / 20.0;
-        if (ageTicks == 70) EventSounds.play(level, target, EventSounds.CRYSTAL_WAKE, 0.9F);
-        if (ageTicks == 152) EventSounds.play(level, target, EventSounds.CRYSTAL_BLOOM, 1.0F);
+        if (ageTicks == 0) EventSounds.play(level, target, EventSounds.CRYSTAL_WAKE, 0.9F);
+        if (ageTicks == 146) EventSounds.play(level, target, EventSounds.CRYSTAL_BLOOM, 1.0F);
         if (ageTicks == 280) EventSounds.play(level, target, EventSounds.CRYSTAL_RESONANCE, 0.9F);
-        if (ageTicks == 440) EventSounds.play(level, target, EventSounds.CRYSTAL_SHATTER, 1.0F);
+        if (ageTicks == 420) EventSounds.play(level, target, EventSounds.CRYSTAL_SHATTER, 1.0F);
 
-        if (!shattered && time >= DETONATION) {
-            shattered = true;
-            discardNearbyNonPlayers();
-        }
+        if (!shattered && time >= DETONATION) shattered = true;
         if (shattered) {
+            while (cleanupIndex < CLEANUP_TIMES.length && time >= CLEANUP_TIMES[cleanupIndex]) {
+                discardNearbyNonPlayers();
+                cleanupIndex++;
+            }
             for (int i = 0; i < TERRAIN_WORK_PER_TICK && nextTerrainStep < terrainSteps.size(); i++) {
                 TerrainStep step = terrainSteps.get(nextTerrainStep);
                 if (step.at() > time) break;
@@ -243,7 +244,8 @@ public final class CrystalBloomEvent {
             targetX + 160.0, level.getMaxBuildHeight(), targetZ + 160.0);
         for (var entity : level.getEntities((net.minecraft.world.entity.Entity)null, area,
             entity -> !(entity instanceof net.minecraft.world.entity.player.Player)
-                && !(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity))) {
+                && !(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity)
+                && entity.distanceToSqr(targetX, entity.getY(), targetZ) <= 160.0 * 160.0)) {
             entity.discard();
         }
     }
