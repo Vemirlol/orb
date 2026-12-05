@@ -14,6 +14,7 @@ import dev.vemir.orbital.client.geometry.CrystalBloomShockwave;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Quaternionf;
 import org.joml.Matrix4f;
+import org.joml.Matrix3f;
 import org.joml.Vector3f;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -123,7 +124,8 @@ public final class CrystalBloomRenderer {
         // All geometry below is already camera-relative, so apply rotation only.
         Matrix4f cameraRotation = new Matrix4f(event.getModelViewMatrix());
         cameraRotation.m30(0.0F).m31(0.0F).m32(0.0F);
-        poseStack.mulPoseMatrix(cameraRotation);
+        poseStack.last().pose().set(cameraRotation);
+        poseStack.last().normal().set(new Matrix3f(cameraRotation));
         var camera = event.getCamera().getPosition();
 
         poseStack.pushPose();
