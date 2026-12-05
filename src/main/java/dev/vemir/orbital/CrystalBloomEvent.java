@@ -5,14 +5,12 @@
 package dev.vemir.orbital;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.List;
 
 public final class CrystalBloomEvent {
-    private static final double RESONANCE_START = 14.0;
     private static final double DETONATION = 22.0;
     private final ServerLevel level;
     private final BlockPos target;
@@ -35,32 +33,9 @@ public final class CrystalBloomEvent {
         if (ageTicks == 152) EventSounds.play(level, target, EventSounds.CRYSTAL_BLOOM, 1.0F);
         if (ageTicks == 280) EventSounds.play(level, target, EventSounds.CRYSTAL_RESONANCE, 0.9F);
         if (ageTicks == 440) EventSounds.play(level, target, EventSounds.CRYSTAL_SHATTER, 1.0F);
-        if (ageTicks % 4 == 0 && time < DETONATION) renderSpires(time);
         if (!shattered && time >= DETONATION) shatter();
         ageTicks++;
-        return ageTicks <= 24 * 20;
-    }
-
-    private void renderSpires(double time) {
-        for (CrystalBloomGeometry.Spire spire : spires) {
-            double local = time - spire.startsAt();
-            if (local < 0.0 || local > DETONATION - spire.startsAt()) continue;
-            double grow = smooth(local / 1.4);
-            double x = targetX + spire.x();
-            double z = targetZ + spire.z();
-            if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
-            double maxHeight = Math.min(spire.height(), level.getMaxBuildHeight() - target.getY() - 4.0);
-            if (maxHeight <= 0.0) continue;
-            double h = maxHeight * grow;
-            for (double fraction : new double[] {0.35, 0.7, 1.0}) {
-                double y = targetY + h * fraction;
-                EventParticles.send(level, ParticleTypes.END_ROD, x, y, z, 1, 0.35, 0.8, 0.35, 0.015);
-            }
-            if (time >= RESONANCE_START && time < DETONATION) {
-                EventParticles.send(level, ParticleTypes.ELECTRIC_SPARK, x, targetY + h,
-                    z, 2, 1.0, 1.0, 1.0, 0.04);
-            }
-        }
+        return ageTicks <= 60 * 20;
     }
 
     private void shatter() {
