@@ -179,6 +179,20 @@ public final class CrystalBloomGeometry {
         return a + (b - a) * t;
     }
 
+    /** Public source hash/noise helpers used by the server-side crater builder. */
+    public static double terrainNoise(double x, double z, double scale, int seed) {
+        return noise(x, z, scale, seed);
+    }
+
+    public static double terrainRandom(int i, int seed, int stream) {
+        return mh(i, seed, stream);
+    }
+
+    public static double wellRadius(double directionX, double directionZ, int seed) {
+        return 10.0 * (1.0 + 0.2
+            * (noise(directionX * 60.0 + 1000.0, directionZ * 60.0 + 1000.0, 9.0, seed ^ 0x504) * 2.0 - 1.0));
+    }
+
     /**
      * Source-equivalent Crystal Bloom crater depth (mod/src/strike/crystal.rs: cb_depth/cb_well_r).
      * Returns blocks below the target's ground; the central well reaches the supplied bedrock depth.
