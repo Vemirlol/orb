@@ -216,6 +216,36 @@ public final class CrystalBloomGeometry {
         return Math.max(0, Math.min(Math.max(0, bottom), (int) Math.round(d)));
     }
 
+    public static final int CRACK_COUNT = 9;
+    public static final double CRACK_START_RADIUS = 88.0 * 0.85;
+    public static final double CRACK_MAX_RADIUS = 205.0;
+
+    /** Original cb_crack: deterministic heading and end radius for one of nine fissures. */
+    public record Fissure(double heading, double length) {}
+
+    public static Fissure fissure(int index, int seed) {
+        if (index < 0 || index >= CRACK_COUNT) throw new IllegalArgumentException("fissure index must be 0..8");
+        double heading = (index + 0.7 * mh(index, seed, 31)) * TAU / CRACK_COUNT
+            + mh(99, seed, 32) * TAU;
+        double length = 88.0 + 50.0 + (CRACK_MAX_RADIUS - 88.0 - 50.0) * mh(index, seed, 33);
+        return new Fissure(heading, length);
+    }
+
+    /** Original cb_crack_a: the fissure wanders in two superimposed sine waves. */
+    public static double fissureAngle(int index, double radius, int seed) {
+        double fi = index;
+        return fissure(index, seed).heading()
+            + 0.08 * Math.sin(radius * 0.05 + fi * 3.0)
+            + 0.04 * Math.sin(radius * 0.13 + fi);
+    }
+
+    /** Original cb_crack_t: fissures wait for both the shock and crater excavation. */
+    public static double fissureOpenTime(double radius) {
+        double dig = 22.1 + (radius + 20.0) / 70.0 + 0.05;
+        double shock = 22.2 + radius / 170.0;
+        return Math.max(dig, shock);
+    }
+
     /** Smooth value noise used by the original terrain planner. */
     private static double noise(double x, double z, double scale, int seed) {
         double fx = x / scale, fz = z / scale;
