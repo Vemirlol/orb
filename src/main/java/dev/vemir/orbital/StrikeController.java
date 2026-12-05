@@ -128,6 +128,10 @@ public final class StrikeController {
         return (p.pos.getX() * 73_856_093) ^ (p.pos.getZ() * 19_349_663) ^ p.pos.getY();
     }
 
+    private static double roundTargetPoint(double value) {
+        return Math.rint(value * 100.0) / 100.0;
+    }
+
     private static int eventShaderSeed(Pending p) {
         // Original Orbital Laser: fresh shader seed is game_time % 997 + 1.
         return (int) (p.level.getGameTime() % 997L) + 1;
@@ -167,7 +171,8 @@ public final class StrikeController {
     private static void startCrystalBloom(Pending p) {
         int shaderSeed = eventShaderSeed(p);
         int planSeed = eventPlanSeed(p);
-        ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos, p.targetX, p.targetY, p.targetZ, shaderSeed));
+        ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos,
+            roundTargetPoint(p.targetX), roundTargetPoint(p.targetY), roundTargetPoint(p.targetZ), planSeed));
         broadcastStart(p, shaderSeed, planSeed, 24 * 20);
     }
 
