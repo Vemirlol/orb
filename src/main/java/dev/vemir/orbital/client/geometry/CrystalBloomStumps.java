@@ -25,7 +25,7 @@ public final class CrystalBloomStumps {
 
             double radius = form.radius() * 0.5;
             double topRadius = radius * 0.8;
-            double tip = Math.min(topRadius * (1.3 + 1.5 * form.tipVariation()), place.height() + SINK * 0.5);
+            double tip = Math.min(form.radius() * 0.8 * (1.3 + 1.5 * form.tipVariation()), place.height() + SINK * 0.5);
             double bodyHeight = place.height() - tip;
             double slope = (radius - topRadius) / Math.max(bodyHeight + SINK, 1.0);
             List<CrystalSpireMesh.PlaneSpec> planes = new ArrayList<>(14);
@@ -92,7 +92,8 @@ public final class CrystalBloomStumps {
                 V axis = new V(Math.sin(lean) * Math.cos(heading), Math.cos(lean),
                     Math.sin(lean) * Math.sin(heading)).normalized();
                 double radius = 1.0 + 2.2 * h[1] * h[1];
-                double height = 4.0 + radius * 3.0 + 6.0 * h[0];
+                double height = 3.0;
+                double sink = 4.0 + radius * 3.0 + 6.0 * h[0];
                 double tip = radius * 1.7;
                 double bodyHeight = height - tip;
                 List<CrystalSpireMesh.PlaneSpec> planes = new ArrayList<>(13);
@@ -106,7 +107,7 @@ public final class CrystalBloomStumps {
                     planes.add(new CrystalSpireMesh.PlaneSpec(Math.cos(a), slope, Math.sin(a),
                         radius + slope * bodyHeight));
                 }
-                planes.add(new CrystalSpireMesh.PlaneSpec(0.0, -1.0, 0.0, 3.0));
+                planes.add(new CrystalSpireMesh.PlaneSpec(0.0, -1.0, 0.0, sink));
 
                 V u = axis.cross(new V(0, 0, 1)).normalized();
                 V w = u.cross(axis);
