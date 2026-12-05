@@ -5,6 +5,7 @@
 package dev.vemir.orbital;
 
 public final class DownfallTimeline {
+    public static final double MOTHERSHIP_ARRIVE = 3.0;
     public static final double CHARGE_CUT = 6.8;
     public static final double TURN_START = 7.2;
     public static final double TURN_END = 13.2;
