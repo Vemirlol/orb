@@ -35,7 +35,7 @@ public final class CrystalBloomEvent {
         if (ageTicks == 440) EventSounds.play(level, target, EventSounds.CRYSTAL_SHATTER, 1.0F);
         if (!shattered && time >= DETONATION) shatter();
         ageTicks++;
-        return ageTicks <= 60 * 20;
+        return ageTicks < 60 * 20;
     }
 
     private void shatter() {
