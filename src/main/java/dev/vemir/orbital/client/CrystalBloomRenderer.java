@@ -58,7 +58,7 @@ public final class CrystalBloomRenderer {
         EventSyncPayload state = current != null && current.active() ? current : lastCrystalState;
         if (state == null || !minecraft.level.dimension().location().toString().equals(state.dimension())) return;
 
-        double age = minecraft.level.getGameTime() - state.startGameTime();
+        double age = (minecraft.level.getGameTime() - state.startGameTime()) / 20.0;
         if (age < 0.0) return;
 
         PoseStack poseStack = event.getPoseStack();
