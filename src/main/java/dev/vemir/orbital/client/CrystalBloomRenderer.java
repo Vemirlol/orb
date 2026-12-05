@@ -113,36 +113,50 @@ public final class CrystalBloomRenderer {
         double elapsed = age - 22.0;
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (elapsed < 0.0) continue;
-            double t = Math.min(elapsed, piece.flightTime());
-            double px = piece.x() + piece.vx() * t;
-            double py = piece.y() + piece.vy() * t - 11.0 * t * t;
-            double pz = piece.z() + piece.vz() * t;
-            double rotation = piece.spinRate() * t;
-
-            if (elapsed >= piece.flightTime()) {
-                double landingRadius = Math.hypot(piece.landingX(), piece.landingZ());
-                int landX = (int)Math.floor(state.targetX() + piece.landingX());
-                int landZ = (int)Math.floor(state.targetZ() + piece.landingZ());
+            double landingRadius = Math.hypot(piece.landingX(), piece.landingZ());
+            int landX = (int)Math.floor(state.targetX() + piece.landingX());
+            int landZ = (int)Math.floor(state.targetZ() + piece.landingZ());
+            double bowlDrop = landingRadius < 88.0
+                ? 28.0 * Math.pow(1.0 - Math.pow(landingRadius / 88.0, 2.0), 0.75) : 0.0;
+            double dy = 0.0;
+            if (minecraft.level.hasChunkAt(new net.minecraft.core.BlockPos(landX, (int)state.targetY(), landZ))) {
                 long landKey = ((long)landX << 32) ^ (landZ & 0xffffffffL);
                 int groundY = LAND_HEIGHTS.computeIfAbsent(state.shaderSeed(), ignored -> new ConcurrentHashMap<>())
                     .computeIfAbsent(landKey, ignored -> minecraft.level.getHeight(
                         Heightmap.Types.MOTION_BLOCKING, landX, landZ));
-                double bowlDrop = landingRadius < 88.0
-                    ? 28.0 * Math.pow(1.0 - Math.pow(landingRadius / 88.0, 2.0), 0.75) : 0.0;
-                double dy = groundY - state.targetY() + bowlDrop;
+                dy = Mth.clamp((float)(groundY - state.targetY() + bowlDrop), -60.0f, 60.0f);
+            }
+
+            double t = Math.min(elapsed, piece.flightTime());
+            double px = piece.x() + piece.vx() * t;
+            double py = piece.y() + piece.vy() * t - 11.0 * t * t
+                + dy * t / piece.flightTime();
+            double pz = piece.z() + piece.vz() * t;
+            double rotation = piece.spinRate() * t;
+
+            double scaleU = Math.max(0.0, Math.min(1.0, elapsed / piece.flightTime()));
+            double scale = 1.0 - 0.5 * scaleU * scaleU * (3.0 - 2.0 * scaleU);
+            if (elapsed > piece.flightTime()) {
+                double velocityX = piece.vx();
                 double velocityY = piece.vy() + dy / piece.flightTime() - 22.0 * piece.flightTime();
+                double velocityZ = piece.vz();
+                double velocityLength = Math.sqrt(velocityX * velocityX + velocityY * velocityY + velocityZ * velocityZ);
+                velocityX /= velocityLength;
+                velocityY /= velocityLength;
+                velocityZ /= velocityLength;
+
                 double axisY = rotateAxisY(piece.axisX(), piece.axisY(), piece.axisZ(),
                     piece.spinX(), piece.spinY(), piece.spinZ(), piece.spinRate() * piece.flightTime());
-                double halfExtent = 0.5 * 0.5 * (piece.length() * Math.abs(axisY)
+                double halfExtent = 0.25 * (piece.length() * Math.abs(axisY)
                     + 2.0 * piece.width() * Math.sqrt(Math.max(0.0, 1.0 - axisY * axisY)));
                 double wedge = Math.min(0.5 + 0.003 * Math.pow(piece.length() + piece.width(), 2.0),
                     0.4 * halfExtent / Math.max(Math.abs(velocityY), 0.3));
-                double impact = Math.max(0.0, Math.min(1.0,
+                double impactU = Math.max(0.0, Math.min(1.0,
                     (elapsed - piece.flightTime()) / 0.15));
-                double driven = wedge * (1.0 - Math.pow(1.0 - impact, 3.0));
-                px += piece.vx() * driven;
-                py += (piece.vy() + dy / piece.flightTime() - 22.0 * piece.flightTime()) * driven + dy;
-                pz += piece.vz() * driven;
+                double driven = wedge * (1.0 - Math.pow(1.0 - impactU, 3.0));
+                px += velocityX * driven;
+                py += velocityY * driven;
+                pz += velocityZ * driven;
                 rotation = piece.spinRate() * piece.flightTime();
             }
 
@@ -152,6 +166,7 @@ public final class CrystalBloomRenderer {
                 state.targetZ() + pz - cameraZ);
             poseStack.mulPose(new Quaternionf().rotationAxis((float)rotation,
                 new Vector3f((float)piece.spinX(), (float)piece.spinY(), (float)piece.spinZ())));
+            poseStack.scale((float)scale, (float)scale, (float)scale);
             writeMesh(consumer, poseStack.last(), piece.mesh(), familyColor(piece.family()));
             poseStack.popPose();
         }
