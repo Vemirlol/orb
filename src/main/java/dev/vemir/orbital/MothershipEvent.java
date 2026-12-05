@@ -272,6 +272,7 @@ public final class MothershipEvent {
     }
 
     private void clearColumn(BlockPos.MutableBlockPos pos, int x, int z, int fromY, int toY) {
+        if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) return;
         int from = Math.max(level.getMinBuildHeight(), fromY);
         int to = Math.min(level.getMaxBuildHeight() - 1, toY);
         for (int y = from; y <= to; y++) {
