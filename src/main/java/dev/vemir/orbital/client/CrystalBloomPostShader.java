@@ -162,7 +162,7 @@ final class CrystalBloomPostShader {
         GL31.glUniformBlockBinding(linked, frameBlockIndex, 4);
 
         int dataBlockIndex = GL43.glGetProgramResourceIndex(linked, GL43.GL_SHADER_STORAGE_BLOCK,
-            "type_8_block_1Fragment");
+            "type_7_block_1Fragment");
         if (dataBlockIndex == GL31.GL_INVALID_INDEX) {
             GL20.glDeleteProgram(linked);
             throw new IllegalStateException("Crystal Bloom shader data storage block was not found");
