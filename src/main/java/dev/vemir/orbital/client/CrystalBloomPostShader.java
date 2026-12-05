@@ -60,13 +60,13 @@ final class CrystalBloomPostShader {
 
     static boolean render(RenderLevelStageEvent event, Minecraft minecraft,
                           EventSyncPayload state, double age) {
-        if (failed) return true;
+        if (failed) return false;
         if (!GL.getCapabilities().OpenGL43) {
             if (!unsupportedLogged) {
                 unsupportedLogged = true;
-                System.err.println("[Orbital Events] Crystal Bloom requires OpenGL 4.3; the inaccurate legacy crystal mesh is intentionally disabled.");
+                System.err.println("[Orbital Events] OpenGL 4.3 is unavailable; using the solid-mesh compatibility renderer.");
             }
-            return true;
+            return false;
         }
         RenderSystem.assertOnRenderThread();
         try {
@@ -151,7 +151,7 @@ final class CrystalBloomPostShader {
             failed = true;
             System.err.println("[Orbital Events] Original Crystal Bloom post shader disabled after initialization/render error:");
             error.printStackTrace();
-            return true;
+            return false;
         }
     }
 
