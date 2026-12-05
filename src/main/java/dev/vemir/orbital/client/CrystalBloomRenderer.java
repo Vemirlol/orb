@@ -20,6 +20,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 
 /**
  * Client-side solid-mesh renderer for Crystal Bloom.
@@ -33,6 +34,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
+    private static EventSyncPayload lastCrystalState;
     private static int debrisSeed = Integer.MIN_VALUE;
     private static List<CrystalBloomDebris.Piece> cachedDebris = List.of();
     private static final ConcurrentHashMap<Long, Integer> LAND_HEIGHTS = new ConcurrentHashMap<>();
@@ -45,12 +47,19 @@ public final class CrystalBloomRenderer {
 
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
-        EventSyncPayload state = EventStateCache.current();
-        if (state == null || !state.active() || !"crystal_bloom".equals(state.eventId())) return;
-        if (!minecraft.level.dimension().location().toString().equals(state.dimension())) return;
+        EventSyncPayload current = EventStateCache.current();
+        if (current != null && current.active()) {
+            if (!"crystal_bloom".equals(current.eventId())) {
+                lastCrystalState = null;
+                return;
+            }
+            lastCrystalState = current;
+        }
+        EventSyncPayload state = current != null && current.active() ? current : lastCrystalState;
+        if (state == null || !minecraft.level.dimension().location().toString().equals(state.dimension())) return;
 
         double age = minecraft.level.getGameTime() - state.startGameTime();
-        if (age < 0.0 || age >= state.durationTicks() / 20.0) return;
+        if (age < 0.0) return;
 
         PoseStack poseStack = event.getPoseStack();
         if (poseStack == null) return;
@@ -103,6 +112,14 @@ public final class CrystalBloomRenderer {
 
         buffers.endBatch(renderType);
         poseStack.popPose();
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        lastCrystalState = null;
+        cachedDebris = List.of();
+        debrisSeed = Integer.MIN_VALUE;
+        LAND_HEIGHTS.clear();
     }
 
     /** Draws the original clipped crystal fragments through their ballistic flight and impact. */
