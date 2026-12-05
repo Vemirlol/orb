@@ -27,7 +27,6 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
-    private static final float SINK = 40.0f;
     private static final int NO_OVERLAY = 0;
 
     private CrystalBloomRenderer() {}
@@ -71,16 +70,8 @@ public final class CrystalBloomRenderer {
                 lean = lean * (1.0 + 0.6 * (1.0 - smoothstep(0.9, 1.7, elapsed)))
                     + 0.003 * growth.shudder();
             }
-            float slopeX = (float)(Math.sin(lean) * Math.cos(form.heading()));
-            float slopeZ = (float)(Math.sin(lean) * Math.sin(form.heading()));
-
-            // The original crystal runs 40 blocks below the target's ground level.
-            // Its base stays there while the top follows the source growth curve.
-            float totalMeshHeight = SINK + grownHeight;
-            float radius = (float)(form.radius() / Math.cos(Math.PI / 6.0));
-            int meshSeed = state.shaderSeed() ^ (spire.index() * 0x9E3779B9);
-            CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.build(
-                totalMeshHeight, radius, slopeX, slopeZ, form.rotation(), meshSeed);
+            CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.buildSource(
+                grownHeight, growth.heightFraction(), form, lean);
 
             float shudder = (float)growth.shudder();
             float dx = (float)((Math.sin(age * 41.0 + spire.index() * 1.3)
@@ -90,9 +81,9 @@ public final class CrystalBloomRenderer {
 
             poseStack.pushPose();
             poseStack.translate(
-                state.targetX() + spire.x() - SINK * slopeX + dx - camera.x,
-                state.targetY() - SINK - camera.y,
-                state.targetZ() + spire.z() - SINK * slopeZ + dz - camera.z);
+                state.targetX() + spire.x() + dx - camera.x,
+                state.targetY() - camera.y,
+                state.targetZ() + spire.z() + dz - camera.z);
 
             writeMesh(consumer, poseStack.last(), mesh, hueColor(form.hue()));
             poseStack.popPose();
