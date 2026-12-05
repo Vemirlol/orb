@@ -30,19 +30,46 @@ public final class DownfallEvent {
         this.playerDistance = len;
     }
 
+    private void playAt(double seconds, int tick, net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> sound, float volume) {
+        if (tick == Math.round(seconds * 20.0)) EventSounds.play(level, target, sound, volume);
+    }
+
     public boolean tick() {
         double t = ageTicks / 20.0;
-        if (ageTicks == 1) EventSounds.play(level, target, EventSounds.DOWNFALL_APPROACH, 0.9F);
-        if (ageTicks == Math.round(DownfallTimeline.BATTERY_FIRE_START * 20.0)) EventSounds.play(level, target, EventSounds.DOWNFALL_BATTERY, 0.85F);
-        if (ageTicks == Math.round(DownfallTimeline.FALL_START * 20.0)) EventSounds.play(level, target, EventSounds.DOWNFALL_FALL, 1.0F);
-        if (ageTicks == Math.round(DownfallTimeline.BLACK_HOLE_OPEN * 20.0)) EventSounds.play(level, target, EventSounds.DOWNFALL_VORTEX, 1.0F);
+        // Original Downfall cue sheet (strike.rs::downfall_plan). Long-distance
+        // impacts are delayed by the air travel time; the mothership arrival is
+        // heard first, then its boom from overhead.
+        double shipDelay = Math.sqrt(playerDistance * playerDistance + 420.0 * 420.0) / 343.0;
+        double impactDelay = playerDistance / 343.0;
+        playAt(DownfallTimeline.MOTHERSHIP_ARRIVE - 0.02, ageTicks, EventSounds.MOTHERSHIP_ARRIVAL, 1.0F);
+        playAt(DownfallTimeline.MOTHERSHIP_ARRIVE + shipDelay, ageTicks, EventSounds.MOTHERSHIP_BOOM, 1.0F);
+        playAt(DownfallTimeline.MOTHERSHIP_ARRIVE + shipDelay + 0.3, ageTicks, EventSounds.MOTHERSHIP_HUM, 0.8F);
+        playAt(4.0, ageTicks, EventSounds.DOWNFALL_DIVERT, 1.0F);
+        playAt(DownfallTimeline.METEOR_SPLIT - 7.6, ageTicks, EventSounds.DOWNFALL_APPROACH, 1.0F);
+        if (ageTicks % 15 == 0 && t >= DownfallTimeline.BATTERY_FIRE_START
+                && t < DownfallTimeline.BATTERY_FIRE_END) {
+            EventSounds.play(level, target, (ageTicks / 15) % 2 == 0
+                ? EventSounds.DOWNFALL_BATTERY : EventSounds.DOWNFALL_BATTERY2, 0.8F);
+        }
+        playAt(DownfallTimeline.METEOR_SPLIT + impactDelay, ageTicks, EventSounds.DOWNFALL_SPLIT, 1.0F);
+        playAt(DownfallTimeline.FALL_START + impactDelay, ageTicks, EventSounds.DOWNFALL_FALL, 1.0F);
+        playAt(DownfallTimeline.STERN_IMPACT + impactDelay, ageTicks, EventSounds.DOWNFALL_CRASH, 1.0F);
+        playAt(34.2 + impactDelay, ageTicks, EventSounds.DOWNFALL_GROAN1, 0.8F);
+        playAt(37.3 + impactDelay, ageTicks, EventSounds.DOWNFALL_GROAN2, 0.8F);
+        playAt(DownfallTimeline.BLACK_HOLE_OPEN + impactDelay, ageTicks, EventSounds.DOWNFALL_RUPTURE, 1.0F);
+        playAt(DownfallTimeline.BLACK_HOLE_OPEN + 0.4 + impactDelay, ageTicks, EventSounds.DOWNFALL_VORTEX, 0.9F);
+        playAt(DownfallTimeline.BLACK_HOLE_OPEN + 6.0 + impactDelay, ageTicks, EventSounds.DOWNFALL_VORTEX, 0.8F);
+        playAt(DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + impactDelay,
+            ageTicks, EventSounds.DOWNFALL_EVAPORATE, 1.0F);
+        playAt(DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + impactDelay + 3.5,
+            ageTicks, EventSounds.DOWNFALL_AFTER, 0.8F);
         if (ageTicks % 4 == 0 && t < DownfallTimeline.SHIP_ROCKED) renderShip(t);
         if (ageTicks % 2 == 0 && t >= DownfallTimeline.BATTERY_FIRE_START && t <= DownfallTimeline.METEOR_SPLIT) renderBattery(t);
         if (ageTicks % 2 == 0 && DownfallTimeline.isFalling(t)) renderMeteor(t);
         if (!impactRendered && t >= DownfallTimeline.STERN_IMPACT) renderImpact();
         if (ageTicks % 2 == 0 && DownfallTimeline.blackHoleIsOpen(t)) renderBlackHole(t);
         ageTicks++;
-        return t < DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + 1.0;
+        return t < DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + 5.0;
     }
 
     private void renderShip(double t) {
