@@ -1,1 +1,23 @@
-{"item.orbital_events.mothership":"Маяк «Материнский корабль»","item.orbital_events.downfall":"Маяк «Падение»","item.orbital_events.crystal_bloom":"Маяк «Кристальное цветение»","item.orbital_events.tsunami":"Маяк «Цунами»"}
+{
+  "item.orbital_events.mothership": "Маяк «Материнский корабль»",
+  "item.orbital_events.downfall": "Маяк «Падение»",
+  "item.orbital_events.crystal_bloom": "Маяк «Кристальное цветение»",
+  "item.orbital_events.tsunami": "Маяк «Цунами»",
+  "subtitles.orbital_events.mothership_arrival": "Приближается огромный корабль",
+  "subtitles.orbital_events.mothership_charge": "Заряжается орбитальное оружие",
+  "subtitles.orbital_events.mothership_fire": "Орбитальный луч открывает огонь",
+  "subtitles.orbital_events.mothership_depart": "Огромный корабль покидает район",
+  "subtitles.orbital_events.downfall_approach": "Приближается падающий корабль",
+  "subtitles.orbital_events.downfall_battery": "Корабельные батареи открывают огонь",
+  "subtitles.orbital_events.downfall_fall": "Начинается падение метеора",
+  "subtitles.orbital_events.downfall_vortex": "Открывается пространственный вихрь",
+  "subtitles.orbital_events.crystal_wake": "Кристаллы пробуждаются",
+  "subtitles.orbital_events.crystal_bloom": "Кристаллы вырываются из земли",
+  "subtitles.orbital_events.crystal_resonance": "Кристаллы входят в резонанс",
+  "subtitles.orbital_events.crystal_shatter": "Кристаллы разрушаются",
+  "subtitles.orbital_events.tsunami_rupture": "Земля содрогается",
+  "subtitles.orbital_events.tsunami_rumble": "Гремит приближающаяся волна",
+  "subtitles.orbital_events.tsunami_roar": "Ревёт гигантская волна",
+  "subtitles.orbital_events.tsunami_crash": "Гигантская волна обрушивается",
+  "subtitles.orbital_events.tsunami_drain": "Вода начинает отступать"
+}

@@ -1,1 +1,23 @@
-{"item.orbital_events.mothership":"Mothership Designator","item.orbital_events.downfall":"Downfall Designator","item.orbital_events.crystal_bloom":"Crystal Bloom Designator","item.orbital_events.tsunami":"Tsunami Designator"}
+{
+  "item.orbital_events.mothership": "Mothership Designator",
+  "item.orbital_events.downfall": "Downfall Designator",
+  "item.orbital_events.crystal_bloom": "Crystal Bloom Designator",
+  "item.orbital_events.tsunami": "Tsunami Designator",
+  "subtitles.orbital_events.mothership_arrival": "A colossal ship arrives",
+  "subtitles.orbital_events.mothership_charge": "An orbital weapon charges",
+  "subtitles.orbital_events.mothership_fire": "An orbital beam fires",
+  "subtitles.orbital_events.mothership_depart": "A colossal ship departs",
+  "subtitles.orbital_events.downfall_approach": "A falling vessel approaches",
+  "subtitles.orbital_events.downfall_battery": "The vessel's batteries fire",
+  "subtitles.orbital_events.downfall_fall": "A meteor begins to fall",
+  "subtitles.orbital_events.downfall_vortex": "A vortex opens",
+  "subtitles.orbital_events.crystal_wake": "Crystals begin to awaken",
+  "subtitles.orbital_events.crystal_bloom": "Crystals erupt from the ground",
+  "subtitles.orbital_events.crystal_resonance": "Crystals resonate",
+  "subtitles.orbital_events.crystal_shatter": "Crystals shatter",
+  "subtitles.orbital_events.tsunami_rupture": "The ground ruptures",
+  "subtitles.orbital_events.tsunami_rumble": "A distant wave rumbles",
+  "subtitles.orbital_events.tsunami_roar": "A colossal wave roars",
+  "subtitles.orbital_events.tsunami_crash": "A colossal wave crashes",
+  "subtitles.orbital_events.tsunami_drain": "The flood begins to drain"
+}
