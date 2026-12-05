@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import dev.vemir.orbital.network.EventSyncPayload;
@@ -34,10 +35,10 @@ public final class StrikeController {
         NeoForge.EVENT_BUS.addListener(StrikeController::onPlayerLoggedIn);
     }
 
-    public static boolean queue(ServerLevel level, BlockPos pos, StrikeType type, ServerPlayer player) {
+    public static boolean queue(ServerLevel level, BlockPos pos, Vec3 hitPoint, StrikeType type, ServerPlayer player) {
         CampaignData data = CampaignData.get(level.getServer());
         if (isBusy(data)) return false;
-        data.queue(level, pos.immutable(), type, player, 20 * 180);
+        data.queue(level, pos.immutable(), hitPoint, type, player, 20 * 180);
         return true;
     }
 
@@ -59,7 +60,7 @@ public final class StrikeController {
                 CampaignData.PendingEvent saved = level == null ? null : campaign.takePending();
                 if (level != null && saved != null) {
                     execute(new Pending(level, new BlockPos(saved.x(), saved.y(), saved.z()),
-                        saved.type(), saved.starter(), saved.playerX(), saved.playerZ()));
+                        saved.type(), saved.starter(), saved.targetX(), saved.targetY(), saved.targetZ(), saved.playerX(), saved.playerY(), saved.playerZ()));
                 }
             }
         }
@@ -117,7 +118,7 @@ public final class StrikeController {
         double pz = p.playerZ;
         int shaderSeed = eventShaderSeed(p);
         int planSeed = eventPlanSeed(p);
-        ACTIVE_TSUNAMIS.add(new TsunamiWaveEvent(p.level, p.pos, px, pz, shaderSeed));
+        ACTIVE_TSUNAMIS.add(new TsunamiWaveEvent(p.level, p.pos, p.targetX, p.targetY, p.targetZ, px, p.playerY, pz, shaderSeed));
         broadcastStart(p, shaderSeed, planSeed, (int) Math.ceil(TsunamiGeometry.LENGTH * 20.0));
     }
 
@@ -135,7 +136,7 @@ public final class StrikeController {
     private static void broadcastStart(Pending p, int shaderSeed, int planSeed, int durationTicks) {
         String dimension = p.level.dimension().location().toString();
         activeSync = new EventSyncPayload(true, p.type.id, dimension,
-            p.pos.getX(), p.pos.getY(), p.pos.getZ(), p.playerX, p.playerZ,
+            p.pos.getX(), p.pos.getY(), p.pos.getZ(), p.targetX, p.targetY, p.targetZ, p.playerX, p.playerY, p.playerZ,
             shaderSeed, planSeed, p.level.getGameTime(), durationTicks);
         activeLevel = p.level;
         PacketDistributor.sendToPlayersInDimension(p.level, activeSync);
@@ -152,21 +153,21 @@ public final class StrikeController {
     private static void startMothership(Pending p) {
         double px = p.playerX;
         double pz = p.playerZ;
-        ACTIVE_MOTHERSHIPS.add(new MothershipEvent(p.level, p.pos, px, pz));
+        ACTIVE_MOTHERSHIPS.add(new MothershipEvent(p.level, p.pos, p.targetX, p.targetY, p.targetZ, px, pz));
         broadcastStart(p, eventShaderSeed(p), eventPlanSeed(p), (int) (MothershipTimeline.END * 20.0));
     }
 
     private static void startDownfall(Pending p) {
         double px = p.playerX;
         double pz = p.playerZ;
-        ACTIVE_DOWNFALLS.add(new DownfallEvent(p.level, p.pos, px, pz));
+        ACTIVE_DOWNFALLS.add(new DownfallEvent(p.level, p.pos, p.targetX, p.targetY, p.targetZ, px, pz));
         broadcastStart(p, eventShaderSeed(p), eventPlanSeed(p), (int) ((DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + 1.0) * 20.0));
     }
 
     private static void startCrystalBloom(Pending p) {
         int shaderSeed = eventShaderSeed(p);
         int planSeed = eventPlanSeed(p);
-        ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos, shaderSeed));
+        ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos, p.targetX, p.targetY, p.targetZ, shaderSeed));
         broadcastStart(p, shaderSeed, planSeed, 24 * 20);
     }
 
@@ -192,15 +193,17 @@ public final class StrikeController {
         final BlockPos pos;
         final StrikeType type;
         final UUID starter;
-        final double playerX, playerZ;
+        final double targetX, targetY, targetZ;
+        final double playerX, playerY, playerZ;
 
-        Pending(ServerLevel level, BlockPos pos, StrikeType type, UUID starter, double playerX, double playerZ) {
+        Pending(ServerLevel level, BlockPos pos, StrikeType type, UUID starter,
+                double targetX, double targetY, double targetZ, double playerX, double playerY, double playerZ) {
             this.level = level;
             this.pos = pos;
             this.type = type;
             this.starter = starter;
-            this.playerX = playerX;
-            this.playerZ = playerZ;
+            this.targetX = targetX; this.targetY = targetY; this.targetZ = targetZ;
+            this.playerX = playerX; this.playerY = playerY; this.playerZ = playerZ;
         }
     }
 }

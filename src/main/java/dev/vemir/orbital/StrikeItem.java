@@ -19,7 +19,7 @@ public final class StrikeItem extends Item {
         if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return InteractionResult.PASS;
         var player = context.getPlayer();
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
-        boolean accepted = StrikeController.queue(server, context.getClickedPos().above(), type, serverPlayer);
+        boolean accepted = StrikeController.queue(server, context.getClickedPos(), context.getClickLocation(), type, serverPlayer);
         player.displayClientMessage(Component.literal(accepted
             ? "Orbital strike queued. Impact in 3 minutes."
             : "An orbital event is already running or queued."), true);

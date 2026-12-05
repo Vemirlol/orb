@@ -16,7 +16,11 @@ public record EventSyncPayload(
     int x,
     int y,
     int z,
+    double targetX,
+    double targetY,
+    double targetZ,
     double playerX,
+    double playerY,
     double playerZ,
     int shaderSeed,
     int planSeed,
@@ -36,7 +40,11 @@ public record EventSyncPayload(
                 buf.writeInt(value.x());
                 buf.writeInt(value.y());
                 buf.writeInt(value.z());
+                buf.writeDouble(value.targetX());
+                buf.writeDouble(value.targetY());
+                buf.writeDouble(value.targetZ());
                 buf.writeDouble(value.playerX());
+                buf.writeDouble(value.playerY());
                 buf.writeDouble(value.playerZ());
                 buf.writeInt(value.shaderSeed());
                 buf.writeInt(value.planSeed());
@@ -50,6 +58,10 @@ public record EventSyncPayload(
                 buf.readInt(),
                 buf.readInt(),
                 buf.readInt(),
+                buf.readDouble(),
+                buf.readDouble(),
+                buf.readDouble(),
+                buf.readDouble(),
                 buf.readDouble(),
                 buf.readDouble(),
                 buf.readInt(),
@@ -69,7 +81,7 @@ public record EventSyncPayload(
     }
 
     public static EventSyncPayload stop(String dimension) {
-        return new EventSyncPayload(false, "", dimension, 0, 0, 0, 0.0, 0.0, 0, 0, 0L, 0);
+        return new EventSyncPayload(false, "", dimension, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0L, 0);
     }
 
     @Override

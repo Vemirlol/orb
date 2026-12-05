@@ -27,10 +27,15 @@ public final class TsunamiGeometry {
 
     public TsunamiGeometry(double targetX, double targetY, double targetZ,
                            double playerX, double playerZ, float shaderSeed) {
+        this(targetX, targetY, targetZ, targetX + 0.5, targetZ + 0.5, playerX, playerZ, shaderSeed);
+    }
+
+    public TsunamiGeometry(double targetX, double targetY, double targetZ,
+                           double aimX, double aimZ, double playerX, double playerZ, float shaderSeed) {
         this.tx = targetX + 0.5;
         this.ty = targetY + 1.0;
         this.tz = targetZ + 0.5;
-        double angle = Math.atan2(playerZ - tz, playerX - tx);
+        double angle = Math.atan2(playerZ - aimZ, playerX - aimX);
         this.mx = Math.cos(angle);
         this.mz = Math.sin(angle);
         this.nx = -mz;

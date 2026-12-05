@@ -9,6 +9,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
 
@@ -23,7 +24,8 @@ public final class CampaignData extends SavedData {
     private String eventId = "";
     private String starter = "";
     private int x, y, z;
-    private double playerX, playerZ;
+    private double targetX, targetY, targetZ;
+    private double playerX, playerY, playerZ;
     private int ticksRemaining;
 
     public static CampaignData get(MinecraftServer server) {
@@ -40,7 +42,11 @@ public final class CampaignData extends SavedData {
             data.x = tag.getInt("X");
             data.y = tag.getInt("Y");
             data.z = tag.getInt("Z");
+            data.targetX = tag.contains("TargetX") ? tag.getDouble("TargetX") : data.x + 0.5;
+            data.targetY = tag.contains("TargetY") ? tag.getDouble("TargetY") : data.y + 1.0;
+            data.targetZ = tag.contains("TargetZ") ? tag.getDouble("TargetZ") : data.z + 0.5;
             data.playerX = tag.getDouble("PlayerX");
+            data.playerY = tag.getDouble("PlayerY");
             data.playerZ = tag.getDouble("PlayerZ");
             data.ticksRemaining = Math.max(0, tag.getInt("TicksRemaining"));
         }
@@ -57,21 +63,26 @@ public final class CampaignData extends SavedData {
             tag.putInt("X", x);
             tag.putInt("Y", y);
             tag.putInt("Z", z);
+            tag.putDouble("TargetX", targetX);
+            tag.putDouble("TargetY", targetY);
+            tag.putDouble("TargetZ", targetZ);
             tag.putDouble("PlayerX", playerX);
+            tag.putDouble("PlayerY", playerY);
             tag.putDouble("PlayerZ", playerZ);
             tag.putInt("TicksRemaining", ticksRemaining);
         }
         return tag;
     }
 
-    public void queue(ServerLevel level, net.minecraft.core.BlockPos pos, StrikeType type,
+    public void queue(ServerLevel level, net.minecraft.core.BlockPos pos, Vec3 hitPoint, StrikeType type,
                       net.minecraft.server.level.ServerPlayer player, int ticks) {
         queued = true;
         dimension = level.dimension().location().toString();
         eventId = type.id;
         starter = player.getUUID().toString();
         x = pos.getX(); y = pos.getY(); z = pos.getZ();
-        playerX = player.getX(); playerZ = player.getZ();
+        targetX = hitPoint.x; targetY = hitPoint.y; targetZ = hitPoint.z;
+        playerX = player.getX(); playerY = player.getY(); playerZ = player.getZ();
         ticksRemaining = Math.max(0, ticks);
         setDirty();
     }
@@ -98,7 +109,7 @@ public final class CampaignData extends SavedData {
         PendingEvent result;
         try {
             result = new PendingEvent(StrikeType.valueOf(eventId.toUpperCase(java.util.Locale.ROOT)),
-                UUID.fromString(starter), x, y, z, playerX, playerZ);
+                UUID.fromString(starter), x, y, z, targetX, targetY, targetZ, playerX, playerY, playerZ);
         } catch (IllegalArgumentException ex) {
             clearQueue();
             return null;
@@ -114,5 +125,5 @@ public final class CampaignData extends SavedData {
         setDirty();
     }
 
-    public record PendingEvent(StrikeType type, UUID starter, int x, int y, int z, double playerX, double playerZ) {}
+    public record PendingEvent(StrikeType type, UUID starter, int x, int y, int z, double targetX, double targetY, double targetZ, double playerX, double playerY, double playerZ) {}
 }
