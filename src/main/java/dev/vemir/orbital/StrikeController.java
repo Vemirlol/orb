@@ -172,7 +172,7 @@ public final class StrikeController {
         int shaderSeed = eventShaderSeed(p);
         int planSeed = eventPlanSeed(p);
         ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos,
-            roundTargetPoint(p.targetX), roundTargetPoint(p.targetY), roundTargetPoint(p.targetZ), planSeed));
+            roundTargetPoint(p.targetX), roundTargetPoint(p.targetY), roundTargetPoint(p.targetZ), shaderSeed));
         broadcastStart(p, shaderSeed, planSeed, 60 * 20);
     }
 
