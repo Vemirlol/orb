@@ -4,6 +4,7 @@ import java.util.List;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
+import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 
 /** Dependency-free regression checks for the source-derived event geometry. */
 public final class EventGeometrySelfTest {
@@ -19,6 +20,7 @@ public final class EventGeometrySelfTest {
         everyCrystalBloomSpireProducesAValidSolidMesh();
         crystalBloomDebrisMatchesSourceChunkPlan();
         crystalBloomOrbitersMatchSourceTimingAndGeometry();
+        crystalBloomStumpsFollowOriginalBreakPlanes();
         mothershipAndDownfallReferencePoints();
         System.out.println("Orbital event geometry checks passed.");
     }
@@ -206,6 +208,19 @@ public final class EventGeometrySelfTest {
                 "orbiter has a positive size and finite rotation");
             check(orbiter.family() >= 0 && orbiter.family() < 6,
                 "orbiter inherits one of six crystal colour families");
+        }
+    }
+
+    private static void crystalBloomStumpsFollowOriginalBreakPlanes() {
+        List<CrystalBloomStumps.Stump> stumps = CrystalBloomStumps.layout(0x1234abcd);
+        check(stumps.size() >= 15, "lead spires and cluster leaders leave their original lower stumps");
+        check(stumps.stream().anyMatch(stump -> stump.index() == 0),
+            "first lead spire keeps its broken lower half");
+        check(stumps.stream().noneMatch(stump -> stump.index() == 5),
+            "central heart shatters whole and leaves no stump");
+        for (CrystalBloomStumps.Stump stump : stumps) {
+            check(stump.mesh().triangleCount() >= 12, "each stump is a closed clipped solid mesh");
+            check(stump.visibleUntil() > 22.0, "stump persists through the detonation until its ground column is built");
         }
     }
 
