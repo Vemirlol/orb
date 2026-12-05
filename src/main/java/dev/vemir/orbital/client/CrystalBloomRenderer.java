@@ -54,7 +54,7 @@ public final class CrystalBloomRenderer {
         RenderType renderType = RenderType.debugQuads();
         VertexConsumer consumer = buffers.getBuffer(renderType);
 
-        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.planSeed())) {
+        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
             double elapsed = age - spire.startsAt();
             if (elapsed <= 0.0) continue;
 
@@ -64,7 +64,7 @@ public final class CrystalBloomRenderer {
             if (grownHeight <= 0.02f) continue;
 
             CrystalBloomGeometry.SpireForm form =
-                CrystalBloomGeometry.form(spire.index(), state.planSeed());
+                CrystalBloomGeometry.form(spire.index(), state.shaderSeed());
 
             double lean = form.lean();
             if (spire.index() < 6) {
@@ -78,7 +78,7 @@ public final class CrystalBloomRenderer {
             // Its base stays there while the top follows the source growth curve.
             float totalMeshHeight = SINK + grownHeight;
             float radius = (float)(form.radius() / Math.cos(Math.PI / 6.0));
-            int meshSeed = state.planSeed() ^ (spire.index() * 0x9E3779B9);
+            int meshSeed = state.shaderSeed() ^ (spire.index() * 0x9E3779B9);
             CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.build(
                 totalMeshHeight, radius, slopeX, slopeZ, form.rotation(), meshSeed);
 
