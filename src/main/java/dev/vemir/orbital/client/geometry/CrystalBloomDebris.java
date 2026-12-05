@@ -303,7 +303,7 @@ public final class CrystalBloomDebris {
         return low <= high ? new double[]{low, high} : null;
     }
 
-    private static List<CrystalSpireMesh.PlaneSpec> sourceFaces(int i, int seed,
+    public static List<CrystalSpireMesh.PlaneSpec> sourceFaces(int i, int seed,
             CrystalBloomGeometry.Spire place, CrystalBloomGeometry.SpireForm form) {
         double radius = form.radius();
         double topRadius = radius * 0.8;
