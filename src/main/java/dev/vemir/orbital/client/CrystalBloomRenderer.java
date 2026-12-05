@@ -611,9 +611,12 @@ public final class CrystalBloomRenderer {
         }
         for (CrystalBloomStumps.Cluster cluster : cachedClusters) {
             if (age < cluster.visibleFrom()) continue;
+            int footX = (int)Math.floor(state.targetX() + cluster.x());
+            int footZ = (int)Math.floor(state.targetZ() + cluster.z());
+            double clusterY = stumpGroundY(minecraft, state, footX, footZ) - state.targetY();
             poseStack.pushPose();
             poseStack.translate(state.targetX() + cluster.x() - cameraX,
-                state.targetY() + cluster.y() - cameraY,
+                state.targetY() + clusterY - cameraY,
                 state.targetZ() + cluster.z() - cameraZ);
             writeMesh(consumer, poseStack.last(), cluster.mesh(), familyColor(cluster.family()));
             poseStack.popPose();
@@ -686,6 +689,32 @@ public final class CrystalBloomRenderer {
             debrisStartTime = startTime;
         }
         return cachedDebris;
+    }
+
+    /** Source CbLand::at for cb_cluster's already-dug foot position. */
+    private static int stumpGroundY(Minecraft minecraft, EventSyncPayload state, int x, int z) {
+        double dx = x + 0.5 - state.targetX();
+        double dz = z + 0.5 - state.targetZ();
+        int floorY = switch (state.dimension()) {
+            case "minecraft:overworld" -> -59;
+            case "minecraft:the_nether" -> 5;
+            default -> 1;
+        };
+        int bottom = state.y() - floorY;
+        int depth = CrystalBloomGeometry.depth(dx, dz, state.shaderSeed(), bottom);
+        net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(x, state.y(), z);
+        if (!minecraft.level.hasChunkAt(pos)) return state.y() - depth;
+        long key = ((long)x << 32) ^ (z & 0xffffffffL);
+        int ground = LAND_HEIGHTS.computeIfAbsent(key, ignored -> minecraft.level.getHeight(
+            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+        double radius = Math.hypot(dx, dz);
+        double blast = 130.0 * (0.93 + 0.14
+            * CrystalBloomGeometry.terrainNoise(dx, dz, 50.0, state.shaderSeed() ^ 0x505));
+        if (radius < blast || depth > 0) {
+            int top = depth >= bottom ? floorY + 1 : state.y() - depth + 1;
+            ground = Math.min(ground, top);
+        }
+        return ground;
     }
 
     /**
