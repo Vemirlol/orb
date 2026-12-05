@@ -100,7 +100,7 @@ fn linear_depth(depth: f32) -> f32 {
 }
 // The point under `uv` at `depth`, in view space.
 fn view_position(uv: vec2<f32>, depth: f32) -> vec3<f32> {
-    let ndc = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0 - depth, 1.0);
+    let ndc = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0 - 2.0 * depth, 1.0);
     let p = frame.inverse_projection * ndc;
     return p.xyz / p.w;
 }
