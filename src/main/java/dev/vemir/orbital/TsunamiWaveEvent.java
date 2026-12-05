@@ -22,19 +22,28 @@ public final class TsunamiWaveEvent {
         this.level = level;
         this.target = target.immutable();
         this.geometry = new TsunamiGeometry(target.getX(), target.getY(), target.getZ(), aimX, aimZ, playerX, playerZ, seed);
-        double arrival = geometry.playerArrival();
-        this.roarTick = Math.max(0, (int)Math.round((arrival - 4.0) * 20.0));
-        this.crashTick = Math.max(0, (int)Math.round(arrival * 20.0));
-        this.drainTick = Math.max(0, (int)Math.round((arrival + 9.0) * 20.0));
+        // Keep the source sound cues on the original strike clock: the near roar is
+        // four seconds before the crest reaches the player's eyes; the crash is heard
+        // after the sound's travel time from the target; drainage follows immersion.
+        double eyeImpact = geometry.playerEyeImpactTime(playerY);
+        double nearCue = Double.isFinite(eyeImpact) ? eyeImpact : geometry.playerArrival();
+        double targetCue = TsunamiGeometry.TARGET_TIME
+            + TsunamiGeometry.tau(geometry.getPlayerDistance())
+            + geometry.getPlayerDistance() / 343.0;
+        this.roarTick = Double.isFinite(eyeImpact)
+            ? Math.max(0, (int)Math.round((nearCue - 4.0) * 20.0)) : -1;
+        this.crashTick = Math.max(0, (int)Math.round((targetCue - 0.06) * 20.0));
+        this.drainTick = Double.isFinite(eyeImpact)
+            ? Math.max(0, (int)Math.round((eyeImpact + 9.0) * 20.0)) : -1;
     }
 
     /** @return true while the 42-second wave timeline is active. */
     public boolean tick() {
-        if (ageTicks == 1) EventSounds.play(level, target, EventSounds.TSUNAMI_RUPTURE, 1.0F);
-        if (ageTicks == 30) EventSounds.play(level, target, EventSounds.TSUNAMI_RUMBLE, 0.9F);
-        if (ageTicks == roarTick) EventSounds.play(level, target, EventSounds.TSUNAMI_ROAR, 0.9F);
+        if (ageTicks == 0) EventSounds.play(level, target, EventSounds.TSUNAMI_RUPTURE, 1.0F);
+        if (ageTicks == 30) EventSounds.play(level, target, EventSounds.TSUNAMI_RUMBLE, 1.0F);
+        if (roarTick >= 0 && ageTicks == roarTick) EventSounds.play(level, target, EventSounds.TSUNAMI_ROAR, 0.9F);
         if (ageTicks == crashTick) EventSounds.play(level, target, EventSounds.TSUNAMI_CRASH, 1.0F);
-        if (ageTicks == drainTick) EventSounds.play(level, target, EventSounds.TSUNAMI_DRAIN, 0.9F);
+        if (drainTick >= 0 && ageTicks == drainTick) EventSounds.play(level, target, EventSounds.TSUNAMI_DRAIN, 0.9F);
         if (ageTicks % TICK_INTERVAL == 0) renderFront(ageTicks / 20.0);
         ageTicks++;
         return ageTicks <= Math.ceil(TsunamiGeometry.LENGTH * 20.0);
