@@ -25,7 +25,8 @@ public final class EventGeometrySelfTest {
         crystalBloomDebrisMatchesSourceChunkPlan();
         crystalBloomOrbitersMatchSourceTimingAndGeometry();
         crystalBloomMotesAreDeterministicFiveLayerModels();
-        crystalBloomGlitterUsesFiveExpandingSourceShells();\n        crystalBloomShockwaveMatchesSourceCurves();
+        crystalBloomGlitterUsesFiveExpandingSourceShells();
+        crystalBloomShockwaveMatchesSourceCurves();
         crystalBloomStumpsFollowOriginalBreakPlanes();
         mothershipSdfProducesFullScaleSolidHull();
         mothershipAndDownfallReferencePoints();
