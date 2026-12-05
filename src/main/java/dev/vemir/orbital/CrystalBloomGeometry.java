@@ -87,6 +87,97 @@ public final class CrystalBloomGeometry {
         return Integer.toUnsignedLong(pcg(i ^ pcg(seed ^ pcg(k)))) / 4294967296.0;
     }
 
+    /** Exact shape and hue parameters from the original cb_form / cb_hue functions. */
+    public record SpireForm(double radius, double lean, double heading, double rotation, double hue) {}
+
+    public record Growth(double heightFraction, double shudder) {}
+
+    public static SpireForm form(int i, int seed) {
+        if (i < 0 || i >= SPIRE_COUNT) throw new IllegalArgumentException("spire index must be 0..45");
+        Spire p = place(i, seed);
+        double out = Math.atan2(p.z(), p.x());
+        double radius;
+        double lean;
+        double heading;
+        if (i == 5) {
+            radius = 30.0;
+            lean = 0.035;
+            heading = mh(i, seed, 13) * TAU;
+        } else {
+            radius = 5.0 + p.height() * 0.08 + 3.0 * mh(i, seed, 15);
+            lean = 0.14 + 0.36 * mh(i, seed, 16);
+            heading = out + (mh(i, seed, 17) - 0.5) * 1.3;
+            if (i < 5) {
+                radius = 19.0 + 6.0 * mh(i, seed, 15);
+                lean = 0.08 + 0.14 * mh(i, seed, 16);
+            } else if ((i - 6) % 4 > 0) {
+                Spire cluster = place(6 + ((i - 6) / 4) * 4, seed);
+                heading = Math.atan2(p.z() - cluster.z(), p.x() - cluster.x())
+                    + (mh(i, seed, 17) - 0.5) * 0.7;
+                lean = 0.3 + 0.45 * mh(i, seed, 16);
+            }
+        }
+        double hue = (0.13 * i + mh(i, seed, 23) * 0.18 + out / TAU * 0.6);
+        hue -= Math.floor(hue);
+        return new SpireForm(radius, lean, heading, mh(i, seed, 14) * TAU, hue);
+    }
+
+    /** Source-equivalent cb_grow: the first six shards catch/strain/surge; the rest bloom in three pushes. */
+    public static Growth growth(int i, double elapsed, double height) {
+        if (elapsed <= 0.0) return new Growth(0.0, 0.0);
+        if (i < 6) {
+            double g;
+            if (elapsed < 0.1) g = 0.06 * ease(elapsed / 0.1);
+            else if (elapsed < 0.34) g = mix(0.06, 0.068, (elapsed - 0.1) / 0.24);
+            else if (elapsed < 0.42) g = mix(0.068, 0.1, ease((elapsed - 0.34) / 0.08));
+            else if (elapsed < 0.66) g = mix(0.1, 0.108, (elapsed - 0.42) / 0.24);
+            else if (elapsed < 0.74) g = mix(0.108, 0.14, ease((elapsed - 0.66) / 0.08));
+            else if (elapsed < 0.9) g = 0.14 - 0.006 * smoothstep(0.74, 0.9, elapsed);
+            else {
+                double x = (elapsed - 0.9) / 1.5;
+                if (x < 1.0) g = mix(0.134, 1.03, 1.0 - Math.pow(1.0 - x, 2.6));
+                else {
+                    double y = clamp((x - 1.0) * 1.5, 0.0, 1.0);
+                    g = mix(1.03, 1.0, y * y * (3.0 - 2.0 * y));
+                }
+            }
+            double strain = smoothstep(0.75, 0.9, elapsed) * (elapsed < 0.9 ? 1.0 : 0.0);
+            double shudder = (elapsed < 0.9 ? 0.25 : 0.0)
+                + jolt(elapsed, 0.0, 9.0) * 1.6
+                + jolt(elapsed, 0.34, 10.0) * 1.2
+                + jolt(elapsed, 0.66, 10.0) * 1.3
+                + strain * 1.4 + jolt(elapsed, 0.9, 3.0) * 2.4;
+            return new Growth(g, shudder);
+        }
+        double d = 1.3 + 2.2 * clamp(height / 260.0, 0.0, 1.0);
+        double x = elapsed / d;
+        double g = 0.3 * ease(x / 0.12)
+            + 0.4 * ease((x - 0.18) / 0.3)
+            + 0.3 * ease((x - 0.55) / 0.45);
+        double shudder = (0.5 * jolt(elapsed, 0.0, 8.0)
+            + 0.3 * jolt(elapsed, 0.18 * d, 9.0)
+            + 0.2 * jolt(elapsed, 0.55 * d, 9.0)) * (0.5 + height / 120.0);
+        return new Growth(g, shudder);
+    }
+
+    private static double ease(double x) {
+        double y = 1.0 - clamp(x, 0.0, 1.0);
+        return 1.0 - y * y * y;
+    }
+
+    private static double jolt(double time, double at, double rate) {
+        return time > at ? Math.exp(-(time - at) * rate) : 0.0;
+    }
+
+    private static double smoothstep(double a, double b, double x) {
+        double t = clamp((x - a) / (b - a), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+    }
+
+    private static double mix(double a, double b, double t) {
+        return a + (b - a) * t;
+    }
+
     /**
      * Source-equivalent Crystal Bloom crater depth (mod/src/strike/crystal.rs: cb_depth/cb_well_r).
      * Returns blocks below the target's ground; the central well reaches the supplied bedrock depth.
