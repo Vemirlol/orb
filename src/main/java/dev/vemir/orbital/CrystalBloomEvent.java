@@ -13,6 +13,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
+import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ public final class CrystalBloomEvent {
     private final BlockPos target;
     private final List<TerrainStep> terrainSteps;
     private final List<CrystalBloomDebris.Piece> landedPieces;
+    private final List<CrystalBloomStumps.Solid> stumpSolids;
     private int nextLandedPiece;
     private final double targetX, targetY, targetZ;
     private final int shaderSeed;
@@ -48,6 +50,7 @@ public final class CrystalBloomEvent {
         this.targetZ = targetZ;
         this.shaderSeed = seed;
         this.terrainSteps = buildTerrainSteps();
+        this.stumpSolids = CrystalBloomStumps.solids(seed);
         this.landedPieces = CrystalBloomDebris.layout(seed).stream()
             .sorted(Comparator.comparingDouble(CrystalBloomDebris.Piece::restTime)).toList();
     }
@@ -73,6 +76,7 @@ public final class CrystalBloomEvent {
             nextTerrainStep++;
             if (step.frostPart() >= 0) frostAndStrew(step.chunk(), step.frostPart());
             else if (step.skySlice() >= 0) clearCoreSkyChunk(step.chunk(), step.skySlice());
+            else if (step.spireIndex() == -2) buildStumpSolidsInChunk(step.chunk());
             else if (step.spireIndex() >= 0) digSpireFoot(step.spireIndex(), step.spireHalf());
             else if (step.chunk() != null) digChunk(step.chunk());
             else digFissureSegment(step.fissureIndex(), step.radius());
@@ -131,6 +135,7 @@ public final class CrystalBloomEvent {
             double digTime = CrystalBloomGeometry.craterDigTime(cell.radius(), previousDigTime);
             previousDigTime = digTime;
             steps.add(new TerrainStep(digTime, cell.chunk(), -1, 0.0, -1, -1, -1, -1));
+            steps.add(new TerrainStep(digTime + 0.05, cell.chunk(), -1, 0.0, -2, -1, -1, -1));
             if (cell.radius() <= CORE_RADIUS + 12.0) {
                 int top = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
                 int slices = (level.getMaxBuildHeight() - 1 - top + CORE_SKY_SLICE - 1) / CORE_SKY_SLICE;
@@ -291,7 +296,7 @@ public final class CrystalBloomEvent {
         int minZ = chunk.getMinBlockZ();
         if (!level.hasChunkAt(new BlockPos(minX, target.getY(), minZ))) return;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int bottom = Math.max(0, target.getY() - level.getMinBuildHeight() - 1);
+        int bottom = Math.max(0, target.getY() - bedrockTop());
         int top = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
 
         for (int z = minZ; z < minZ + 16; z++) {
@@ -307,7 +312,7 @@ public final class CrystalBloomEvent {
                 boolean blasted = radius < blast || depth > 0;
                 if (!blasted) continue;
 
-                int floorY = target.getY() - depth;
+                int floorY = depth >= bottom ? bedrockTop() : target.getY() - depth;
                 int clearFrom = depth > 0 ? floorY + 1 : target.getY() + 1;
                 int clearTo = top;
                 for (int y = clearFrom; y <= clearTo; y++) {
@@ -376,7 +381,7 @@ public final class CrystalBloomEvent {
                     BlockState wall = radius < wellRadius + 1.2 ? inner
                         : radius < wellRadius + 2.4 ? Blocks.CALCITE.defaultBlockState()
                         : Blocks.SMOOTH_BASALT.defaultBlockState();
-                    placeTerrainLayer(pos, x, z, level.getMinBuildHeight() + 1, floorY - 1, wall);
+                    placeTerrainLayer(pos, x, z, bedrockTop() + 1, floorY - 1, wall);
                 }
 
                 // Small floor crystals are actual block geometry, not particle substitutes.
@@ -393,6 +398,183 @@ public final class CrystalBloomEvent {
                 }
             }
         }
+    }
+
+    private int bedrockTop() {
+        return switch (level.dimension().location().toString()) {
+            case "minecraft:overworld" -> -59;
+            case "minecraft:the_nether" -> 5;
+            default -> 1;
+        };
+    }
+
+    /** Source CbLand::at with the crater's completed dig applied to each column. */
+    private int stumpGroundAt(int x, int z, int floorY, int bottom) {
+        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        double dx = x + 0.5 - targetX;
+        double dz = z + 0.5 - targetZ;
+        double radius = Math.hypot(dx, dz);
+        double blast = 130.0 * (0.93
+            + 0.14 * CrystalBloomGeometry.terrainNoise(dx, dz, 50.0, shaderSeed ^ 0x505));
+        int depth = CrystalBloomGeometry.depth(dx, dz, shaderSeed, bottom);
+        if (radius < blast || depth > 0) {
+            int top = depth >= bottom ? floorY + 1 : target.getY() - depth + 1;
+            ground = Math.min(ground, top);
+        }
+        return ground;
+    }
+
+    /**
+     * Voxelizes the original CbSolid stumps and cb_hex foot crystals in the
+     * post-dig pass (CB_DIG_T + 0.05). These are permanent block constructions,
+     * not client-only display meshes.
+     */
+    private void buildStumpSolidsInChunk(ChunkPos chunk) {
+        int minX = chunk.getMinBlockX(), minZ = chunk.getMinBlockZ();
+        int maxX = minX + 15, maxZ = minZ + 15;
+        int floorY = bedrockTop();
+        int bottom = Math.max(0, target.getY() - floorY);
+        int sky = level.getMaxBuildHeight() - 1;
+
+        for (CrystalBloomStumps.Solid solid : stumpSolids) {
+            double bx = targetX + solid.x();
+            double bz = targetZ + solid.z();
+            if (bx + solid.reach() < minX || bx - solid.reach() > maxX + 1.0
+                || bz + solid.reach() < minZ || bz - solid.reach() > maxZ + 1.0) continue;
+
+            double by = targetY + solid.y();
+            if (solid.rests()) {
+                int footX = (int)Math.floor(bx), footZ = (int)Math.floor(bz);
+                if (level.hasChunkAt(new BlockPos(footX, target.getY(), footZ))) {
+                    by = stumpGroundAt(footX, footZ, floorY, bottom);
+                }
+            }
+
+            int x0 = Math.max(minX, (int)Math.floor(bx - solid.reach()));
+            int x1 = Math.min(maxX, (int)Math.ceil(bx + solid.reach()));
+            int z0 = Math.max(minZ, (int)Math.floor(bz - solid.reach()));
+            int z1 = Math.min(maxZ, (int)Math.ceil(bz + solid.reach()));
+            for (int z = z0; z <= z1; z++) {
+                for (int x = x0; x <= x1; x++) {
+                    if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
+                    int ground = stumpGroundAt(x, z, floorY, bottom);
+                    int floor = Math.max(ground - 3, floorY + 1);
+                    double fx = x + 0.5;
+                    double fz = z + 0.5;
+                    double dx = fx - bx, dz = fz - bz;
+                    double o0 = dx * solid.e1x() + dz * solid.e1z();
+                    double o2 = dx * solid.e2x() + dz * solid.e2z();
+                    double d0 = solid.e1y(), d1 = solid.ay(), d2 = solid.e2y();
+                    double lift = 0.0;
+                    if (solid.jag() > 0.0) {
+                        double ax = Math.hypot(o0, o2) / Math.max(solid.radius(), 1.0);
+                        double n1 = CrystalBloomGeometry.terrainNoise(fx, fz, 2.3, solid.seed() ^ 0x530);
+                        double n2 = CrystalBloomGeometry.terrainNoise(fx, fz, 5.5, solid.seed() ^ 0x531);
+                        lift = solid.jag() * (0.35 * n2 + 0.65 * n1 * n1)
+                            * (1.0 - 0.6 * Math.min(ax, 1.0));
+                    }
+
+                    double low = -1.0e9, high = 1.0e9;
+                    List<CrystalSpireMesh.PlaneSpec> planes = solid.planes();
+                    for (int p = 0; p < planes.size(); p++) {
+                        CrystalSpireMesh.PlaneSpec plane = planes.get(p);
+                        double w = plane.distance() + (p == planes.size() - 1 ? lift : 0.0);
+                        double dn = plane.nx() * d0 + plane.ny() * d1 + plane.nz() * d2;
+                        double numerator = w - plane.nx() * o0 - plane.nz() * o2;
+                        if (Math.abs(dn) < 1.0e-9) {
+                            if (numerator < 0.0) { low = 1.0; high = 0.0; break; }
+                            continue;
+                        }
+                        double t = numerator / dn;
+                        if (dn < 0.0) low = Math.max(low, t);
+                        else high = Math.min(high, t);
+                    }
+                    if (low >= high) continue;
+                    int lo = Math.max((int)Math.ceil(by + low - 0.5), floor);
+                    int hi = Math.min((int)Math.floor(by + high - 0.5), sky);
+                    if (hi < lo) continue;
+
+                    double mid = (low + high) * 0.5;
+                    double q0 = o0 + solid.e1y() * mid;
+                    double q1 = solid.ay() * mid;
+                    double q2 = o2 + solid.e2y() * mid;
+                    double side = Double.POSITIVE_INFINITY;
+                    for (int p = 0; p < 6; p++) {
+                        CrystalSpireMesh.PlaneSpec plane = planes.get(p);
+                        double normalLength = Math.sqrt(plane.nx() * plane.nx()
+                            + plane.ny() * plane.ny() + plane.nz() * plane.nz());
+                        double distance = plane.distance()
+                            - plane.nx() * q0 - plane.ny() * q1 - plane.nz() * q2;
+                        side = Math.min(side, distance / Math.max(normalLength, 1.0e-12));
+                    }
+                    double axisDistance = Math.hypot(q0, q2);
+                    double zoneNoise = CrystalBloomGeometry.terrainNoise(fx, fz, 6.0,
+                        solid.seed() ^ 0x532 ^ solid.family());
+                    int y = lo;
+                    while (y <= hi) {
+                        double fy = y;
+                        double triA = Math.abs((fy * 0.12 + fx * 0.07 - fz * 0.06)
+                            - 2.0 * Math.floor((fy * 0.12 + fx * 0.07 - fz * 0.06) / 2.0) - 1.0);
+                        double triB = Math.abs((fy * 0.04 - fx * 0.035 + fz * 0.09 + 0.5)
+                            - 2.0 * Math.floor((fy * 0.04 - fx * 0.035 + fz * 0.09 + 0.5) / 2.0) - 1.0);
+                        double zone = 0.6 * zoneNoise + 0.4 * triA * triB * 1.6;
+                        int material = side < 1.3 ? (zone > 0.68 ? 2 : 1)
+                            : axisDistance < solid.radius() * 0.22 ? 3 : (zone > 0.78 ? 2 : 0);
+                        int endY = Math.min(y + 2 - Math.floorMod(y, 3), hi);
+                        BlockState state = stumpBlock(solid.family(), material);
+                        for (int putY = y; putY <= endY; putY++) {
+                            BlockPos pos = new BlockPos(x, putY, z);
+                            BlockState old = level.getBlockState(pos);
+                            if (!old.hasBlockEntity() && (old.isAir() || old.canBeReplaced() || old.isSolid())) {
+                                level.setBlock(pos, state, 3);
+                            }
+                        }
+                        y = endY + 1;
+                    }
+                }
+            }
+        }
+    }
+
+    private static BlockState stumpBlock(int family, int material) {
+        return switch (family) {
+            case 0 -> switch (material) {
+                case 1 -> Blocks.PURPLE_STAINED_GLASS.defaultBlockState();
+                case 2 -> Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
+                case 3 -> Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
+                default -> Blocks.AMETHYST_BLOCK.defaultBlockState();
+            };
+            case 1 -> switch (material) {
+                case 1 -> Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
+                case 2 -> Blocks.PINK_STAINED_GLASS.defaultBlockState();
+                case 3 -> Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
+                default -> Blocks.AMETHYST_BLOCK.defaultBlockState();
+            };
+            case 2 -> switch (material) {
+                case 1 -> Blocks.PINK_STAINED_GLASS.defaultBlockState();
+                case 2 -> Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
+                case 3 -> Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
+                default -> Blocks.CALCITE.defaultBlockState();
+            };
+            case 3 -> switch (material) {
+                case 1 -> Blocks.WHITE_STAINED_GLASS.defaultBlockState();
+                case 2 -> Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
+                case 3 -> Blocks.SEA_LANTERN.defaultBlockState();
+                default -> Blocks.QUARTZ_BLOCK.defaultBlockState();
+            };
+            case 4 -> switch (material) {
+                case 1 -> Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
+                case 2 -> Blocks.CYAN_STAINED_GLASS.defaultBlockState();
+                case 3 -> Blocks.SEA_LANTERN.defaultBlockState();
+                default -> Blocks.PACKED_ICE.defaultBlockState();
+            };
+            default -> switch (material) {
+                case 1 -> Blocks.BLUE_STAINED_GLASS.defaultBlockState();
+                case 2 -> Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
+                case 3 -> Blocks.SEA_LANTERN.defaultBlockState();
+                default -> Blocks.BLUE_ICE.defaultBlockState();
+            };
+        };
     }
 
     private void placeTerrainLayer(BlockPos.MutableBlockPos pos, int x, int z, int fromY, int toY, BlockState state) {
