@@ -42,6 +42,7 @@ public final class CrystalBloomEvent {
             double grow = smooth(local / 1.4);
             double x = target.getX() + 0.5 + spire.x();
             double z = target.getZ() + 0.5 + spire.z();
+            if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
             double maxHeight = Math.min(spire.height(), level.getMaxBuildHeight() - target.getY() - 4.0);
             if (maxHeight <= 0.0) continue;
             double h = maxHeight * grow;

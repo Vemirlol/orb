@@ -53,6 +53,7 @@ public final class DownfallEvent {
         for (int i = -8; i <= 8; i++) {
             double w = i * 3.0;
             double x = cx + sideX * w, z = cz + sideZ * w;
+            if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
             level.sendParticles(ParticleTypes.END_ROD, x, y + Math.abs(i) * .3, z, 2, .2, .1, .2, 0);
             if (i % 2 == 0) {
                 level.sendParticles(ParticleTypes.SMOKE, x, y - 2, z, 1, .4, .2, .4, .01);
@@ -72,6 +73,7 @@ public final class DownfallEvent {
         for (int i = -3; i <= 3; i++) {
             double x = target.getX() + .5 + dx * (120 + f * 180) + dz * i * 5;
             double z = target.getZ() + .5 + dz * (120 + f * 180) - dx * i * 5;
+            if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
             level.sendParticles(ParticleTypes.FLAME, x, target.getY() + 65, z, 3, .6, .5, .6, .02);
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 68, z, 2, .4, .4, .4, .03);
         }
@@ -84,6 +86,7 @@ public final class DownfallEvent {
         double x = target.getX() + .5 + dx * distance;
         double z = target.getZ() + .5 + dz * distance;
         double y = target.getY() + 260 + 520 * (1 - f);
+        if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) return;
         level.sendParticles(ParticleTypes.FLAME, x, y, z, 18, 2.0, 2.0, 2.0, .12);
         level.sendParticles(ParticleTypes.LAVA, x, y - 2, z, 4, .8, .8, .8, .02);
         level.sendParticles(ParticleTypes.SMOKE, x, y - 8, z, 14, 2.0, 2.0, 2.0, .04);
@@ -103,6 +106,7 @@ public final class DownfallEvent {
         double cx = target.getX() + .5 + dx * DownfallTimeline.sternRestDistance(playerDistance);
         double cz = target.getZ() + .5 + dz * DownfallTimeline.sternRestDistance(playerDistance);
         double cy = target.getY() + 5;
+        if (!level.hasChunkAt(new BlockPos((int)Math.floor(cx), target.getY(), (int)Math.floor(cz)))) return;
         for (int i = 0; i < 12; i++) {
             double a = phase * .8 + i * Math.PI / 6;
             level.sendParticles(ParticleTypes.PORTAL, cx + Math.cos(a) * radius * 3, cy + Math.sin(a) * radius,

@@ -53,6 +53,7 @@ public final class MothershipEvent {
             for (int j = -2; j <= 2; j += 2) {
                 double x = cx + px * w + axis[0] * j * 2.0;
                 double z = cz + pz * w + axis[1] * j * 2.0;
+                if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
                 level.sendParticles(ParticleTypes.END_ROD, x, y + Math.abs(i) * 0.22, z, 1, .15, .08, .15, 0);
             }
         }
@@ -61,6 +62,7 @@ public final class MothershipEvent {
                 double w = side * (18 + i * 2.5);
                 double x = cx + px * w;
                 double z = cz + pz * w;
+                if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
                 level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y - 1.5, z, 2, .3, .1, .3, .005);
             }
         }
@@ -76,6 +78,7 @@ public final class MothershipEvent {
             double f = (double)i / samples;
             double x = target.getX() + .5 + (endX - target.getX() - .5) * f;
             double z = target.getZ() + .5 + (endZ - target.getZ() - .5) * f;
+            if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
             level.sendParticles(ParticleTypes.FLAME, x, target.getY() + .3, z, 2, .8, .15, .8, .01);
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 1.0, z, 1, .4, .2, .4, .02);
         }
