@@ -22,6 +22,7 @@ public final class EventSounds {
 
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_APPROACH = register("downfall_approach", "downfall/approach");
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_BATTERY = register("downfall_battery", "downfall/battery1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_BATTERY2 = register("downfall_battery2", "downfall/battery2");
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_FALL = register("downfall_fall", "downfall/fall");
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_VORTEX = register("downfall_vortex", "downfall/vortex");
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_DIVERT = register("downfall_divert", "downfall/divert");
