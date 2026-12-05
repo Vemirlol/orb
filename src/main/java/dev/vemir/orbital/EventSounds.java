@@ -17,11 +17,24 @@ public final class EventSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_CHARGE = register("mothership_charge", "mothership/charge");
     public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_FIRE = register("mothership_fire", "mothership/fire");
     public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_DEPART = register("mothership_depart", "mothership/depart");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_BOOM = register("mothership_boom", "mothership/boom");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_HUM = register("mothership_hum", "mothership/hum");
 
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_APPROACH = register("downfall_approach", "downfall/approach");
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_BATTERY = register("downfall_battery", "downfall/battery1");
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_FALL = register("downfall_fall", "downfall/fall");
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_VORTEX = register("downfall_vortex", "downfall/vortex");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_DIVERT = register("downfall_divert", "downfall/divert");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_SPLIT = register("downfall_split", "downfall/split");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_CRASH = register("downfall_crash", "downfall/crash");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_GROAN1 = register("downfall_groan1", "downfall/groan1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_GROAN2 = register("downfall_groan2", "downfall/groan2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_RUPTURE = register("downfall_rupture", "downfall/rupture");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_EVAPORATE = register("downfall_evaporate", "downfall/evaporate");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_AFTER = register("downfall_after", "downfall/after");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_HIT1 = register("downfall_hit1", "downfall/hit1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_HIT2 = register("downfall_hit2", "downfall/hit2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_HIT3 = register("downfall_hit3", "downfall/hit3");
 
     public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_WAKE = register("crystal_wake", "crystalbloom/wake");
     public static final DeferredHolder<SoundEvent, SoundEvent> CRYSTAL_PUNCH1 = register("crystal_punch1", "crystalbloom/punch1");
