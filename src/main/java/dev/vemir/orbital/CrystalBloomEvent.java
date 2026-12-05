@@ -95,22 +95,30 @@ public final class CrystalBloomEvent {
                 steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, -1, -1));
             }
         }
+        record DigCell(ChunkPos chunk, double radius) {}
+        List<DigCell> digCells = new ArrayList<>();
         for (int cz = centerChunkZ - reach; cz <= centerChunkZ + reach; cz++) {
             for (int cx = centerChunkX - reach; cx <= centerChunkX + reach; cx++) {
                 double dx = (cx * 16.0 + 8.0) - targetX;
                 double dz = (cz * 16.0 + 8.0) - targetZ;
                 double radius = Math.hypot(dx, dz);
-                if (radius <= BLAST_RADIUS + 24.0) {
-                    ChunkPos chunk = new ChunkPos(cx, cz);
-                    steps.add(new TerrainStep(22.1 + radius / 70.0, chunk, -1, 0.0, -1, -1, -1));
-                    if (radius <= CORE_RADIUS + 12.0) {
-                        int top = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
-                        int slices = (level.getMaxBuildHeight() - 1 - top + CORE_SKY_SLICE - 1) / CORE_SKY_SLICE;
-                        for (int slice = 0; slice < slices; slice++) {
-                            steps.add(new TerrainStep(22.15 + radius / 70.0 + slice * 0.02,
-                                chunk, -1, 0.0, -1, -1, slice));
-                        }
-                    }
+                if (radius <= BLAST_RADIUS * 1.1 + 4.0) {
+                    digCells.add(new DigCell(new ChunkPos(cx, cz), radius));
+                }
+            }
+        }
+        digCells.sort(Comparator.comparingDouble(DigCell::radius));
+        double previousDigTime = 0.0;
+        for (DigCell cell : digCells) {
+            double digTime = CrystalBloomGeometry.craterDigTime(cell.radius(), previousDigTime);
+            previousDigTime = digTime;
+            steps.add(new TerrainStep(digTime, cell.chunk(), -1, 0.0, -1, -1, -1));
+            if (cell.radius() <= CORE_RADIUS + 12.0) {
+                int top = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
+                int slices = (level.getMaxBuildHeight() - 1 - top + CORE_SKY_SLICE - 1) / CORE_SKY_SLICE;
+                for (int slice = 0; slice < slices; slice++) {
+                    steps.add(new TerrainStep(digTime + 0.05 + slice * 0.02,
+                        cell.chunk(), -1, 0.0, -1, -1, slice));
                 }
             }
         }
