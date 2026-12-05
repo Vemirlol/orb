@@ -271,10 +271,10 @@ public final class MothershipEvent {
                 for (int y = y0 - 1; y <= y1; y++) setNaturalAtColumn(pos, c, q, y, Blocks.OBSIDIAN.defaultBlockState());
             }
             for (int q = n1 + 1; q <= n1 + 2; q++) {
-                for (int y = y0 - 1; y <= y1; y++) setNaturalAtColumn(pos, c, q, y, Blocks.SMOOTH_BASALT.defaultBlockState());
+                for (int y = y0 - 1; y <= y1; y++) setNaturalAtColumn(pos, c, q, y, Blocks.OBSIDIAN.defaultBlockState());
             }
             for (int q = n0 - 1; q <= n1 + 1; q++) {
-                setNaturalAtColumn(pos, c, q, y0 - 1, Blocks.SMOOTH_BASALT.defaultBlockState());
+                setNaturalAtColumn(pos, c, q, y0 - 1, Blocks.OBSIDIAN.defaultBlockState());
             }
 
             for (int q = n0; q <= n1; q++) {
@@ -289,6 +289,25 @@ public final class MothershipEvent {
                 setNaturalAtColumn(pos, c, side, y0 + 1, Blocks.CALCITE.defaultBlockState());
                 setNaturalAtColumn(pos, c, side, y0 + 2, Blocks.AMETHYST_BLOCK.defaultBlockState());
             }
+        }
+
+        // Two deterministic inlays selected from the source's weighted secondary lining palette.
+        for (int patch = 0; patch < 2; patch++) {
+            double h0 = terrainHash(c + patch * 17, (int)Math.floor(nc) - patch * 13);
+            int selected = Math.min(steps - 1, (int)(h0 * steps));
+            int[] patchSpan = span(nc, STEP_WIDTH[selected]);
+            int side = terrainHash(c - patch * 23, (int)Math.floor(nc) + patch * 29) < 0.5
+                ? patchSpan[0] - 1 : patchSpan[1] + 1;
+            int y = by + STEP_BOTTOM[selected] - 1
+                + (int)(terrainHash(c + patch * 37, (int)Math.floor(nc) - patch * 41)
+                * (STEP_TOP[selected] - STEP_BOTTOM[selected] + 2));
+            double material = terrainHash(c - patch * 47, (int)Math.floor(nc) + patch * 53);
+            BlockState inlay = material < 0.22 ? Blocks.MAGMA_BLOCK.defaultBlockState()
+                : material < 0.40 ? Blocks.TINTED_GLASS.defaultBlockState()
+                : material < 0.55 ? Blocks.SMOOTH_BASALT.defaultBlockState()
+                : Blocks.CYAN_STAINED_GLASS.defaultBlockState();
+            replaceIf(pos, alongX ? c : side, y, alongX ? side : c,
+                Blocks.OBSIDIAN, inlay);
         }
 
         // The beam cuts through everything above the trench, not a tunnel beneath it.
@@ -354,6 +373,14 @@ public final class MothershipEvent {
         int x = alongX ? majorCell : minorCell;
         int z = alongX ? minorCell : majorCell;
         setNatural(pos, x, y, z, replacement);
+    }
+
+    private void replaceIf(BlockPos.MutableBlockPos pos, int x, int y, int z,
+                           net.minecraft.world.level.block.Block expected, BlockState replacement) {
+        if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()
+            || !level.hasChunkAt(new BlockPos(x, y, z))) return;
+        pos.set(x, y, z);
+        if (level.getBlockState(pos).is(expected)) level.setBlock(pos, replacement, 3);
     }
 
     private void placeIfSafe(BlockPos.MutableBlockPos pos, int x, int y, int z, BlockState replacement) {
