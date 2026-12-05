@@ -57,12 +57,33 @@ public final class MothershipEvent {
         this.trenchColumns = buildTrenchColumns();
     }
 
+    private void playAt(double seconds, int tick, net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> sound, float volume) {
+        if (tick == Math.round(seconds * 20.0)) EventSounds.play(level, target, sound, volume);
+    }
+
     public boolean tick() {
         double time = ageTicks / 20.0;
-        if (ageTicks == 60) EventSounds.play(level, target, EventSounds.MOTHERSHIP_ARRIVAL, 1.0F);
-        if (ageTicks == 80) EventSounds.play(level, target, EventSounds.MOTHERSHIP_CHARGE, 0.9F);
-        if (ageTicks == 164) EventSounds.play(level, target, EventSounds.MOTHERSHIP_FIRE, 1.0F);
-        if (ageTicks == 444) EventSounds.play(level, target, EventSounds.MOTHERSHIP_DEPART, 0.9F);
+        double shipDelay = Math.sqrt(Math.pow(targetX - playerX, 2.0)
+            + Math.pow(targetZ - playerZ, 2.0) + 420.0 * 420.0) / 343.0;
+        double beamDelay = Math.hypot(targetX - playerX, targetZ - playerZ) / 343.0;
+        playAt(2.98, ageTicks, EventSounds.MOTHERSHIP_ARRIVAL, 1.0F);
+        playAt(3.0 + shipDelay, ageTicks, EventSounds.MOTHERSHIP_BOOM, 1.0F);
+        playAt(3.3 + shipDelay, ageTicks, EventSounds.MOTHERSHIP_HUM, 0.8F);
+        playAt(4.0, ageTicks, EventSounds.MOTHERSHIP_CHARGE, 1.0F);
+        playAt(8.35, ageTicks, EventSounds.MOTHERSHIP_BEAM1, 1.0F);
+        playAt(14.1, ageTicks, EventSounds.MOTHERSHIP_BEAM2, 1.0F);
+        playAt(8.2 + beamDelay + 1.2, ageTicks, EventSounds.MOTHERSHIP_RUMBLE, 0.9F);
+        playAt(8.2 + beamDelay + 7.4, ageTicks, EventSounds.MOTHERSHIP_RUMBLE, 0.8F);
+        for (int k = 0; k < 7; k++) {
+            double sweepAt = 9.4 + k * 1.35 + beamDelay;
+            if (ageTicks == Math.round(sweepAt * 20.0)) {
+                EventSounds.play(level, target, k % 2 == 0
+                    ? EventSounds.MOTHERSHIP_SWEEP1 : EventSounds.MOTHERSHIP_SWEEP2, 0.7F);
+            }
+        }
+        playAt(20.0 + beamDelay, ageTicks, EventSounds.MOTHERSHIP_CUTOFF, 0.9F);
+        playAt(22.2, ageTicks, EventSounds.MOTHERSHIP_DEPART, 1.0F);
+        playAt(23.0 + shipDelay, ageTicks, EventSounds.MOTHERSHIP_BOOM, 0.8F);
 
         if (!craterDug && time >= 8.1) {
             buildCraterWork();
