@@ -8,7 +8,7 @@ The repository now contains:
 - four manually used designator items with original 16×16 icon artwork and Russian/English names;
 - the source-derived deterministic Crystal Bloom layout for all 46 spires;
 - a Java port of the original Tsunami wave kinematics (42-second timeline, speed curve, face profile, envelope, drain and player-impact timing);
-- a server-side 180-second launch queue;
+- a server-side 180-second launch queue saved to world data, so the countdown survives server restarts;
 - a moving Tsunami particle front driven by the ported wave geometry;
 - source-timed Mothership arrival, hull-silhouette, beam and 100-block sweep particle sequence;
 - source-timed Downfall hull, battery-fire, meteor-fall, impact and black-hole particle sequence;
@@ -18,7 +18,7 @@ The repository now contains:
 
 ## Known limitations
 
-- The launch queue is in memory and is lost if the server stops.
+- The queued 180-second countdown is saved with the world. An event that has already started is not yet resumed if the server stops.
 - Only one event can be queued at a time across the server.
 - No custom ship meshes, client renderer, shader port or original sound integration yet.
 - World damage is simplified and not source-equivalent. Test only in a disposable world.
