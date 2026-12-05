@@ -118,7 +118,7 @@ public final class CrystalBloomStumps {
                     e1.x(), e1.y(), e1.z(), axis.x(), axis.y(), axis.z(),
                     e2.x(), e2.y(), e2.z(), 0.0, 0.0, 0.0);
                 int family = h[2] > 0.8 ? (stumpFamily + 1) % 6 : stumpFamily;
-                double visibleFrom = 22.1 + (Math.hypot(x, z) + 10.0) / 70.0 + 0.15;
+                double visibleFrom = 22.1 + Math.hypot(x, z) / 70.0;
                 result.add(new Cluster(mesh, x, -depth, z, visibleFrom, family, i, k));
             }
         }
