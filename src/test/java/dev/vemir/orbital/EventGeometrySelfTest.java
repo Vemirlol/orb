@@ -3,6 +3,7 @@ package dev.vemir.orbital;
 import java.util.List;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
+import dev.vemir.orbital.client.geometry.CrystalBloomShaderData;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
 import dev.vemir.orbital.client.geometry.CrystalBloomMotes;
 import dev.vemir.orbital.client.geometry.CrystalBloomGlitter;
@@ -23,6 +24,7 @@ public final class EventGeometrySelfTest {
         crystalBloomSourceFormAndGrowthAreStable();
         everyCrystalBloomSpireProducesAValidSolidMesh();
         crystalBloomDebrisMatchesSourceChunkPlan();
+        crystalBloomShaderTableMatchesOriginalLayout();
         crystalBloomOrbitersMatchSourceTimingAndGeometry();
         crystalBloomMotesAreDeterministicFiveLayerModels();
         crystalBloomGlitterUsesFiveExpandingSourceShells();
@@ -219,6 +221,38 @@ public final class EventGeometrySelfTest {
                     "ground-rested fragment planes remain finite");
             }
         }
+    }
+
+    private static void crystalBloomShaderTableMatchesOriginalLayout() {
+        int seed = 0x13572468;
+        int[] words = CrystalBloomShaderData.build(seed);
+        int chunkCount = words[CrystalBloomShaderData.CB_TAB];
+        check(chunkCount > 150 && chunkCount < 300,
+            "original Crystal Bloom shader table contains its full debris set");
+        check(words.length == CrystalBloomShaderData.CB_PCB
+            + chunkCount * CrystalBloomShaderData.CB_PCW,
+            "shader table length matches CB_PCB + CB_PCW * chunk count");
+        int cursor = 0;
+        for (int i = 0; i < CrystalBloomGeometry.SPIRE_COUNT; i++) {
+            int base = CrystalBloomShaderData.CB_SPB + i * CrystalBloomShaderData.CB_SPW;
+            check(words[base + 31] == cursor,
+                "shader table spire debris ranges are contiguous and source ordered");
+            int count = words[base + 32];
+            check(count >= 0 && count <= 12, "each spire debris range is bounded");
+            cursor += count;
+        }
+        check(cursor == chunkCount, "all debris entries belong to exactly one source spire");
+        for (int i = 0; i < chunkCount; i++) {
+            int base = CrystalBloomShaderData.CB_PCB + i * CrystalBloomShaderData.CB_PCW;
+            check(words[base + 3] / 16 == words[base + 31],
+                "shader debris id and parent spire agree");
+            for (int k = 0; k < 3; k++) {
+                float value = Float.intBitsToFloat(words[base + 12 + k * 4 + 3]);
+                check(Float.isFinite(value), "shader debris cut planes are finite");
+            }
+        }
+        check(words[CrystalBloomShaderData.CB_TAB + 1] != 0,
+            "shader table includes original fissure headings");
     }
 
     private static void crystalBloomOrbitersMatchSourceTimingAndGeometry() {
