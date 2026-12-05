@@ -266,6 +266,16 @@ public final class CrystalBloomRenderer {
                     red, green, blue, veilAlpha);
                 poseStack.popPose();
             }
+
+            // A camera-facing luminous veil makes the crystal aura readable
+            // from every viewing direction instead of relying on two random planes.
+            poseStack.pushPose();
+            poseStack.translate(dx, groundY + 0.45 - cameraY, dz);
+            float cameraFacing = (float)Math.atan2(cameraX - worldX, cameraZ - worldZ);
+            poseStack.mulPose(new Quaternionf().rotationY(cameraFacing));
+            fogQuad(out, poseStack.last(), radius * 0.82, veilHeight * 1.55, 0.0, false,
+                red, green, blue, channel((float)(0.52 * strength)));
+            poseStack.popPose();
         }
     }
 
