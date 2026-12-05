@@ -121,6 +121,12 @@ public final class CrystalBloomRenderer {
         var camera = event.getCamera().getPosition();
 
         poseStack.pushPose();
+        // RenderLevelStageEvent's model-view pose already contains -cameraPosition.
+        // Every mesh below is explicitly emitted in camera-relative coordinates
+        // (worldPosition - cameraPosition), so retain camera rotation but remove
+        // the translation here. Otherwise the camera offset is applied twice and
+        // the crystal geometry appears attached to / growing out of the player.
+        poseStack.last().pose().m30(0.0F).m31(0.0F).m32(0.0F);
         // AFTER_LEVEL can run after the shared level buffer source has been flushed.
         // Own this immediate source until both render types have been submitted.
         MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(new ByteBufferBuilder(256));
