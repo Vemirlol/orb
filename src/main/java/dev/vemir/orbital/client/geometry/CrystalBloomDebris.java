@@ -160,7 +160,6 @@ public final class CrystalBloomDebris {
                     CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.buildPiece(planes,
                         e1.x(), e1.y(), e1.z(), axis.x(), axis.y(), axis.z(),
                         e2.x(), e2.y(), e2.z(), cx, ym, cz);
-                    if (mesh.triangleCount() == 0) continue;
                     RestData restData = new RestData(planes, centerX, centerY, centerZ,
                         place.x(), place.z(), outX * vh, vy, outZ * vh, flight, rest,
                         spin.x(), spin.y(), spin.z(), rate,
