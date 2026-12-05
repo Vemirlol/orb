@@ -1,0 +1,113 @@
+/*
+ * Server-particle visualization driven by the source Downfall timeline.
+ * Original event source is MIT-licensed; this is not the original GPU ship/meteor mesh.
+ */
+package dev.vemir.orbital;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+
+public final class DownfallEvent {
+    private final ServerLevel level;
+    private final BlockPos target;
+    private final double playerX, playerZ;
+    private final double dx, dz, playerDistance;
+    private int ageTicks;
+    private boolean impactRendered;
+
+    public DownfallEvent(ServerLevel level, BlockPos target, double playerX, double playerZ) {
+        this.level = level;
+        this.target = target.immutable();
+        this.playerX = playerX;
+        this.playerZ = playerZ;
+        double vx = target.getX() - playerX, vz = target.getZ() - playerZ;
+        double len = Math.max(1.0, Math.hypot(vx, vz));
+        this.dx = vx / len;
+        this.dz = vz / len;
+        this.playerDistance = len;
+    }
+
+    public boolean tick() {
+        double t = ageTicks / 20.0;
+        if (ageTicks % 4 == 0 && t < DownfallTimeline.SHIP_ROCKED) renderShip(t);
+        if (ageTicks % 2 == 0 && t >= DownfallTimeline.BATTERY_FIRE_START && t <= DownfallTimeline.METEOR_SPLIT) renderBattery(t);
+        if (ageTicks % 2 == 0 && DownfallTimeline.isFalling(t)) renderMeteor(t);
+        if (!impactRendered && t >= DownfallTimeline.STERN_IMPACT) renderImpact();
+        if (ageTicks % 2 == 0 && DownfallTimeline.blackHoleIsOpen(t)) renderBlackHole(t);
+        ageTicks++;
+        return t < DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + 1.0;
+    }
+
+    private void renderShip(double t) {
+        double turn = DownfallTimeline.turnFraction(t);
+        double yaw = turn * Math.PI * .42;
+        double sideX = -dz * Math.cos(yaw) - dx * Math.sin(yaw);
+        double sideZ = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+        double rest = DownfallTimeline.sternRestDistance(playerDistance);
+        double fall = DownfallTimeline.isFalling(t) ? (t - DownfallTimeline.FALL_START) / (DownfallTimeline.STERN_IMPACT - DownfallTimeline.FALL_START) : 0;
+        double cx = target.getX() + .5 + dx * (rest + 160 - fall * 160);
+        double cz = target.getZ() + .5 + dz * (rest + 160 - fall * 160);
+        double y = target.getY() + 420 - fall * 350;
+        // Hull spine and paired wings form a readable elongated silhouette.
+        for (int i = -8; i <= 8; i++) {
+            double w = i * 3.0;
+            double x = cx + sideX * w, z = cz + sideZ * w;
+            level.sendParticles(ParticleTypes.END_ROD, x, y + Math.abs(i) * .3, z, 2, .2, .1, .2, 0);
+            if (i % 2 == 0) {
+                level.sendParticles(ParticleTypes.SMOKE, x, y - 2, z, 1, .4, .2, .4, .01);
+            }
+        }
+        for (int wing = -1; wing <= 1; wing += 2) {
+            for (int i = 1; i <= 5; i++) {
+                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
+                    cx + sideX * wing * i * 7, y - 1.5, cz + sideZ * wing * i * 7, 2, .3, .2, .3, .005);
+            }
+        }
+    }
+
+    private void renderBattery(double t) {
+        double f = (t - DownfallTimeline.BATTERY_FIRE_START) /
+            (DownfallTimeline.BATTERY_FIRE_END - DownfallTimeline.BATTERY_FIRE_START);
+        for (int i = -3; i <= 3; i++) {
+            double x = target.getX() + .5 + dx * (120 + f * 180) + dz * i * 5;
+            double z = target.getZ() + .5 + dz * (120 + f * 180) - dx * i * 5;
+            level.sendParticles(ParticleTypes.FLAME, x, target.getY() + 65, z, 3, .6, .5, .6, .02);
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 68, z, 2, .4, .4, .4, .03);
+        }
+    }
+
+    private void renderMeteor(double t) {
+        double f = Math.max(0, Math.min(1, (t - DownfallTimeline.FALL_START) /
+            (DownfallTimeline.STERN_IMPACT - DownfallTimeline.FALL_START)));
+        double distance = DownfallTimeline.METEOR_APPROACH * (1 - f);
+        double x = target.getX() + .5 + dx * distance;
+        double z = target.getZ() + .5 + dz * distance;
+        double y = target.getY() + 260 + 520 * (1 - f);
+        level.sendParticles(ParticleTypes.FLAME, x, y, z, 18, 2.0, 2.0, 2.0, .12);
+        level.sendParticles(ParticleTypes.LAVA, x, y - 2, z, 4, .8, .8, .8, .02);
+        level.sendParticles(ParticleTypes.SMOKE, x, y - 8, z, 14, 2.0, 2.0, 2.0, .04);
+    }
+
+    private void renderImpact() {
+        impactRendered = true;
+        level.sendParticles(ParticleTypes.EXPLOSION, target.getX() + .5, target.getY() + 2, target.getZ() + .5,
+            8, 5, 2, 5, .04);
+        level.sendParticles(ParticleTypes.CLOUD, target.getX() + .5, target.getY() + 3, target.getZ() + .5,
+            80, 8, 4, 8, .16);
+    }
+
+    private void renderBlackHole(double t) {
+        double phase = t - DownfallTimeline.BLACK_HOLE_OPEN;
+        double radius = 2.0 + Math.sin(phase * .7) * .5;
+        double cx = target.getX() + .5 + dx * DownfallTimeline.sternRestDistance(playerDistance);
+        double cz = target.getZ() + .5 + dz * DownfallTimeline.sternRestDistance(playerDistance);
+        double cy = target.getY() + 5;
+        for (int i = 0; i < 12; i++) {
+            double a = phase * .8 + i * Math.PI / 6;
+            level.sendParticles(ParticleTypes.PORTAL, cx + Math.cos(a) * radius * 3, cy + Math.sin(a) * radius,
+                cz + Math.sin(a) * radius * 3, 2, .1, .1, .1, .02);
+        }
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, cx, cy, cz, 8, radius, radius, radius, .03);
+    }
+}
