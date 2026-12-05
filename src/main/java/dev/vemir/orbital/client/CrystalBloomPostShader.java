@@ -261,8 +261,8 @@ final class CrystalBloomPostShader {
     private static void uploadFrame(Minecraft minecraft, RenderLevelStageEvent event,
                                     EventSyncPayload state, double age, int width, int height) {
         var camera = event.getCamera().getPosition();
-        Matrix4f view = new Matrix4f(RenderSystem.getModelViewMatrix());
-        Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        Matrix4f view = new Matrix4f(event.getModelViewMatrix());
+        Matrix4f projection = new Matrix4f(event.getProjectionMatrix());
         Matrix4f inverseView = new Matrix4f(view).invert();
         Matrix4f inverseProjection = new Matrix4f(projection).invert();
 
