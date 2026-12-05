@@ -9,6 +9,7 @@ public final class EventGeometrySelfTest {
     public static void main(String[] args) {
         tsunamiReferencePoints();
         crystalBloomLayoutIsStable();
+        mothershipAndDownfallReferencePoints();
         System.out.println("Orbital event geometry checks passed.");
     }
 
@@ -35,6 +36,23 @@ public final class EventGeometrySelfTest {
             check(spire.radiusFromTarget() < 180.0, "spires fit the original bloom field");
             check(spire.height() > 0.0, "spire height is positive");
         }
+    }
+
+    private static void mothershipAndDownfallReferencePoints() {
+        checkClose(0.0, MothershipTimeline.sweepFraction(10.0), 1.0e-9, "Mothership sweep starts at target");
+        checkClose(100.0, MothershipTimeline.sweepFraction(19.0) * MothershipTimeline.TRENCH_LENGTH,
+            1.0e-8, "Mothership sweep reaches 100-block trench end");
+        for (double u : new double[] {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+            checkClose(u, MothershipTimeline.sweepFraction(
+                MothershipTimeline.timeAtSweepFraction(u)), 1.0e-7, "Mothership inverse sweep");
+        }
+        double[] axis = MothershipTimeline.beamAxis(0, 0, 0, 1);
+        checkClose(0.0, axis[0], 1.0e-9, "Mothership trench axis x");
+        checkClose(-1.0, axis[1], 1.0e-9, "Mothership trench points away from player");
+        checkClose(40.0, DownfallTimeline.sternRestDistance(500.0), 1.0e-9, "Downfall minimum stern offset");
+        checkClose(260.0, DownfallTimeline.sternRestDistance(100.0), 1.0e-9, "Downfall keeps wreck away from nearby player");
+        check(DownfallTimeline.isFalling(20.0), "Downfall fall phase");
+        check(DownfallTimeline.blackHoleIsOpen(45.0), "Downfall black hole phase");
     }
 
     private static void check(boolean ok, String label) {
