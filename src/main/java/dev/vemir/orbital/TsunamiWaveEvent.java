@@ -58,8 +58,8 @@ public final class TsunamiWaveEvent {
             // Never load terrain just to draw the wave.
             if (!level.hasChunkAt(sample)) continue;
 
-            level.sendParticles(ParticleTypes.SPLASH, x, by, z, 5, 4.0, 2.0, 4.0, 0.18);
-            level.sendParticles(ParticleTypes.CLOUD, x, by - 2.0, z, 2, 3.0, 1.0, 3.0, 0.04);
+            EventParticles.send(level, ParticleTypes.SPLASH, x, by, z, 5, 4.0, 2.0, 4.0, 0.18);
+            EventParticles.send(level, ParticleTypes.CLOUD, x, by - 2.0, z, 2, 3.0, 1.0, 3.0, 0.04);
         }
     }
 }
