@@ -410,9 +410,9 @@ public final class CrystalBloomRenderer {
             for (int i = 0; i < 3; i++) color[i] *= intensity;
             poseStack.pushPose();
             poseStack.translate(dx, dy, dz);
-            float ax = (float)(0.25 + mote.jitterX());
+            float ax = (float)(0.25 + mote.randomX());
             float ay = 1.0f;
-            float az = (float)(0.25 + mote.jitterZ());
+            float az = (float)(0.25 + mote.randomY());
             poseStack.mulPose(new Quaternionf().rotationAxis((float)(age * 1.8 + mote.layer()),
                 new Vector3f(ax, ay, az).normalize()));
             float scale = (float)(mote.size() * (0.85 + 0.15 * Math.sin(age * 2.0 + mote.randomY() * 20.0)));
