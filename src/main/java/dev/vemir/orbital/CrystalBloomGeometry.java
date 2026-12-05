@@ -77,8 +77,7 @@ public final class CrystalBloomGeometry {
 
     /** Exact unsigned 32-bit PCG hash and mh random stream used by the source model. */
     private static int pcg(int x) {
-        int s = x * 747796405 + 2891336453L > Integer.MAX_VALUE
-            ? x * 747796405 + (int) 2891336453L : x * 747796405 + 2891336453;
+        int s = x * 747796405 + (int) 2891336453L;
         int shift = (s >>> 28) + 4;
         int w = ((s >>> shift) ^ s) * 277803737;
         return (w >>> 22) ^ w;
