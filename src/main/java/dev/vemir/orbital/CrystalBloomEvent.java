@@ -1,6 +1,7 @@
 /*
  * Crystal Bloom placement/timing port from Orbital Laser (MIT, Copyright (c) 2026 Stink-O).
- * Original source: mod/src/strike/crystal.rs. This is a particle/block stand-in, not the original 3D mesh/shatter.
+ * Original source: mod/src/strike/crystal.rs. Owns the server timeline, sounds and current block aftermath;
+ * the client renderer owns the live 3D spires.
  */
 package dev.vemir.orbital;
 
