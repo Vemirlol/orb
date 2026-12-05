@@ -546,7 +546,8 @@ public final class CrystalBloomEvent {
     private double estimateRestOffset(CrystalBloomDebris.Piece piece) {
         CrystalBloomDebris.RestPose base = piece.restPose(0.0);
         double levelAtLanding = piece.y() + piece.vy() * piece.flightTime()
-            - 0.5 * 22.0 * piece.flightTime() * piece.flightTime();
+            - 0.5 * 22.0 * piece.flightTime() * piece.flightTime()
+            - Math.min(piece.y(), 0.0);
         double reach = (0.62 * piece.length() + 1.1 * piece.width() + 2.0) * 0.5 + 1.0;
         int x0 = (int)Math.floor(targetX + base.x() - reach);
         int x1 = (int)Math.ceil(targetX + base.x() + reach);
