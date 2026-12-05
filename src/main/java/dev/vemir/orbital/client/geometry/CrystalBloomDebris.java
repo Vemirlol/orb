@@ -17,6 +17,23 @@ public final class CrystalBloomDebris {
 
     private CrystalBloomDebris() {}
 
+    public record RestPose(double x, double y, double z,
+                           List<CrystalSpireMesh.PlaneSpec> planes) {
+        public RestPose { planes = List.copyOf(planes); }
+    }
+
+    /** All source values needed to evaluate CbChunk::rest_at(dy) exactly. */
+    public record RestData(List<CrystalSpireMesh.PlaneSpec> sourcePlanes,
+                           double cx, double cy, double cz, double footX, double footZ,
+                           double vx, double vy, double vz, double flight, double rest,
+                           double spinX, double spinY, double spinZ, double spinRate,
+                           double axisX, double axisY, double axisZ,
+                           double e1X, double e1Y, double e1Z,
+                           double e2X, double e2Y, double e2Z,
+                           double length, double width) {
+        public RestData { sourcePlanes = List.copyOf(sourcePlanes); }
+    }
+
     public record Piece(int id, CrystalSpireMesh.Mesh mesh,
                         double x, double y, double z,
                         double vx, double vy, double vz,
@@ -26,8 +43,11 @@ public final class CrystalBloomDebris {
                         double length, double width, int family,
                         double landingX, double landingZ,
                         double restX, double restY, double restZ,
-                        List<CrystalSpireMesh.PlaneSpec> restPlanes) {
-        public Piece { restPlanes = List.copyOf(restPlanes); }
+                        List<CrystalSpireMesh.PlaneSpec> restPlanes, RestData restData) {
+        public Piece {
+            restPlanes = List.copyOf(restPlanes);
+        }
+        public RestPose restPose(double dy) { return restGeometry(restData, dy); }
     }
 
     private record V(double x, double y, double z) {
@@ -141,14 +161,17 @@ public final class CrystalBloomDebris {
                         e1.x(), e1.y(), e1.z(), axis.x(), axis.y(), axis.z(),
                         e2.x(), e2.y(), e2.z(), cx, ym, cz);
                     if (mesh.triangleCount() == 0) continue;
-                    RestGeometry landed = restGeometry(planes, centerX, centerY, centerZ,
+                    RestData restData = new RestData(planes, centerX, centerY, centerZ,
                         place.x(), place.z(), outX * vh, vy, outZ * vh, flight, rest,
-                        spin, rate, axis, e1, e2, len, width);
+                        spin.x(), spin.y(), spin.z(), rate,
+                        axis.x(), axis.y(), axis.z(), e1.x(), e1.y(), e1.z(),
+                        e2.x(), e2.y(), e2.z(), len, width);
+                    RestPose landed = restGeometry(restData, 0.0);
                     out.add(new Piece(pieceIndex, mesh, centerX, centerY, centerZ,
                         outX * vh, vy, outZ * vh, flight, rest,
                         spin.x(), spin.y(), spin.z(), rate, axis.x(), axis.y(), axis.z(), len, width,
                         CrystalBloomGeometry.family(form.hue()), landingX, landingZ,
-                        landed.x(), landed.y(), landed.z(), landed.planes()));
+                        landed.x(), landed.y(), landed.z(), landed.planes(), restData));
                 }
             }
         }
@@ -156,36 +179,37 @@ public final class CrystalBloomDebris {
         return List.copyOf(out);
     }
 
-    private record RestGeometry(double x, double y, double z,
-                                List<CrystalSpireMesh.PlaneSpec> planes) {}
-
     /**
      * Direct port of CbChunk::rest_at/rest_planes_at/rest_planes_world from
-     * mod/src/strike/crystal.rs. These are the same clipped planes used by the
-     * flying mesh, transformed to their final orientation and impact wedge.
+     * mod/src/strike/crystal.rs, including the source's dy adjustment for the
+     * actual ground beneath a fragment.
      */
-    private static RestGeometry restGeometry(List<CrystalSpireMesh.PlaneSpec> sourcePlanes,
-            double cx, double cy, double cz, double footX, double footZ,
-            double vx, double vy, double vz, double flight, double rest,
-            V spin, double spinRate, V axis, V e1, V e2, double length, double width) {
-        double angle = spinRate * flight;
-        V position = new V(cx + vx * flight,
-            cy + vy * flight - 0.5 * GRAVITY * flight * flight,
-            cz + vz * flight);
-        V velocity = new V(vx, vy - GRAVITY * flight, vz).normalized();
+    private static RestPose restGeometry(RestData data, double dy) {
+        V spin = new V(data.spinX(), data.spinY(), data.spinZ());
+        V axis = new V(data.axisX(), data.axisY(), data.axisZ());
+        V e1 = new V(data.e1X(), data.e1Y(), data.e1Z());
+        V e2 = new V(data.e2X(), data.e2Y(), data.e2Z());
+        double angle = data.spinRate() * data.flight();
+        V position = new V(data.cx() + data.vx() * data.flight(),
+            data.cy() + data.vy() * data.flight()
+                - 0.5 * GRAVITY * data.flight() * data.flight() + dy,
+            data.cz() + data.vz() * data.flight());
+        V velocity = new V(data.vx(), data.vy() + dy / data.flight()
+            - GRAVITY * data.flight(), data.vz()).normalized();
         V landedAxis = rotate(axis, spin, angle);
         double ay = landedAxis.y();
         double halfHeight = 0.5 * LAND_SCALE
-            * (length * Math.abs(ay) + 2.0 * width * Math.sqrt(Math.max(0.0, 1.0 - ay * ay)));
-        double wedge = Math.min(0.5 + 0.003 * Math.pow(length + width, 2.0),
+            * (data.length() * Math.abs(ay)
+            + 2.0 * data.width() * Math.sqrt(Math.max(0.0, 1.0 - ay * ay)));
+        double wedge = Math.min(0.5 + 0.003 * Math.pow(data.length() + data.width(), 2.0),
             0.4 * halfHeight / Math.max(Math.abs(velocity.y()), 0.3));
-        double impactU = clamp((rest - flight) / IMPACT_TIME, 0.0, 1.0);
+        double impactU = clamp((data.rest() - data.flight()) / IMPACT_TIME, 0.0, 1.0);
         double driven = wedge * (1.0 - Math.pow(1.0 - impactU, 3.0));
         position = position.add(velocity.multiply(driven));
 
-        V relative = new V(cx - footX, cy, cz - footZ);
-        List<CrystalSpireMesh.PlaneSpec> result = new ArrayList<>(sourcePlanes.size());
-        for (CrystalSpireMesh.PlaneSpec plane : sourcePlanes) {
+        V relative = new V(data.cx() - data.footX(), data.cy(), data.cz() - data.footZ());
+        List<CrystalSpireMesh.PlaneSpec> result = new ArrayList<>(data.sourcePlanes().size());
+        for (CrystalSpireMesh.PlaneSpec plane : data.sourcePlanes()) {
             if (plane.distance() >= 1.0e6) continue;
             V localNormal = new V(plane.nx(), plane.ny(), plane.nz());
             V worldNormal = e1.multiply(localNormal.x())
@@ -198,7 +222,7 @@ public final class CrystalBloomDebris {
                 rotated.y() / normalLength, rotated.z() / normalLength,
                 distance / normalLength));
         }
-        return new RestGeometry(position.x(), position.y(), position.z(), List.copyOf(result));
+        return new RestPose(position.x(), position.y(), position.z(), result);
     }
 
     private static V rotate(V value, V axis, double angle) {
