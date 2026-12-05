@@ -11,6 +11,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -19,6 +20,7 @@ public final class MothershipEvent {
     private static final int TRENCH_LENGTH = 100;
     private static final int TRENCH_COLUMNS_PER_TICK = 2;
     private static final int CRATER_SKY_SLICE = 16;
+    private static final int CRATER_WORK_PER_TICK = 8;
 
     private static final double[] STEP_WIDTH = {7.0, 5.0, 3.0};
     private static final int[] STEP_TOP = {0, -6, -12};
@@ -31,11 +33,10 @@ public final class MothershipEvent {
     private final boolean alongX;
     private final double major, minor, majorPoint, minorPoint;
     private final List<TrenchColumn> trenchColumns;
+    private final ArrayDeque<Runnable> craterWork = new ArrayDeque<>();
 
     private int ageTicks;
     private int nextTrenchColumn;
-    private int nextCraterSkySlice;
-    private int craterSkySlices;
     private boolean craterDug;
 
     private record TrenchColumn(int column, double distance, double minorCenter, double at) {}
@@ -54,9 +55,6 @@ public final class MothershipEvent {
         this.majorPoint = alongX ? targetPointX : targetPointZ;
         this.minorPoint = alongX ? targetPointZ : targetPointX;
         this.trenchColumns = buildTrenchColumns();
-        int skyStart = target.getY() + 41;
-        this.craterSkySlices = Math.max(0,
-            (level.getMaxBuildHeight() - skyStart + CRATER_SKY_SLICE - 1) / CRATER_SKY_SLICE);
     }
 
     public boolean tick() {
@@ -67,8 +65,11 @@ public final class MothershipEvent {
         if (ageTicks == 444) EventSounds.play(level, target, EventSounds.MOTHERSHIP_DEPART, 0.9F);
 
         if (!craterDug && time >= 8.1) {
-            digCrater();
+            buildCraterWork();
             craterDug = true;
+        }
+        for (int i = 0; i < CRATER_WORK_PER_TICK && !craterWork.isEmpty(); i++) {
+            craterWork.removeFirst().run();
         }
         if (ageTicks == 166 || ageTicks == 180 || ageTicks == 196 || ageTicks == 224) {
             discardNonPlayersAt(targetX, targetY, targetZ, 40.0);
@@ -76,9 +77,6 @@ public final class MothershipEvent {
         if (ageTicks >= 168 && ageTicks < 400 && (ageTicks - 168) % 5 == 0) {
             double distance = MothershipTimeline.sweepFraction(time) * TRENCH_LENGTH;
             discardNonPlayersAt(targetX + axis[0] * distance, targetY, targetZ + axis[1] * distance, 16.0);
-        }
-        if (craterDug && nextCraterSkySlice < craterSkySlices) {
-            clearCraterSkySlice(nextCraterSkySlice++);
         }
         for (int i = 0; i < TRENCH_COLUMNS_PER_TICK && nextTrenchColumn < trenchColumns.size(); i++) {
             TrenchColumn column = trenchColumns.get(nextTrenchColumn);
@@ -88,7 +86,7 @@ public final class MothershipEvent {
         }
 
         ageTicks++;
-        return time < MothershipTimeline.END;
+        return time < MothershipTimeline.END || !craterWork.isEmpty() || nextTrenchColumn < trenchColumns.size();
     }
 
     private void discardNonPlayersAt(double x, double y, double z, double radius) {
@@ -119,111 +117,148 @@ public final class MothershipEvent {
         return List.copyOf(columns);
     }
 
-    /** Source laser parameters: scorch radii 40/36/34, bowl 22x14, shaft 7->5. */
-    private void digCrater() {
+    /** Queue the source crater as small layer/chunk jobs instead of one server-stalling tick. */
+    private void buildCraterWork() {
         int by = target.getY();
         int floorY = level.getMinBuildHeight() + 1;
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, by + 40);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-
-        // Original two-band blast, radius 34, followed by the separately sliced sky clear.
-        for (int z = target.getZ() - 34; z <= target.getZ() + 34; z++) {
-            for (int x = target.getX() - 34; x <= target.getX() + 34; x++) {
-                if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= 34.0
-                    || !level.hasChunkAt(new BlockPos(x, by, z))) continue;
-                clearColumn(pos, x, z, by + 1, maxY);
-            }
+        for (int y = by + 1; y <= by + 40; y++) {
+            final int layer = y;
+            craterWork.add(() -> clearBlastLayer(layer));
         }
-
-        // Original scorch bands only replace their corresponding surface materials.
-        for (int z = target.getZ() - 40; z <= target.getZ() + 40; z++) {
-            for (int x = target.getX() - 40; x <= target.getX() + 40; x++) {
-                if (!level.hasChunkAt(new BlockPos(x, by, z))) continue;
-                double radius = Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ);
-                if (radius >= 40.0) continue;
-                for (int y = by - 3; y <= by + 1; y++) {
-                    pos.set(x, y, z);
-                    BlockState old = level.getBlockState(pos);
-                    if (old.hasBlockEntity() || terrainHash(x + y, z - y) < 0.12) continue;
-                    if (old.is(Blocks.GRASS_BLOCK)) {
-                        level.setBlock(pos, Blocks.BLACKSTONE.defaultBlockState(), 3);
-                    } else if (radius < 36.0 && old.is(Blocks.SAND)) {
-                        level.setBlock(pos, Blocks.SMOOTH_BASALT.defaultBlockState(), 3);
-                    } else if (radius < 34.0 && old.is(Blocks.DIRT)) {
-                        level.setBlock(pos, Blocks.COARSE_DIRT.defaultBlockState(), 3);
-                    }
-                }
-            }
+        for (int y = by - 3; y <= by + 1; y++) {
+            final int layer = y;
+            craterWork.add(() -> scorchLayer(layer));
         }
-
-        // Bowl: 22-block radius, 14-block depth, two-block terraces with fused mixed lining.
         for (int depth = 0; depth < 14; depth += 2) {
-            int radius = Math.max(3, (int)(22.0
-                * Math.sqrt(1.0 - (double)depth / 14.5)));
-            int minX = (int)Math.floor(targetX - radius - 1);
-            int maxX = (int)Math.ceil(targetX + radius + 1);
-            int minZ = (int)Math.floor(targetZ - radius - 1);
-            int maxZ = (int)Math.ceil(targetZ + radius + 1);
-            for (int z = minZ; z <= maxZ; z++) {
-                for (int x = minX; x <= maxX; x++) {
-                    if (!level.hasChunkAt(new BlockPos(x, by, z))) continue;
-                    if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius) continue;
-                    clearColumn(pos, x, z, by - depth - 1, by - depth);
-                    if (depth > 0 && Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius - 1.5) {
-                        BlockState lining = liningBlock(x, z, depth);
-                        setNatural(pos, x, by - depth - 2, z, lining);
-                    }
+            final int layer = depth;
+            craterWork.add(() -> digBowlLayer(layer));
+        }
+        int index = 0;
+        for (int yHigh = by - 14; yHigh >= floorY; yHigh -= 4, index++) {
+            final int high = yHigh;
+            final int low = Math.max(floorY, yHigh - 3);
+            final int shaftIndex = index;
+            final int radius = Math.max(5, (int)Math.round(7.0 - shaftIndex * 0.25));
+            craterWork.add(() -> digShaftSlice(high, low, radius, shaftIndex));
+        }
+        craterWork.add(() -> fillBottomLayer(floorY, 4, Blocks.MAGMA_BLOCK.defaultBlockState(), 0.0, 0x77));
+        for (int y = floorY + 1; y <= Math.min(level.getMaxBuildHeight() - 1, floorY + 3); y++) {
+            final int layer = y;
+            craterWork.add(() -> fillBottomLayer(layer, 3, Blocks.LAVA.defaultBlockState(), 0.0, 0x78));
+        }
+
+        int minChunkX = Math.floorDiv((int)Math.floor(targetX - 34.0), 16);
+        int maxChunkX = Math.floorDiv((int)Math.floor(targetX + 34.0), 16);
+        int minChunkZ = Math.floorDiv((int)Math.floor(targetZ - 34.0), 16);
+        int maxChunkZ = Math.floorDiv((int)Math.floor(targetZ + 34.0), 16);
+        int skyStart = by + 41;
+        for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+            for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+                ChunkPos chunk = new ChunkPos(cx, cz);
+                if (!chunkTouchesCircle(chunk, 34.0)) continue;
+                for (int y = skyStart; y < level.getMaxBuildHeight(); y += CRATER_SKY_SLICE) {
+                    final int low = y;
+                    final int high = Math.min(level.getMaxBuildHeight() - 1, y + CRATER_SKY_SLICE - 1);
+                    craterWork.add(() -> clearSkyChunkSlice(chunk, low, high));
                 }
             }
         }
-        // The bowl floor is magma with irregular obsidian patches, matching MOTHERSHIP.bowl_floor.
-        fillDisc(pos, 18, by - 14, by - 13, Blocks.MAGMA_BLOCK.defaultBlockState(), 0.25, 0x41);
-
-        // Shaft drilled to the world floor; its radius tapers from 7 to 5 exactly as the source plan.
-        int shaftIndex = 0;
-        int yHigh = by - 14;
-        while (yHigh >= floorY) {
-            int radius = Math.max(5, (int)Math.round(7.0 - shaftIndex * 0.25));
-            int yLow = Math.max(floorY, yHigh - 3);
-            int minX = (int)Math.floor(targetX - radius - 1);
-            int maxX = (int)Math.ceil(targetX + radius + 1);
-            int minZ = (int)Math.floor(targetZ - radius - 1);
-            int maxZ = (int)Math.ceil(targetZ + radius + 1);
-            for (int z = minZ; z <= maxZ; z++) {
-                for (int x = minX; x <= maxX; x++) {
-                    if (!level.hasChunkAt(new BlockPos(x, by, z))
-                        || Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius) continue;
-                    clearColumn(pos, x, z, yLow, yHigh);
-                    if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius - 1.0) {
-                        for (int y = yLow; y <= yHigh; y++) {
-                            placeIfSafe(pos, x, y, z, liningBlock(x, z, shaftIndex));
-                        }
-                    }
-                }
-            }
-            yHigh -= 4;
-            shaftIndex++;
-        }
-
-        // Original bottom set: a four-block magma pad and a three-block lava core.
-        fillDisc(pos, 4, floorY, floorY, Blocks.MAGMA_BLOCK.defaultBlockState(), 0.0, 0x77);
-        fillDisc(pos, 3, floorY + 1, Math.min(level.getMaxBuildHeight() - 1, floorY + 3),
-            Blocks.LAVA.defaultBlockState(), 0.0, 0x78);
     }
 
-    private void fillDisc(BlockPos.MutableBlockPos pos, int radius, int minY, int maxY,
-                          BlockState block, double roughness, int salt) {
+    private boolean chunkTouchesCircle(ChunkPos chunk, double radius) {
+        double minX = chunk.getMinBlockX(), maxX = minX + 16.0;
+        double minZ = chunk.getMinBlockZ(), maxZ = minZ + 16.0;
+        double nearestX = Math.max(minX, Math.min(targetX, maxX));
+        double nearestZ = Math.max(minZ, Math.min(targetZ, maxZ));
+        return Math.hypot(nearestX - targetX, nearestZ - targetZ) <= radius;
+    }
+
+    private void clearBlastLayer(int y) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = target.getZ() - 34; z <= target.getZ() + 34; z++) {
+            for (int x = target.getX() - 34; x <= target.getX() + 34; x++) {
+                if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) < 34.0) {
+                    clearColumn(pos, x, z, y, y);
+                }
+            }
+        }
+    }
+
+    private void scorchLayer(int y) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = target.getZ() - 40; z <= target.getZ() + 40; z++) {
+            for (int x = target.getX() - 40; x <= target.getX() + 40; x++) {
+                if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
+                double radius = Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ);
+                if (radius >= 40.0) continue;
+                pos.set(x, y, z);
+                BlockState old = level.getBlockState(pos);
+                if (old.hasBlockEntity() || terrainHash(x + y, z - y) < 0.12) continue;
+                if (old.is(Blocks.GRASS_BLOCK)) {
+                    level.setBlock(pos, Blocks.BLACKSTONE.defaultBlockState(), 3);
+                } else if (radius < 36.0 && old.is(Blocks.SAND)) {
+                    level.setBlock(pos, Blocks.SMOOTH_BASALT.defaultBlockState(), 3);
+                } else if (radius < 34.0 && old.is(Blocks.DIRT)) {
+                    level.setBlock(pos, Blocks.COARSE_DIRT.defaultBlockState(), 3);
+                }
+            }
+        }
+    }
+
+    private void digBowlLayer(int depth) {
+        int by = target.getY();
+        int radius = Math.max(3, (int)(22.0 * Math.sqrt(1.0 - (double)depth / 14.5)));
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = target.getZ() - radius; z <= target.getZ() + radius; z++) {
+            for (int x = target.getX() - radius; x <= target.getX() + radius; x++) {
+                if (!level.hasChunkAt(new BlockPos(x, by, z))) continue;
+                double distance = Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ);
+                if (distance >= radius) continue;
+                clearColumn(pos, x, z, by - depth - 1, by - depth);
+                if (depth > 0 && distance >= radius - 1.5) {
+                    setNatural(pos, x, by - depth - 2, z, liningBlock(x, z, depth));
+                }
+            }
+        }
+    }
+
+    private void digShaftSlice(int yHigh, int yLow, int radius, int index) {
+        int cx = (int)Math.floor(targetX), cz = (int)Math.floor(targetZ);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = cz - radius - 1; z <= cz + radius + 1; z++) {
+            for (int x = cx - radius - 1; x <= cx + radius + 1; x++) {
+                if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
+                double distance = Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ);
+                if (distance >= radius) continue;
+                clearColumn(pos, x, z, yLow, yHigh);
+                if (distance >= radius - 1.0) {
+                    for (int y = yLow; y <= yHigh; y++) {
+                        placeIfSafe(pos, x, y, z, liningBlock(x, z, index));
+                    }
+                }
+            }
+        }
+    }
+
+    private void fillBottomLayer(int y, int radius, BlockState block, double roughness, int salt) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int z = target.getZ() - radius; z <= target.getZ() + radius; z++) {
             for (int x = target.getX() - radius; x <= target.getX() + radius; x++) {
                 if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))
                     || Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius) continue;
-                for (int y = minY; y <= maxY; y++) {
-                    pos.set(x, y, z);
-                    BlockState old = level.getBlockState(pos);
-                    if (old.hasBlockEntity()) continue;
-                    BlockState placed = roughness > 0.0 && terrainHash(x + salt, z - salt) < roughness
-                        ? Blocks.OBSIDIAN.defaultBlockState() : block;
-                    level.setBlock(pos, placed, 3);
+                if (roughness > 0.0 && terrainHash(x + salt, z - salt) < roughness) continue;
+                placeIfSafe(pos, x, y, z, block);
+            }
+        }
+    }
+
+    private void clearSkyChunkSlice(ChunkPos chunk, int minY, int maxY) {
+        if (!level.hasChunkAt(new BlockPos(chunk.getMinBlockX(), target.getY(), chunk.getMinBlockZ()))) return;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = chunk.getMinBlockZ(); z < chunk.getMinBlockZ() + 16; z++) {
+            for (int x = chunk.getMinBlockX(); x < chunk.getMinBlockX() + 16; x++) {
+                if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) < 34.0) {
+                    clearColumn(pos, x, z, minY, maxY);
                 }
             }
         }
@@ -236,21 +271,6 @@ public final class MothershipEvent {
         if (roll < 0.75) return Blocks.TINTED_GLASS.defaultBlockState();
         if (roll < 0.90) return Blocks.SMOOTH_BASALT.defaultBlockState();
         return Blocks.CYAN_STAINED_GLASS.defaultBlockState();
-    }
-
-    private void clearCraterSkySlice(int slice) {
-        int by = target.getY();
-        int minY = by + 41 + slice * CRATER_SKY_SLICE;
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, minY + CRATER_SKY_SLICE - 1);
-        if (minY > maxY) return;
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int z = target.getZ() - 34; z <= target.getZ() + 34; z++) {
-            for (int x = target.getX() - 34; x <= target.getX() + 34; x++) {
-                if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= 34.0
-                    || !level.hasChunkAt(new BlockPos(x, by, z))) continue;
-                clearColumn(pos, x, z, minY, maxY);
-            }
-        }
     }
 
     /** One beam-swept column, cut in three descending steps and lined as it advances. */
