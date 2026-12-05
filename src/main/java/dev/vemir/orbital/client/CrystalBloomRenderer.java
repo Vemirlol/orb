@@ -39,9 +39,14 @@ public final class CrystalBloomRenderer {
     private static EventSyncPayload lastCrystalState;
     private static int debrisSeed = Integer.MIN_VALUE;
     private static long debrisStartTime = Long.MIN_VALUE;
+    private static int spireSeed = Integer.MIN_VALUE;
+    private static long spireStartTime = Long.MIN_VALUE;
+    private static final ConcurrentHashMap<SpireMeshKey, CrystalSpireMesh.Mesh> SPIRE_MESHES = new ConcurrentHashMap<>();
     private static List<CrystalBloomDebris.Piece> cachedDebris = List.of();
     private static List<CrystalBloomStumps.Stump> cachedStumps = List.of();
     private static final ConcurrentHashMap<Long, Integer> LAND_HEIGHTS = new ConcurrentHashMap<>();
+
+    private record SpireMeshKey(int index, int growthBin, int leanBin) {}
 
     private CrystalBloomRenderer() {}
 
@@ -58,6 +63,9 @@ public final class CrystalBloomRenderer {
                 lastCrystalState = null;
                 cachedDebris = List.of();
                 cachedStumps = List.of();
+                SPIRE_MESHES.clear();
+                spireSeed = Integer.MIN_VALUE;
+                spireStartTime = Long.MIN_VALUE;
                 debrisSeed = Integer.MIN_VALUE;
                 debrisStartTime = Long.MIN_VALUE;
                 LAND_HEIGHTS.clear();
@@ -71,6 +79,11 @@ public final class CrystalBloomRenderer {
                 return;
             }
             lastCrystalState = current;
+            if (spireSeed != current.shaderSeed() || spireStartTime != current.startGameTime()) {
+                SPIRE_MESHES.clear();
+                spireSeed = current.shaderSeed();
+                spireStartTime = current.startGameTime();
+            }
         }
         EventSyncPayload state = current != null && current.active() ? current : lastCrystalState;
         if (state == null || !minecraft.level.dimension().location().toString().equals(state.dimension())) return;
@@ -105,8 +118,7 @@ public final class CrystalBloomRenderer {
                 lean = lean * (1.0 + 0.6 * (1.0 - smoothstep(0.9, 1.7, elapsed)))
                     + 0.003 * growth.shudder();
             }
-            CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.buildSource(
-                grownHeight, growth.heightFraction(), form, lean);
+            CrystalSpireMesh.Mesh mesh = spireMesh(spire, growth.heightFraction(), form, lean);
 
             float shudder = (float)growth.shudder();
             float dx = (float)((Math.sin(age * 41.0 + spire.index() * 1.3)
@@ -152,11 +164,26 @@ public final class CrystalBloomRenderer {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         lastCrystalState = null;
+        SPIRE_MESHES.clear();
+        spireSeed = Integer.MIN_VALUE;
+        spireStartTime = Long.MIN_VALUE;
         cachedDebris = List.of();
         cachedStumps = List.of();
         debrisSeed = Integer.MIN_VALUE;
         debrisStartTime = Long.MIN_VALUE;
         LAND_HEIGHTS.clear();
+    }
+
+    private static CrystalSpireMesh.Mesh spireMesh(CrystalBloomGeometry.Spire spire, double fraction,
+                                                     CrystalBloomGeometry.SpireForm form, double lean) {
+        int growthBin = Mth.clamp((int)Math.round(fraction * 64.0), 1, 66);
+        int leanBin = (int)Math.round(lean * 100.0);
+        SpireMeshKey key = new SpireMeshKey(spire.index(), growthBin, leanBin);
+        return SPIRE_MESHES.computeIfAbsent(key, ignored -> {
+            double quantizedGrowth = growthBin / 64.0;
+            double quantizedHeight = spire.height() * quantizedGrowth;
+            return CrystalSpireMesh.buildSource(quantizedHeight, quantizedGrowth, form, leanBin / 100.0);
+        });
     }
 
     /** Draws the original clipped crystal fragments through their ballistic flight and impact. */
@@ -273,8 +300,12 @@ public final class CrystalBloomRenderer {
             CrystalSpireMesh.Vertex a = vertices.get(indices[triangle]);
             CrystalSpireMesh.Vertex b = vertices.get(indices[triangle + 1]);
             CrystalSpireMesh.Vertex c = vertices.get(indices[triangle + 2]);
-            // Small facet-to-facet variation keeps the hexagonal planes readable.
-            float facet = 0.76f + 0.075f * ((triangle / 3 * 7) % 4);
+            // Directional facet shading from the actual mesh normal; a small emissive floor keeps the crystals vivid.
+            float nx = (a.nx() + b.nx() + c.nx()) / 3.0f;
+            float ny = (a.ny() + b.ny() + c.ny()) / 3.0f;
+            float nz = (a.nz() + b.nz() + c.nz()) / 3.0f;
+            float light = Math.max(0.0f, nx * -0.38f + ny * 0.82f + nz * -0.42f);
+            float facet = 0.48f + 0.47f * light + 0.025f * ((triangle / 3 * 7) % 4);
             put(out, pose, a, hue, facet);
             put(out, pose, b, hue, facet);
             put(out, pose, c, hue, facet);
