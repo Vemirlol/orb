@@ -1,13 +1,22 @@
 package dev.vemir.orbital.client.geometry;
 
+import dev.vemir.orbital.CrystalBloomGeometry;
+
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
- * CPU-side triangle mesh for faceted Crystal Bloom spires.
- * Produces actual 3D triangle geometry; it is not a particle or billboard.
+ * CPU-side triangle mesh builder for the original Crystal Bloom convex crystal.
+ *
+ * The source shader describes each crystal as thirteen half-spaces: six tapered
+ * hexagonal body planes, six tip planes and a closed bottom. This class intersects
+ * those planes to build the same faceted solid as explicit triangles.
  */
 public final class CrystalSpireMesh {
+    private static final double SINK = 40.0;
+    private static final double TAU = Math.PI * 2.0;
+
     private CrystalSpireMesh() {}
 
     public record Vertex(float x, float y, float z, float nx, float ny, float nz,
@@ -26,107 +35,145 @@ public final class CrystalSpireMesh {
         public int triangleCount() { return indices.length / 3; }
     }
 
-    /** Builds a six-sided crystal with an irregular shoulder and offset needle tip. */
-    public static Mesh build(float height, float radius, float leanX, float leanZ, int seed) {
-        double rotation = ((seed & 0xffff) / 65535.0) * Math.PI * 2.0;
-        return build(height, radius, leanX, leanZ, rotation, seed);
+    private record V(double x, double y, double z) {
+        V add(V b) { return new V(x + b.x, y + b.y, z + b.z); }
+        V subtract(V b) { return new V(x - b.x, y - b.y, z - b.z); }
+        V multiply(double s) { return new V(x * s, y * s, z * s); }
+        double dot(V b) { return x * b.x + y * b.y + z * b.z; }
+        V cross(V b) { return new V(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x); }
+        double length() { return Math.sqrt(dot(this)); }
+        V normalized() { double l = length(); return l < 1.0e-10 ? new V(0, 1, 0) : multiply(1.0 / l); }
     }
 
-    /** Builds the same faceted mesh using the source event's exact axial rotation. */
-    public static Mesh build(float height, float radius, float leanX, float leanZ, double rotation, int seed) {
-        if (!(height > 0) || !(radius > 0)) throw new IllegalArgumentException("height and radius must be positive");
+    private record Plane(V normal, double distance) {}
+
+    /**
+     * Builds the source shader's 13-plane convex crystal and transforms its local
+     * axial frame into world-relative coordinates. height is the grown height above
+     * the target; the solid continues 40 blocks below the target as in CB_SINK.
+     */
+    public static Mesh buildSource(double height, double growth, CrystalBloomGeometry.SpireForm form,
+                                   double dynamicLean) {
+        if (!(height > 0.0) || !(growth > 0.0)) throw new IllegalArgumentException("height and growth must be positive");
+
+        double radius = form.radius() * (0.38 + 0.62 * clamp(growth * 1.15, 0.0, 1.0));
+        double topRadius = radius * 0.8;
+        double tip = Math.min(topRadius * (1.3 + 1.5 * form.tipVariation()), height + SINK * 0.5);
+        double bodyHeight = height - tip;
+        double sideSlope = (radius - topRadius) / Math.max(bodyHeight + SINK, 1.0);
+
+        List<Plane> planes = new ArrayList<>(13);
+        for (int k = 0; k < 6; k++) {
+            double angle = k * Math.PI / 3.0;
+            double nx = Math.cos(angle);
+            double nz = Math.sin(angle);
+            double skew = 1.0 + 0.35 * (fract(form.hue() * 91.7 + k * 0.618) - 0.5);
+            planes.add(new Plane(new V(nx, sideSlope, nz), (radius - sideSlope * SINK) * skew));
+        }
+        for (int k = 0; k < 6; k++) {
+            double angle = k * Math.PI / 3.0;
+            double nx = Math.cos(angle);
+            double nz = Math.sin(angle);
+            double m = (topRadius - (nx * form.apexX() + nz * form.apexZ()) * topRadius) / Math.max(tip, 0.5);
+            planes.add(new Plane(new V(nx, m, nz), topRadius + m * bodyHeight));
+        }
+        planes.add(new Plane(new V(0.0, -1.0, 0.0), SINK));
+
+        List<V> localVertices = intersectHalfSpaces(planes);
+        if (localVertices.size() < 6) throw new IllegalStateException("Crystal plane intersection produced no solid");
+
+        V axis = new V(Math.sin(dynamicLean) * Math.cos(form.heading()),
+            Math.cos(dynamicLean), Math.sin(dynamicLean) * Math.sin(form.heading())).normalized();
+        V u = axis.cross(new V(0, 0, 1)).normalized();
+        V w = u.cross(axis);
+        double cosine = Math.cos(form.rotation());
+        double sine = Math.sin(form.rotation());
+        V e1 = u.multiply(cosine).add(w.multiply(sine));
+        V e2 = u.multiply(-sine).add(w.multiply(cosine));
+
         List<Vertex> vertices = new ArrayList<>();
         List<Integer> indices = new ArrayList<>();
-        float shoulderY = height * (0.68f + ((seed >>> 16) & 7) * 0.0125f);
-        float shoulderScale = 0.62f + ((seed >>> 20) & 3) * 0.045f;
-        int sides = 6;
+        for (int face = 0; face < planes.size(); face++) {
+            Plane plane = planes.get(face);
+            List<V> polygon = new ArrayList<>();
+            for (V point : localVertices) {
+                if (Math.abs(plane.normal().dot(point) - plane.distance()) < 2.0e-4) polygon.add(point);
+            }
+            if (polygon.size() < 3) continue;
 
-        int lower = addRing(vertices, 0, radius, 0, 0, rotation, sides, 0.92f, 0.72f, 1.0f);
-        int shoulder = addRing(vertices, leanX * shoulderY, radius * shoulderScale,
-            shoulderY, leanZ * shoulderY, rotation + 0.13, sides, 0.72f, 0.48f, 0.95f);
-        addRingFaces(indices, lower, shoulder, sides);
-        // Close the bottom so the crystal is a solid mesh.
-        int baseCenter = vertices.size();
-        vertices.add(vertex(0, 0, 0, 0.55f, 0.65f, 0.9f));
-        for (int i = 0; i < sides; i++) addTriangle(indices, baseCenter, lower + (i + 1) % sides, lower + i);
+            V center = new V(0, 0, 0);
+            for (V point : polygon) center = center.add(point);
+            center = center.multiply(1.0 / polygon.size());
+            V normal = plane.normal().normalized();
+            V helper = Math.abs(normal.y()) > 0.9 ? new V(1, 0, 0) : new V(0, 1, 0);
+            V faceU = normal.cross(helper).normalized();
+            V faceV = normal.cross(faceU);
+            V finalCenter = center;
+            polygon.sort(Comparator.comparingDouble(point -> {
+                V delta = point.subtract(finalCenter);
+                return Math.atan2(delta.dot(faceV), delta.dot(faceU));
+            }));
 
-        int crown = vertices.size();
-        for (int i = 0; i < sides; i++) {
-            double angle = rotation + i * Math.PI * 2.0 / sides;
-            float y = shoulderY + height * ((i & 1) == 0 ? 0.13f : 0.045f);
-            float rr = radius * shoulderScale * ((i & 1) == 0 ? 0.72f : 0.88f);
-            float x = leanX * y + (float)Math.cos(angle) * rr;
-            float z = leanZ * y + (float)Math.sin(angle) * rr;
-            vertices.add(vertex(x, y, z, 0.48f, 0.76f, 1.0f));
-        }
-        addRingFaces(indices, shoulder, crown, sides);
-
-        int tip = vertices.size();
-        vertices.add(vertex(leanX * height + radius * 0.11f, height,
-            leanZ * height - radius * 0.08f, 0.82f, 0.91f, 1.0f));
-        for (int i = 0; i < sides; i++) addTriangle(indices, crown + i, crown + (i + 1) % sides, tip);
-
-        int[] indexArray = toArray(indices);
-        return new Mesh(withNormals(vertices, indexArray), indexArray);
-    }
-
-    private static int addRing(List<Vertex> vertices, float centerX, float radius,
-                               float y, float centerZ, double rotation, int sides,
-                               float r, float g, float b) {
-        int first = vertices.size();
-        for (int i = 0; i < sides; i++) {
-            double angle = rotation + i * Math.PI * 2.0 / sides;
-            float irregularity = 0.91f + ((i * 17 + sides) % 5) * 0.035f;
-            vertices.add(vertex(centerX + (float)Math.cos(angle) * radius * irregularity,
-                y, centerZ + (float)Math.sin(angle) * radius * irregularity, r, g, b));
-        }
-        return first;
-    }
-
-    private static void addRingFaces(List<Integer> indices, int lower, int upper, int sides) {
-        for (int i = 0; i < sides; i++) {
-            int next = (i + 1) % sides;
-            addTriangle(indices, lower + i, lower + next, upper + next);
-            addTriangle(indices, lower + i, upper + next, upper + i);
-        }
-    }
-
-    private static List<Vertex> withNormals(List<Vertex> source, int[] indices) {
-        float[][] normals = new float[source.size()][3];
-        for (int i = 0; i < indices.length; i += 3) {
-            Vertex a = source.get(indices[i]), b = source.get(indices[i + 1]), c = source.get(indices[i + 2]);
-            float abx = b.x() - a.x(), aby = b.y() - a.y(), abz = b.z() - a.z();
-            float acx = c.x() - a.x(), acy = c.y() - a.y(), acz = c.z() - a.z();
-            float nx = aby * acz - abz * acy;
-            float ny = abz * acx - abx * acz;
-            float nz = abx * acy - aby * acx;
-            for (int j = 0; j < 3; j++) {
-                int index = indices[i + j];
-                normals[index][0] += nx; normals[index][1] += ny; normals[index][2] += nz;
+            V worldNormal = transform(normal, e1, axis, e2).normalized();
+            float faceValue = (float)(0.88 + 0.025 * (face % 5));
+            int first = vertices.size();
+            for (V point : polygon) {
+                V world = transform(point, e1, axis, e2);
+                vertices.add(new Vertex((float)world.x(), (float)world.y(), (float)world.z(),
+                    (float)worldNormal.x(), (float)worldNormal.y(), (float)worldNormal.z(),
+                    faceValue, faceValue, faceValue, 1.0f));
+            }
+            for (int j = 1; j < polygon.size() - 1; j++) {
+                indices.add(first);
+                indices.add(first + j);
+                indices.add(first + j + 1);
             }
         }
-        List<Vertex> result = new ArrayList<>(source.size());
-        for (int i = 0; i < source.size(); i++) {
-            Vertex v = source.get(i);
-            float nx = normals[i][0], ny = normals[i][1], nz = normals[i][2];
-            float length = (float)Math.sqrt(nx * nx + ny * ny + nz * nz);
-            if (length > 1.0e-7f) { nx /= length; ny /= length; nz /= length; }
-            result.add(new Vertex(v.x(), v.y(), v.z(), nx, ny, nz, v.r(), v.g(), v.b(), v.a()));
+
+        int[] indexArray = new int[indices.size()];
+        for (int i = 0; i < indexArray.length; i++) indexArray[i] = indices.get(i);
+        return new Mesh(vertices, indexArray);
+    }
+
+    private static List<V> intersectHalfSpaces(List<Plane> planes) {
+        List<V> result = new ArrayList<>();
+        for (int i = 0; i < planes.size(); i++) {
+            for (int j = i + 1; j < planes.size(); j++) {
+                for (int k = j + 1; k < planes.size(); k++) {
+                    Plane a = planes.get(i), b = planes.get(j), c = planes.get(k);
+                    V bc = b.normal().cross(c.normal());
+                    double denominator = a.normal().dot(bc);
+                    if (Math.abs(denominator) < 1.0e-9) continue;
+                    V point = bc.multiply(a.distance())
+                        .add(c.normal().cross(a.normal()).multiply(b.distance()))
+                        .add(a.normal().cross(b.normal()).multiply(c.distance()))
+                        .multiply(1.0 / denominator);
+                    boolean inside = true;
+                    for (Plane plane : planes) {
+                        if (plane.normal().dot(point) > plane.distance() + 1.0e-4) {
+                            inside = false;
+                            break;
+                        }
+                    }
+                    if (!inside) continue;
+                    boolean duplicate = false;
+                    for (V old : result) {
+                        if (old.subtract(point).length() < 1.0e-4) {
+                            duplicate = true;
+                            break;
+                        }
+                    }
+                    if (!duplicate) result.add(point);
+                }
+            }
         }
         return result;
     }
 
-    private static void addTriangle(List<Integer> indices, int a, int b, int c) {
-        indices.add(a); indices.add(b); indices.add(c);
+    private static V transform(V point, V e1, V axis, V e2) {
+        return e1.multiply(point.x()).add(axis.multiply(point.y())).add(e2.multiply(point.z()));
     }
 
-    private static Vertex vertex(float x, float y, float z, float r, float g, float b) {
-        return new Vertex(x, y, z, 0, 0, 0, r, g, b, 1);
-    }
-
-    private static int[] toArray(List<Integer> values) {
-        int[] result = new int[values.size()];
-        for (int i = 0; i < result.length; i++) result[i] = values.get(i);
-        return result;
-    }
+    private static double fract(double value) { return value - Math.floor(value); }
+    private static double clamp(double value, double min, double max) { return Math.max(min, Math.min(max, value)); }
 }
