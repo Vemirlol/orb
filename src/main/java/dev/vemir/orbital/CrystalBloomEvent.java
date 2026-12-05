@@ -123,7 +123,7 @@ public final class CrystalBloomEvent {
                 int rimDepth = 14;
                 boolean rim = depth < rimDepth;
                 if (depth >= bottom) {
-                    pos.set(x, level.getMinBuildHeight(), z);
+                    pos.set(x, floorY, z);
                     BlockState old = level.getBlockState(pos);
                     if (!old.hasBlockEntity()) {
                         double n = CrystalBloomGeometry.terrainNoise(x + 0.5, z + 0.5, 4.0, shaderSeed ^ 0x508);
