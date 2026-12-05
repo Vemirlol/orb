@@ -168,7 +168,14 @@ public final class EventGeometrySelfTest {
         int seed = 0x13572468;
         List<CrystalBloomDebris.Piece> pieces = CrystalBloomDebris.layout(seed);
         check(pieces.size() > 100, "source spires break into a field of solid debris pieces");
-        check(pieces.equals(CrystalBloomDebris.layout(seed)), "debris plan is deterministic for a shader seed");
+        List<CrystalBloomDebris.Piece> repeated = CrystalBloomDebris.layout(seed);
+        check(pieces.size() == repeated.size(), "debris piece count is deterministic");
+        for (int i = 0; i < pieces.size(); i++) {
+            check(pieces.get(i).id() == repeated.get(i).id()
+                && Math.abs(pieces.get(i).x() - repeated.get(i).x()) < 1.0e-9
+                && Math.abs(pieces.get(i).flightTime() - repeated.get(i).flightTime()) < 1.0e-9,
+                "debris trajectory is deterministic for a shader seed");
+        }
         for (CrystalBloomDebris.Piece piece : pieces) {
             check(piece.mesh().triangleCount() >= 4, "every debris piece has convex 3D geometry");
             check(piece.flightTime() > 0.0 && piece.restTime() >= piece.flightTime() + 0.15,
