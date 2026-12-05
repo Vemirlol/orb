@@ -323,7 +323,7 @@ public final class CrystalBloomEvent {
         for (var entity : level.getEntities((net.minecraft.world.entity.Entity)null, area,
             entity -> !(entity instanceof net.minecraft.world.entity.player.Player)
                 && !(entity instanceof net.minecraft.world.entity.item.FallingBlockEntity)
-                && entity.distanceToSqr(targetX, entity.getY(), targetZ) <= 160.0 * 160.0)) {
+                && entity.distanceToSqr(targetX, targetY, targetZ) <= 160.0 * 160.0)) {
             entity.discard();
         }
     }
