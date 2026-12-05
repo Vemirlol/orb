@@ -88,7 +88,7 @@ public final class CrystalBloomGeometry {
     }
 
     /** Exact shape and hue parameters from the original cb_form / cb_hue functions. */
-    public record SpireForm(double radius, double lean, double heading, double rotation, double hue, double apexX, double apexZ) {}
+    public record SpireForm(double radius, double lean, double heading, double rotation, double hue, double apexX, double apexZ, double tipVariation) {}
 
     public record Growth(double heightFraction, double shudder) {}
 
@@ -119,7 +119,7 @@ public final class CrystalBloomGeometry {
         }
         double hue = (0.13 * i + mh(i, seed, 23) * 0.18 + out / TAU * 0.6);
         hue -= Math.floor(hue);
-        return new SpireForm(radius, lean, heading, mh(i, seed, 14) * TAU, hue,\n            (mh(i, seed, 21) - 0.5) * 0.7, (mh(i, seed, 22) - 0.5) * 0.7);
+        return new SpireForm(radius, lean, heading, mh(i, seed, 14) * TAU, hue,\n            (mh(i, seed, 21) - 0.5) * 0.7, (mh(i, seed, 22) - 0.5) * 0.7, mh(i, seed, 24));
     }
 
     /** Source-equivalent cb_grow: the first six shards catch/strain/surge; the rest bloom in three pushes. */
