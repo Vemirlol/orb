@@ -38,12 +38,17 @@ final class CrystalBloomPostShader {
         "orbital_events", "shaders/runtime/crystalbloom.vert");
     private static final ResourceLocation FRAGMENT = ResourceLocation.fromNamespaceAndPath(
         "orbital_events", "shaders/runtime/crystalbloom.frag");
+    private static final ResourceLocation COMPAT_VERTEX = ResourceLocation.fromNamespaceAndPath(
+        "orbital_events", "shaders/runtime/crystalbloom_compat.vert");
+    private static final ResourceLocation COMPAT_FRAGMENT = ResourceLocation.fromNamespaceAndPath(
+        "orbital_events", "shaders/runtime/crystalbloom_compat.frag");
     private static final int FRAME_BYTES = 592;
 
     private static int program;
     private static int vertexArray;
     private static int frameBuffer;
     private static int dataBuffer;
+    private static int dataTexture;
     private static int sceneCopyTexture;
     private static int sceneCopyFramebuffer;
     private static int linearSampler;
@@ -61,18 +66,12 @@ final class CrystalBloomPostShader {
     static boolean render(RenderLevelStageEvent event, Minecraft minecraft,
                           EventSyncPayload state, double age) {
         if (failed) return false;
-        if (!GL.getCapabilities().OpenGL43) {
-            if (!unsupportedLogged) {
-                unsupportedLogged = true;
-                System.err.println("[Orbital Events] OpenGL 4.3 is unavailable; using the solid-mesh compatibility renderer.");
-            }
-            return false;
-        }
         RenderSystem.assertOnRenderThread();
+        boolean compatibility = !GL.getCapabilities().OpenGL43;
         try {
-            ensureProgram(minecraft);
-            ensureBuffers();
-            ensureShaderData(state.shaderSeed());
+            ensureProgram(minecraft, compatibility);
+            ensureBuffers(compatibility);
+            ensureShaderData(state.shaderSeed(), compatibility);
 
             RenderTarget main = minecraft.getMainRenderTarget();
             int width = main.width;
@@ -94,11 +93,16 @@ final class CrystalBloomPostShader {
 
             uploadFrame(minecraft, event, state, age, width, height);
             GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, 4, frameBuffer);
-            GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 5, dataBuffer);
+            if (!compatibility) {
+                GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 5, dataBuffer);
+            }
 
             int oldProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
             int oldActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            int oldTexture2DUnit2 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            int oldTexture1DUnit2 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_1D);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             int oldTexture0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             int oldSampler0 = GL11.glGetInteger(GL33.GL_SAMPLER_BINDING);
@@ -123,8 +127,22 @@ final class CrystalBloomPostShader {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopyTexture);
             GL13.glActiveTexture(GL13.GL_TEXTURE1);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, main.getDepthTextureId());
-            GL33.glBindSampler(0, linearSampler);
-            GL33.glBindSampler(1, nearestSampler);
+            if (linearSampler != 0) GL33.glBindSampler(0, linearSampler);
+            else {
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopyTexture);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            }
+            if (nearestSampler != 0) GL33.glBindSampler(1, nearestSampler);
+            else {
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, main.getDepthTextureId());
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            }
+            if (compatibility) {
+                GL13.glActiveTexture(GL13.GL_TEXTURE2);
+                GL11.glBindTexture(GL11.GL_TEXTURE_1D, dataTexture);
+            }
             GL13.glActiveTexture(oldActiveTexture);
 
             GL30.glBindVertexArray(vertexArray);
@@ -134,8 +152,11 @@ final class CrystalBloomPostShader {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture0);
             GL13.glActiveTexture(GL13.GL_TEXTURE1);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture1);
-            GL33.glBindSampler(0, oldSampler0);
-            GL33.glBindSampler(1, oldSampler1);
+            if (linearSampler != 0) GL33.glBindSampler(0, oldSampler0);
+            if (nearestSampler != 0) GL33.glBindSampler(1, oldSampler1);
+            GL13.glActiveTexture(GL13.GL_TEXTURE2);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture2DUnit2);
+            GL11.glBindTexture(GL11.GL_TEXTURE_1D, oldTexture1DUnit2);
             GL20.glUseProgram(oldProgram);
             GL30.glBindVertexArray(oldVao);
             GL11.glViewport(0, 0, width, height);
@@ -155,10 +176,10 @@ final class CrystalBloomPostShader {
         }
     }
 
-    private static void ensureProgram(Minecraft minecraft) throws IOException {
+    private static void ensureProgram(Minecraft minecraft, boolean compatibility) throws IOException {
         if (program != 0) return;
-        String vertexSource = read(minecraft, VERTEX);
-        String fragmentSource = read(minecraft, FRAGMENT);
+        String vertexSource = read(minecraft, compatibility ? COMPAT_VERTEX : VERTEX);
+        String fragmentSource = read(minecraft, compatibility ? COMPAT_FRAGMENT : FRAGMENT);
         int vs = compile(GL20.GL_VERTEX_SHADER, vertexSource);
         int fs = compile(GL20.GL_FRAGMENT_SHADER, fragmentSource);
         int linked = GL20.glCreateProgram();
@@ -191,13 +212,24 @@ final class CrystalBloomPostShader {
         }
         GL31.glUniformBlockBinding(linked, frameBlockIndex, 4);
 
-        int dataBlockIndex = GL43.glGetProgramResourceIndex(linked, GL43.GL_SHADER_STORAGE_BLOCK,
-            "type_7_block_1Fragment");
-        if (dataBlockIndex == GL31.GL_INVALID_INDEX) {
-            GL20.glDeleteProgram(linked);
-            throw new IllegalStateException("Crystal Bloom shader data storage block was not found");
+        if (compatibility) {
+            int dataSampler = GL20.glGetUniformLocation(linked, "_group_0_binding_5_fs");
+            if (dataSampler < 0) {
+                GL20.glDeleteProgram(linked);
+                throw new IllegalStateException("Crystal Bloom compatibility data texture was not found");
+            }
+            GL20.glUseProgram(linked);
+            GL20.glUniform1i(dataSampler, 2);
+            GL20.glUseProgram(0);
+        } else {
+            int dataBlockIndex = GL43.glGetProgramResourceIndex(linked, GL43.GL_SHADER_STORAGE_BLOCK,
+                "type_7_block_1Fragment");
+            if (dataBlockIndex == GL31.GL_INVALID_INDEX) {
+                GL20.glDeleteProgram(linked);
+                throw new IllegalStateException("Crystal Bloom shader data storage block was not found");
+            }
+            GL43.glShaderStorageBlockBinding(linked, dataBlockIndex, 5);
         }
-        GL43.glShaderStorageBlockBinding(linked, dataBlockIndex, 5);
 
         program = linked;
     }
@@ -222,34 +254,46 @@ final class CrystalBloomPostShader {
         return shader;
     }
 
-    private static void ensureBuffers() {
+    private static void ensureBuffers(boolean compatibility) {
         if (frameBuffer != 0) return;
         frameBuffer = GL15.glGenBuffers();
         GL15.glBindBuffer(GL31.GL_UNIFORM_BUFFER, frameBuffer);
         GL15.glBufferData(GL31.GL_UNIFORM_BUFFER, FRAME_BYTES, GL15.GL_DYNAMIC_DRAW);
-        dataBuffer = GL15.glGenBuffers();
+        if (!compatibility) dataBuffer = GL15.glGenBuffers();
         vertexArray = GL30.glGenVertexArrays();
-        linearSampler = GL33.glGenSamplers();
-        nearestSampler = GL33.glGenSamplers();
-        GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-        GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_WRAP_S, GL12Compat.CLAMP_TO_EDGE);
-        GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_WRAP_T, GL12Compat.CLAMP_TO_EDGE);
-        GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_WRAP_S, GL12Compat.CLAMP_TO_EDGE);
-        GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_WRAP_T, GL12Compat.CLAMP_TO_EDGE);
+        if (GL.getCapabilities().OpenGL33) {
+            linearSampler = GL33.glGenSamplers();
+            nearestSampler = GL33.glGenSamplers();
+            GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+            GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_WRAP_S, GL12Compat.CLAMP_TO_EDGE);
+            GL33.glSamplerParameteri(linearSampler, GL11.GL_TEXTURE_WRAP_T, GL12Compat.CLAMP_TO_EDGE);
+            GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_WRAP_S, GL12Compat.CLAMP_TO_EDGE);
+            GL33.glSamplerParameteri(nearestSampler, GL11.GL_TEXTURE_WRAP_T, GL12Compat.CLAMP_TO_EDGE);
+        }
         GL30.glBindVertexArray(vertexArray);
         GL30.glBindVertexArray(0);
     }
 
-    private static void ensureShaderData(int seed) {
-        if (dataSeed == seed && dataBuffer != 0) return;
+    private static void ensureShaderData(int seed, boolean compatibility) {
+        if (dataSeed == seed && (compatibility ? dataTexture != 0 : dataBuffer != 0)) return;
         shaderData = CrystalBloomShaderData.build(seed);
         IntBuffer data = BufferUtils.createIntBuffer(shaderData.length);
         data.put(shaderData).flip();
-        GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, dataBuffer);
-        GL15.glBufferData(GL43.GL_SHADER_STORAGE_BUFFER, data, GL15.GL_STATIC_DRAW);
+        if (compatibility) {
+            if (dataTexture == 0) dataTexture = GL11.glGenTextures();
+            GL11.glBindTexture(GL11.GL_TEXTURE_1D, dataTexture);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_1D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_1D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_1D, GL11.GL_TEXTURE_WRAP_S, GL12Compat.CLAMP_TO_EDGE);
+            GL11.glTexImage1D(GL11.GL_TEXTURE_1D, 0, GL30.GL_R32UI, shaderData.length, 0,
+                GL30.GL_RED_INTEGER, GL11.GL_UNSIGNED_INT, data);
+        } else {
+            GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, dataBuffer);
+            GL15.glBufferData(GL43.GL_SHADER_STORAGE_BUFFER, data, GL15.GL_STATIC_DRAW);
+        }
         dataSeed = seed;
     }
 
@@ -360,7 +404,9 @@ final class CrystalBloomPostShader {
         if (sceneCopyFramebuffer != 0) GL30.glDeleteFramebuffers(sceneCopyFramebuffer);
         if (linearSampler != 0) GL33.glDeleteSamplers(linearSampler);
         if (nearestSampler != 0) GL33.glDeleteSamplers(nearestSampler);
+        if (dataTexture != 0) GL11.glDeleteTextures(dataTexture);
         program = vertexArray = frameBuffer = dataBuffer = sceneCopyTexture = sceneCopyFramebuffer = 0;
+        dataTexture = 0;
         linearSampler = nearestSampler = 0;
         textureWidth = textureHeight = -1;
         dataSeed = Integer.MIN_VALUE;
