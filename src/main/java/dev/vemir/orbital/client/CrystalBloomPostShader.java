@@ -24,7 +24,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 
 /**
  * Runtime adapter for the original Crystal Bloom WGSL post pass.
@@ -83,7 +82,8 @@ final class CrystalBloomPostShader {
             int oldProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
             int oldActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-            int oldViewport = GL11.glGetInteger(GL11.GL_VIEWPORT);
+            IntBuffer oldViewport = BufferUtils.createIntBuffer(4);
+            GL11.glGetInteger(GL11.GL_VIEWPORT, oldViewport);
             boolean depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
             boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
             boolean cullEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -110,7 +110,7 @@ final class CrystalBloomPostShader {
 
             GL20.glUseProgram(oldProgram);
             GL30.glBindVertexArray(oldVao);
-            GL11.glViewport(0, 0, width, height);
+            GL11.glViewport(oldViewport.get(0), oldViewport.get(1), oldViewport.get(2), oldViewport.get(3));
             GL11.glDepthMask(depthMask);
             if (depthEnabled) GL11.glEnable(GL11.GL_DEPTH_TEST); else GL11.glDisable(GL11.GL_DEPTH_TEST);
             if (blendEnabled) GL11.glEnable(GL11.GL_BLEND); else GL11.glDisable(GL11.GL_BLEND);
@@ -165,7 +165,7 @@ final class CrystalBloomPostShader {
 
         int dataBlockIndex = GL43.glGetProgramResourceIndex(linked, GL43.GL_SHADER_STORAGE_BLOCK,
             "type_8_block_1Fragment");
-        if (dataBlockIndex == GL43.GL_INVALID_INDEX) {
+        if (dataBlockIndex == GL31.GL_INVALID_INDEX) {
             GL20.glDeleteProgram(linked);
             throw new IllegalStateException("Crystal Bloom shader data storage block was not found");
         }
