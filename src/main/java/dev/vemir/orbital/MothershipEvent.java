@@ -62,13 +62,20 @@ public final class MothershipEvent {
     public boolean tick() {
         double time = ageTicks / 20.0;
         if (ageTicks == 60) EventSounds.play(level, target, EventSounds.MOTHERSHIP_ARRIVAL, 1.0F);
-        if (ageTicks == 120) EventSounds.play(level, target, EventSounds.MOTHERSHIP_CHARGE, 0.9F);
+        if (ageTicks == 80) EventSounds.play(level, target, EventSounds.MOTHERSHIP_CHARGE, 0.9F);
         if (ageTicks == 164) EventSounds.play(level, target, EventSounds.MOTHERSHIP_FIRE, 1.0F);
-        if (ageTicks == 460) EventSounds.play(level, target, EventSounds.MOTHERSHIP_DEPART, 0.9F);
+        if (ageTicks == 444) EventSounds.play(level, target, EventSounds.MOTHERSHIP_DEPART, 0.9F);
 
         if (!craterDug && time >= 8.1) {
             digCrater();
             craterDug = true;
+        }
+        if (ageTicks == 166 || ageTicks == 180 || ageTicks == 196 || ageTicks == 224) {
+            discardNonPlayersAt(targetX, targetY, targetZ, 40.0);
+        }
+        if (ageTicks >= 168 && ageTicks < 400 && (ageTicks - 168) % 5 == 0) {
+            double distance = MothershipTimeline.sweepFraction(time) * TRENCH_LENGTH;
+            discardNonPlayersAt(targetX + axis[0] * distance, targetY, targetZ + axis[1] * distance, 16.0);
         }
         if (craterDug && nextCraterSkySlice < craterSkySlices) {
             clearCraterSkySlice(nextCraterSkySlice++);
@@ -82,6 +89,17 @@ public final class MothershipEvent {
 
         ageTicks++;
         return time < MothershipTimeline.END;
+    }
+
+    private void discardNonPlayersAt(double x, double y, double z, double radius) {
+        var bounds = new net.minecraft.world.phys.AABB(
+            x - radius, y - radius, z - radius,
+            x + radius, y + radius, z + radius);
+        for (var entity : level.getEntities((net.minecraft.world.entity.Entity)null, bounds,
+            entity -> !(entity instanceof net.minecraft.world.entity.player.Player)
+                && entity.distanceToSqr(x, y, z) <= radius * radius)) {
+            entity.discard();
+        }
     }
 
     private List<TrenchColumn> buildTrenchColumns() {
@@ -250,7 +268,7 @@ public final class MothershipEvent {
             int y0 = by + STEP_BOTTOM[step], y1 = by + STEP_TOP[step];
             // Fused primary lining on the walls and floor, replacing natural terrain only.
             for (int q = n0 - 2; q <= n0 - 1; q++) {
-                for (int y = y0 - 1; y <= y1; y++) setNaturalAtColumn(pos, c, q, y, Blocks.SMOOTH_BASALT.defaultBlockState());
+                for (int y = y0 - 1; y <= y1; y++) setNaturalAtColumn(pos, c, q, y, Blocks.OBSIDIAN.defaultBlockState());
             }
             for (int q = n1 + 1; q <= n1 + 2; q++) {
                 for (int y = y0 - 1; y <= y1; y++) setNaturalAtColumn(pos, c, q, y, Blocks.SMOOTH_BASALT.defaultBlockState());
