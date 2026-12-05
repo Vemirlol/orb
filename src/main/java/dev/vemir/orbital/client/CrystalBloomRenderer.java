@@ -113,6 +113,10 @@ public final class CrystalBloomRenderer {
         double age = (minecraft.level.getGameTime() - state.startGameTime()) / 20.0;
         if (age < 0.0) return;
 
+        // Prefer the original ray-marched post pass. The CPU mesh path below is
+        // retained only as a fallback for systems without OpenGL 4.3.
+        if (CrystalBloomPostShader.render(event, minecraft, state, age)) return;
+
         PoseStack poseStack = event.getPoseStack();
         if (poseStack == null) return;
         var camera = event.getCamera().getPosition();
@@ -753,6 +757,11 @@ public final class CrystalBloomRenderer {
             return Math.min(ground, top);
         }
         return ground;
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        CrystalBloomPostShader.destroy();
     }
 
     private static double rotateAxisY(double ax, double ay, double az,
