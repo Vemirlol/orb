@@ -119,9 +119,6 @@ public final class CrystalBloomRenderer {
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         RenderType crystalRenderType = RenderType.entityTranslucent(CRYSTAL_TEXTURE);
         VertexConsumer crystalConsumer = buffers.getBuffer(crystalRenderType);
-        RenderType renderType = RenderType.debugQuads();
-        VertexConsumer consumer = buffers.getBuffer(renderType);
-
         if (age < 22.0) {
         for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
             double elapsed = age - spire.startsAt();
@@ -168,6 +165,12 @@ public final class CrystalBloomRenderer {
         renderMotes(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
         renderGlitter(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(crystalRenderType);
+
+        // Acquire the next RenderType only after flushing the crystal batch.
+        // BufferSource may recycle/finish the previous builder when switching types;
+        // keeping its VertexConsumer across that switch causes "Not building!".
+        RenderType renderType = RenderType.debugQuads();
+        VertexConsumer consumer = buffers.getBuffer(renderType);
         renderShockwave(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderFissures(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderCraterLining(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
