@@ -1,22 +1,32 @@
 # Orbital Events — NeoForge 1.21.1
 
-Проект переноса четырёх событий из оригинального Orbital Laser в Minecraft Java Edition / NeoForge 1.21.1.
+Standalone NeoForge project for a Java port of four Orbital Laser events.
 
-## Статус
+## Current status: development scaffold only
 
-**Сборка мода ещё не готова.** Репозиторий подготовлен под проект и CI, но исходный проект Creator Mods Suite и Java-реализация событий ещё не импортированы сюда. Оригинальные файлы Rust/Horizon нельзя собрать как Minecraft-мод без переноса логики и рендера на Java/NeoForge.
+The project currently registers four manual-use items and a server-side event queue with a 180-second delay. **The event implementations are temporary bounded prototypes, not faithful reproductions of the original events.** They do not reproduce Horizon's shaders, geometry, animations, full strike plans, audio, or world simulation.
 
-Планируемые события:
+Events:
 - Mothership
 - Downfall
 - Crystal Bloom
 - Tsunami
 
-Требования к реализации:
-- серверная авторитетная логика, чтобы события работали в совместном выживании/LAN;
-- ручной запуск предметами с задержкой 3 минуты;
-- сохранение состояния таймеров при перезапуске мира;
-- осторожная работа с block entities и механизмами модпака;
-- сборка под Java 21 / NeoForge 21.1.x / Minecraft 1.21.1.
+## Known limitations — do not use in a valuable world yet
 
-Не устанавливайте этот репозиторий как мод: релизного JAR пока нет.
+- The queue is in memory and is lost when the server stops.
+- Only one event can be queued at a time.
+- The four effects are simplified test implementations.
+- Item models/textures and custom client rendering are not yet implemented.
+- The Tsunami is not the original moving wave; Downfall and Mothership are not the original animated ship sequences.
+- Full port requires reimplementing the source strike plans and shaders in Java/NeoForge.
+
+The current code avoids forced chunk loading and skips block entities in crater edits. Still, test only in a disposable world.
+
+## Build
+
+Java 21, Minecraft 1.21.1, NeoForge 21.1.172:
+
+`./gradlew build`
+
+GitHub Actions builds a development artifact when the project changes. A successful build only means this scaffold compiles; it does not mean the four events are complete.
