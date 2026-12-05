@@ -1,4 +1,4 @@
-use std::{env, fs, process};
+use std::{env, fs, path::PathBuf, process};
 
 fn own_pass(shader: &str, own: &str) -> String {
     let mut out = String::with_capacity(shader.len() + own.len());
@@ -22,9 +22,18 @@ fn own_pass(shader: &str, own: &str) -> String {
 }
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
+    let mut args: Vec<String> = env::args().collect();
+    let mut glsl_out: Option<PathBuf> = None;
+    if args.get(1).map(String::as_str) == Some("--glsl-out") {
+        if args.len() < 6 {
+            eprintln!("usage: wgslcheck [--glsl-out DIR] <horizon-prelude.wgsl> <strike-common.wgsl> <shader.wgsl>...");
+            process::exit(2);
+        }
+        glsl_out = Some(PathBuf::from(args.remove(2)));
+        args.remove(1);
+    }
     if args.len() < 4 {
-        eprintln!("usage: wgslcheck <horizon-prelude.wgsl> <strike-common.wgsl> <shader.wgsl>...");
+        eprintln!("usage: wgslcheck [--glsl-out DIR] <horizon-prelude.wgsl> <strike-common.wgsl> <shader.wgsl>...");
         process::exit(2);
     }
     let prelude = fs::read_to_string(&args[1]).expect("read original Horizon WGSL prelude");
@@ -53,7 +62,17 @@ fn main() {
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::all(),
         ).validate(&module) {
-            Ok(_) => println!("WGSL OK: {path}"),
+            Ok(info) => {
+                println!("WGSL OK: {path}");
+                if path.ends_with("/crystalbloom.wgsl") {
+                    if let Some(dir) = &glsl_out {
+                        if let Err(error) = write_glsl_pair(dir, &module, &info) {
+                            eprintln!("GLSL OUTPUT FAILED: {path}: {error}");
+                            failed = true;
+                        }
+                    }
+                }
+            },
             Err(error) => {
                 eprintln!("WGSL VALIDATION FAILED: {path}\n{}", error.emit_to_string(&source));
                 failed = true;
@@ -61,4 +80,45 @@ fn main() {
         }
     }
     if failed { process::exit(1); }
+}
+
+
+fn write_glsl_pair(
+    dir: &std::path::Path,
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use naga::back::glsl::{Options, PipelineOptions, Version, Writer, WriterFlags};
+    use naga::proc::BoundsCheckPolicies;
+    use naga::ShaderStage;
+
+    fs::create_dir_all(dir)?;
+    let options = Options {
+        version: Version::Desktop(450),
+        writer_flags: WriterFlags::empty(),
+        binding_map: Default::default(),
+        zero_initialize_workgroup_memory: true,
+    };
+    for (stage, entry, extension) in [
+        (ShaderStage::Vertex, "horizon_mod_post_vertex", "vert"),
+        (ShaderStage::Fragment, "fs_main", "frag"),
+    ] {
+        let pipeline = PipelineOptions {
+            shader_stage: stage,
+            entry_point: entry.to_string(),
+            multiview: None,
+        };
+        let mut source = String::new();
+        let mut writer = Writer::new(
+            &mut source,
+            module,
+            info,
+            &options,
+            &pipeline,
+            BoundsCheckPolicies::default(),
+        )?;
+        writer.write()?;
+        fs::write(dir.join(format!("crystalbloom.{extension}")), source)?;
+    }
+    Ok(())
 }
