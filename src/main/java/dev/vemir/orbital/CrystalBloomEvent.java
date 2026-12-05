@@ -179,10 +179,27 @@ public final class CrystalBloomEvent {
                     }
                 }
 
-                if (depth <= 0) continue;
+                int dmax = Math.max(
+                    Math.max(CrystalBloomGeometry.depth(dx - 1.0, dz, shaderSeed, bottom),
+                        CrystalBloomGeometry.depth(dx + 1.0, dz, shaderSeed, bottom)),
+                    Math.max(CrystalBloomGeometry.depth(dx, dz - 1.0, shaderSeed, bottom),
+                        CrystalBloomGeometry.depth(dx, dz + 1.0, shaderSeed, bottom)));
+                double zone = CrystalBloomGeometry.terrainNoise(x + 0.5, z + 0.5, 40.0, shaderSeed ^ 0x507);
+                BlockState inner = zone > 0.72 ? Blocks.SMOOTH_QUARTZ.defaultBlockState()
+                    : zone < 0.2 ? Blocks.PINK_STAINED_GLASS.defaultBlockState()
+                    : Blocks.AMETHYST_BLOCK.defaultBlockState();
+
+                if (depth <= 0) {
+                    if (dmax > 0) {
+                        placeTerrainLayer(pos, x, z, target.getY() - dmax + 1, target.getY(), inner);
+                    }
+                    continue;
+                }
+
                 int rimDepth = 14;
                 boolean rim = depth < rimDepth;
                 if (depth >= bottom) {
+                    placeTerrainLayer(pos, x, z, floorY - 1, floorY - 1, Blocks.CALCITE.defaultBlockState());
                     pos.set(x, floorY, z);
                     BlockState old = level.getBlockState(pos);
                     if (!old.hasBlockEntity()) {
@@ -197,17 +214,30 @@ public final class CrystalBloomEvent {
 
                 // The original bowl has a layered geode shell: smooth basalt,
                 // calcite, then a family-coloured inner face.
-                double zone = CrystalBloomGeometry.terrainNoise(x + 0.5, z + 0.5, 40.0, shaderSeed ^ 0x507);
-                BlockState inner = zone > 0.72 ? Blocks.SMOOTH_QUARTZ.defaultBlockState()
-                    : zone < 0.2 ? Blocks.PINK_STAINED_GLASS.defaultBlockState()
-                    : Blocks.AMETHYST_BLOCK.defaultBlockState();
+                boolean seam = radius < 80.0 && Math.abs(CrystalBloomGeometry.terrainNoise(
+                    x + 0.5, z + 0.5, 11.0, shaderSeed ^ 0x509) - 0.5) < 0.04;
+                double lampRoll = CrystalBloomGeometry.terrainRandom(x * 97 ^ z * 61, shaderSeed, 0x50f);
+                BlockState topBlock = seam ? Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState()
+                    : lampRoll > 0.993 ? Blocks.VERDANT_FROGLIGHT.defaultBlockState()
+                    : lampRoll > 0.986 ? Blocks.OCHRE_FROGLIGHT.defaultBlockState() : inner;
                 placeTerrainLayer(pos, x, z, floorY - 5, floorY - 3, Blocks.SMOOTH_BASALT.defaultBlockState());
                 placeTerrainLayer(pos, x, z, floorY - 2, floorY - 1, Blocks.CALCITE.defaultBlockState());
-                placeTerrainLayer(pos, x, z, floorY, floorY, inner);
+                placeTerrainLayer(pos, x, z, floorY, floorY, topBlock);
 
-                if (radius < 80.0 && Math.abs(CrystalBloomGeometry.terrainNoise(x + 0.5, z + 0.5,
-                    11.0, shaderSeed ^ 0x509) - 0.5) < 0.04) {
-                    placeTerrainLayer(pos, x, z, floorY, floorY, Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState());
+                // Exposed faces where adjacent terrain was originally lower.
+                if (dmax > depth) {
+                    placeTerrainLayer(pos, x, z, target.getY() - dmax + 1, floorY - 1, inner);
+                }
+
+                // The central well is lined concentrically in the same geode materials.
+                double directionX = dx / Math.max(radius, 1.0e-6);
+                double directionZ = dz / Math.max(radius, 1.0e-6);
+                double wellRadius = CrystalBloomGeometry.wellRadius(directionX, directionZ, shaderSeed);
+                if (radius < wellRadius + 3.5) {
+                    BlockState wall = radius < wellRadius + 1.2 ? inner
+                        : radius < wellRadius + 2.4 ? Blocks.CALCITE.defaultBlockState()
+                        : Blocks.SMOOTH_BASALT.defaultBlockState();
+                    placeTerrainLayer(pos, x, z, level.getMinBuildHeight() + 1, floorY - 1, wall);
                 }
 
                 // Small floor crystals are actual block geometry, not particle substitutes.
