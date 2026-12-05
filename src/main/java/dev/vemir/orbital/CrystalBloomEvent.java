@@ -41,11 +41,6 @@ public final class CrystalBloomEvent {
 
     private void shatter() {
         shattered = true;
-        EventParticles.send(level, ParticleTypes.EXPLOSION, targetX, targetY + 3.0,
-            targetZ, 12, 5.0, 3.0, 5.0, 0.08);
-        EventParticles.send(level, ParticleTypes.END_ROD, targetX, targetY + 6.0,
-            targetZ, 180, 12.0, 8.0, 12.0, 0.16);
-
         // Small inert remnants only. No crater excavation and no replacement of existing terrain or block entities.
         for (CrystalBloomGeometry.Spire spire : spires) {
             int x = (int) Math.floor(targetX + spire.x());
@@ -63,8 +58,4 @@ public final class CrystalBloomEvent {
         }
     }
 
-    private static double smooth(double x) {
-        double t = Math.max(0.0, Math.min(1.0, x));
-        return t * t * (3.0 - 2.0 * t);
-    }
 }
