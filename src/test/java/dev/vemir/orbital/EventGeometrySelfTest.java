@@ -71,6 +71,19 @@ public final class EventGeometrySelfTest {
     }
 
     private static void crystalBloomFissuresMatchSourceSchedule() {
+        double previous = 0.0;
+        double previousRadius = 0.0;
+        for (double radius : new double[] {0.0, 3.0, 16.0, 32.0, 48.0, 80.0, 112.0, 144.0}) {
+            double scheduled = CrystalBloomGeometry.craterDigTime(radius, previous);
+            check(scheduled >= previous + 0.01 - 1.0e-9,
+                "crater columns retain the source planner's minimum stage spacing");
+            check(scheduled >= 22.1 + radius / 70.0 - 1.0e-9,
+                "crater columns are not dug before their radial arrival");
+            check(scheduled <= 22.1 + (radius + 8.0) / 70.0 + 1.0e-9,
+                "crater columns stay within the source eight-block dig slack");
+            previous = scheduled;
+            previousRadius = radius;
+        }
         int seed = 0x24681357;
         for (int i = 0; i < CrystalBloomGeometry.CRACK_COUNT; i++) {
             CrystalBloomGeometry.Fissure a = CrystalBloomGeometry.fissure(i, seed);
