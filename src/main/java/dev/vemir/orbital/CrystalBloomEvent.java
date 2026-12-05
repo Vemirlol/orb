@@ -320,7 +320,7 @@ public final class CrystalBloomEvent {
                 double distance = Math.hypot(x + 0.5 - centerX, z + 0.5 - centerZ);
                 double noise = CrystalBloomGeometry.terrainNoise(x, z, 3.0, shaderSeed ^ 0x511);
                 if (distance < holeRadius) {
-                    for (int y = groundY() - depth; y < target.getY(); y++) {
+                    for (int y = groundY() - depth; y < groundY(); y++) {
                         pos.set(x, y, z);
                         BlockState old = level.getBlockState(pos);
                         if (!old.isAir() && !old.hasBlockEntity()) {
@@ -332,7 +332,7 @@ public final class CrystalBloomEvent {
                         : noise > 0.4 ? Blocks.COARSE_DIRT.defaultBlockState()
                         : Blocks.ROOTED_DIRT.defaultBlockState();
                     int top = distance < holeRadius + 1.0 ? 1 : 0;
-                    for (int y = target.getY(); y <= groundY() + top; y++) {
+                    for (int y = groundY(); y <= groundY() + top; y++) {
                         pos.set(x, y, z);
                         BlockState old = level.getBlockState(pos);
                         if (!old.hasBlockEntity() && (old.isAir() || old.isSolid())) {
@@ -395,7 +395,7 @@ public final class CrystalBloomEvent {
         int minZ = chunk.getMinBlockZ();
         if (!level.hasChunkAt(new BlockPos(minX, target.getY(), minZ))) return;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int bottom = Math.max(0, target.getY() - bedrockTop());
+        int bottom = Math.max(0, groundY() - bedrockTop());
         int top = Math.min(level.getMaxBuildHeight() - 1, groundY() + BLAST_ABOVE);
 
         for (int z = minZ; z < minZ + 16; z++) {
@@ -434,7 +434,7 @@ public final class CrystalBloomEvent {
 
                 if (depth <= 0) {
                     if (dmax > 0) {
-                        placeTerrainLayer(pos, x, z, groundY() - dmax + 1, target.getY(), inner);
+                        placeTerrainLayer(pos, x, z, groundY() - dmax + 1, groundY(), inner);
                     }
                     continue;
                 }
