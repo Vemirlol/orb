@@ -69,7 +69,7 @@ public final class EventSounds {
     public static void play(ServerLevel level, BlockPos pos,
                             DeferredHolder<SoundEvent, SoundEvent> sound, float volume) {
         if (level.hasChunkAt(pos)) {
-            level.playSound(null, pos, sound.get(), SoundSource.AMBIENT, volume, 1.0F);
+            level.playSound(null, pos, sound.get(), SoundSource.MASTER, volume, 1.0F);
         }
     }
 }
