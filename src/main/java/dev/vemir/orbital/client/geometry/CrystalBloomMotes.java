@@ -7,45 +7,44 @@ import java.util.List;
 
 /**
  * Five rising sheets of residual geode motes from crystalbloom.wgsl.
- * The original draws tiny glowing points in screen space; this port turns each
- * deterministic mote into a tiny solid faceted crystal so it remains model geometry.
+ * The shader's sparse cell placement, PCG3D hash, sheet offsets, drift,
+ * rise curve, hue and twinkle are retained. Each point is represented by
+ * a tiny solid faceted crystal model instead of a screen-space glow point.
  */
 public final class CrystalBloomMotes {
     public static final int LAYERS = 5;
     public static final double START_TIME = 23.0;
     public static final double END_TIME = 59.0;
     private static final double RADIUS = 125.0;
-    private static final int GRID_RADIUS = 22;
 
     private CrystalBloomMotes() {}
 
     public record Mote(int layer, int cellX, int cellZ,
-                       double baseX, double baseZ, double jitterX, double jitterZ,
-                       double randomX, double randomY, double hue, double size) {}
+                       double baseX, double baseZ, double randomX, double randomY,
+                       double randomZ, double hue, double size) {}
 
     public static List<Mote> layout(int seed) {
-        List<Mote> result = new ArrayList<>(900);
+        List<Mote> result = new ArrayList<>(1100);
         for (int layer = 0; layer < LAYERS; layer++) {
             double offsetX = layer * 13.1;
             double offsetZ = layer * 7.7;
-            for (int gx = (int)Math.floor(offsetX) - GRID_RADIUS; gx <= (int)Math.ceil(offsetX) + GRID_RADIUS; gx++) {
-                for (int gz = (int)Math.floor(offsetZ) - GRID_RADIUS; gz <= (int)Math.ceil(offsetZ) + GRID_RADIUS; gz++) {
-                    double baseX = (gx - offsetX) * 6.0;
-                    double baseZ = (gz - offsetZ) * 6.0;
-                    if (baseX * baseX + baseZ * baseZ > (RADIUS + 9.0) * (RADIUS + 9.0)) continue;
-                    int cell = gx * 73_856_093 ^ gz * 19_349_663 ^ layer * 83_492_791;
-                    double hx = CrystalBloomGeometry.terrainRandom(cell, seed ^ (layer * 0x45d9f3b), 901);
-                    double hy = CrystalBloomGeometry.terrainRandom(cell, seed ^ (layer * 0x119de1f3), 902);
-                    double hz = CrystalBloomGeometry.terrainRandom(cell, seed ^ (layer * 0x3449f5), 903);
-                    if (hz > 0.16) continue;
-                    double starX = gx + 0.2 + hx * 0.6;
-                    double starZ = gz + 0.2 + hy * 0.6;
+            int minX = (int)Math.floor(offsetX - 21.0);
+            int maxX = (int)Math.ceil(offsetX + 21.0);
+            int minZ = (int)Math.floor(offsetZ - 21.0);
+            int maxZ = (int)Math.ceil(offsetZ + 21.0);
+            for (int gx = minX; gx <= maxX; gx++) {
+                for (int gz = minZ; gz <= maxZ; gz++) {
+                    double[] hv = pcg3d(gx, gz, layer + seed * 5 + 900);
+                    if (hv[2] > 0.16) continue;
+                    // Source: star = cid + 0.2 + hv.xy * 0.6; drift is 0.12 cells.
+                    double starX = gx + 0.2 + hv[0] * 0.6;
+                    double starZ = gz + 0.2 + hv[1] * 0.6;
                     double x = (starX - offsetX) * 6.0;
                     double z = (starZ - offsetZ) * 6.0;
                     if (x * x + z * z > RADIUS * RADIUS) continue;
-                    double size = 0.11 + 0.09 * hy;
-                    result.add(new Mote(layer, gx, gz, x, z, hx, hy, hx, hy,
-                        fract(hx + layer * 0.13), size));
+                    double size = 0.11 + 0.09 * hv[1];
+                    result.add(new Mote(layer, gx, gz, x, z, hv[0], hv[1], hv[2],
+                        fract(hv[0] + layer * 0.13), size));
                 }
             }
         }
@@ -58,11 +57,11 @@ public final class CrystalBloomMotes {
     }
 
     public static double x(Mote mote, double time) {
-        return mote.baseX() + 0.72 * Math.sin(time * 0.4 + mote.jitterX() * 20.0);
+        return mote.baseX() + 0.72 * Math.sin(time * 0.4 + mote.randomX() * 20.0);
     }
 
     public static double z(Mote mote, double time) {
-        return mote.baseZ() + 0.72 * Math.cos(time * 0.33 + mote.jitterZ() * 17.0);
+        return mote.baseZ() + 0.72 * Math.cos(time * 0.33 + mote.randomY() * 17.0);
     }
 
     public static double brightness(Mote mote, double time) {
@@ -70,7 +69,33 @@ public final class CrystalBloomMotes {
         double ramp = smoothstep(1.0, 5.0, time - 22.0);
         double fade = 1.0 - smoothstep(31.0, 59.0, time);
         double twinkle = 0.55 + 0.45 * Math.sin(time * (0.8 + 1.6 * mote.randomX()) + mote.randomY() * 30.0);
-        return ramp * fade * Math.sin(phase * Math.PI) * twinkle;
+        double x = x(mote, time), z = z(mote, time);
+        double edgeNoise = CrystalBloomGeometry.terrainNoise(
+            x + 50.0 * Math.floor(0.0), z + 50.0 * Math.floor(0.0), 50.0, 0);
+        double edge = 1.0 - smoothstep(50.0, 125.0,
+            Math.hypot(x, z) + 25.0 * (edgeNoise - 0.5));
+        return ramp * fade * Math.sin(phase * Math.PI) * twinkle * edge;
+    }
+
+    /** Exact unsigned PCG3D sequence used by the original WGSL mote cells. */
+    private static double[] pcg3d(int x, int y, int z) {
+        int vx = x * 1_664_525 + 1_013_904_223;
+        int vy = y * 1_664_525 + 1_013_904_223;
+        int vz = z * 1_664_525 + 1_013_904_223;
+        vx += vy * vz;
+        vy += vz * vx;
+        vz += vx * vy;
+        vx ^= vx >>> 16;
+        vy ^= vy >>> 16;
+        vz ^= vz >>> 16;
+        vx += vy * vz;
+        vy += vz * vx;
+        vz += vx * vy;
+        return new double[] {
+            Integer.toUnsignedLong(vx) / 4_294_967_295.0,
+            Integer.toUnsignedLong(vy) / 4_294_967_295.0,
+            Integer.toUnsignedLong(vz) / 4_294_967_295.0
+        };
     }
 
     private static double fract(double value) { return value - Math.floor(value); }
