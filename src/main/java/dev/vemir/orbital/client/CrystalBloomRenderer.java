@@ -111,22 +111,15 @@ public final class CrystalBloomRenderer {
         double age = (minecraft.level.getGameTime() - state.startGameTime()) / 20.0;
         if (age < 0.0) return;
 
-        // Prefer the original ray-marched post pass. The CPU mesh path below is
-        // retained only as a fallback for systems without OpenGL 4.3.
-        if (CrystalBloomPostShader.render(event, minecraft, state, age)) return;
-        if (event.getPoseStack() == null) return;
-
-        PoseStack poseStack = event.getPoseStack();
-        if (poseStack == null) return;
+        // The post-process ray marcher is temporarily bypassed. Its reconstructed
+        // world ray is the path that kept producing camera/player-locked crystals.
+        // Render the event through a clean, identity pose stack and explicitly
+        // convert every world-space vertex to camera-relative coordinates below.
+        // This isolates and fixes the solid 3D geometry independently of GLSL.
+        PoseStack poseStack = new PoseStack();
         var camera = event.getCamera().getPosition();
 
         poseStack.pushPose();
-        // RenderLevelStageEvent's model-view pose already contains -cameraPosition.
-        // Every mesh below is explicitly emitted in camera-relative coordinates
-        // (worldPosition - cameraPosition), so retain camera rotation but remove
-        // the translation here. Otherwise the camera offset is applied twice and
-        // the crystal geometry appears attached to / growing out of the player.
-        poseStack.last().pose().m30(0.0F).m31(0.0F).m32(0.0F);
         // AFTER_LEVEL can run after the shared level buffer source has been flushed.
         // Own this immediate source until both render types have been submitted.
         MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(new ByteBufferBuilder(256));
