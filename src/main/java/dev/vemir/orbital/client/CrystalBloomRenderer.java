@@ -20,6 +20,9 @@ import dev.vemir.orbital.network.EventSyncPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -39,6 +42,8 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
+    private static final ResourceLocation CRYSTAL_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+        "orbital_events", "textures/entity/crystal_bloom.png");
     // Original crystalbloom.wgsl: shard debris finishes its visible burst by CB_END.
     private static final double DEBRIS_VISUAL_END = 31.0;
     private static EventSyncPayload lastCrystalState;
@@ -112,6 +117,8 @@ public final class CrystalBloomRenderer {
 
         poseStack.pushPose();
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        RenderType crystalRenderType = RenderType.entityTranslucent(CRYSTAL_TEXTURE);
+        VertexConsumer crystalConsumer = buffers.getBuffer(crystalRenderType);
         RenderType renderType = RenderType.debugQuads();
         VertexConsumer consumer = buffers.getBuffer(renderType);
 
@@ -147,14 +154,16 @@ public final class CrystalBloomRenderer {
                 state.targetY() - camera.y,
                 state.targetZ() + spire.z() + dz - camera.z);
 
-            writeCrystalMesh(minecraft, consumer, poseStack.last(), mesh, form.hue(), elapsed,
+            writeCrystalMesh(minecraft, crystalConsumer, poseStack.last(), mesh, form.hue(), elapsed,
                 spire.x(), spire.z(), grownHeight, state.targetX() + spire.x(),
                 state.targetY(), state.targetZ() + spire.z(),
                 camera.x, camera.y, camera.z, age);
             poseStack.popPose();
         }
+            buffers.endBatch(crystalRenderType);
             renderOrbiters(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
         } else {
+            buffers.endBatch(crystalRenderType);
             renderDebris(minecraft, poseStack, consumer, state, age, camera.x, camera.y, camera.z);
         }
 
@@ -766,11 +775,36 @@ public final class CrystalBloomRenderer {
                 double edgeLight = base[channel] * edge;
                 color[channel] = (float)Math.min(1.0, (env * 0.55 + crystal + edgeLight) * facet);
             }
-            put(out, pose, a, color, 1.0f);
-            put(out, pose, b, color, 1.0f);
-            put(out, pose, d, color, 1.0f);
-            put(out, pose, d, color, 1.0f);
+            putTextured(out, pose, a, color);
+            putTextured(out, pose, b, color);
+            putTextured(out, pose, d, color);
+            putTextured(out, pose, d, color);
         }
+    }
+
+    private static void putTextured(VertexConsumer out, PoseStack.Pose pose,
+                                     CrystalSpireMesh.Vertex vertex, float[] color) {
+        double u, v;
+        double nx = Math.abs(vertex.nx()), ny = Math.abs(vertex.ny()), nz = Math.abs(vertex.nz());
+        if (ny >= nx && ny >= nz) {
+            u = 0.5 + vertex.x() / 56.0;
+            v = 0.5 + vertex.z() / 56.0;
+        } else if (nx >= nz) {
+            u = 0.5 + vertex.z() / 56.0;
+            v = (vertex.y() + 40.0) / 160.0;
+        } else {
+            u = 0.5 + vertex.x() / 56.0;
+            v = (vertex.y() + 40.0) / 160.0;
+        }
+        int r = channel(color[0] * vertex.r());
+        int g = channel(color[1] * vertex.g());
+        int b = channel(color[2] * vertex.b());
+        out.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
+            .setColor(r, g, b, 242)
+            .setUv((float)u, (float)v)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(LightTexture.FULL_BRIGHT)
+            .setNormal(pose, vertex.nx(), vertex.ny(), vertex.nz());
     }
 
     private static double localRadius(CrystalSpireMesh.Mesh mesh) {
