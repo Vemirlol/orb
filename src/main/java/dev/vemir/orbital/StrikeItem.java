@@ -21,7 +21,7 @@ public final class StrikeItem extends Item {
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
         boolean accepted = StrikeController.queue(server, context.getClickedPos(), context.getClickLocation(), type, serverPlayer);
         player.displayClientMessage(Component.literal(accepted
-            ? "Orbital strike queued. Impact in 3 minutes."
+            ? "Orbital strike queued. Impact in 10 seconds."
             : "An orbital event is already running or queued."), true);
         return accepted ? InteractionResult.CONSUME : InteractionResult.FAIL;
     }
