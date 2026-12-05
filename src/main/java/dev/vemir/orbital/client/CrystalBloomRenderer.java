@@ -206,7 +206,7 @@ public final class CrystalBloomRenderer {
         if (age < 31.0 || age >= 59.0) return;
         double fade = 1.0 - smoothstep(47.0, 59.0, age);
         double pulse = 0.82 + 0.18 * Math.sin(age * 1.7);
-        double radius = 10.0 * (1.0 + 0.2 * Math.sin(state.shaderSeed() * 0.013));
+        double radius = 26.0 * (1.0 + 0.04 * Math.sin(state.shaderSeed() * 0.013));
         int segments = 64;
         int red = channel((float)(0.55 * fade * pulse));
         int green = channel((float)(0.78 * fade * pulse));
@@ -221,7 +221,7 @@ public final class CrystalBloomRenderer {
             int cr = channel((float)((0.85 * rgb[0] + 0.15 * 0.85) * fade * pulse));
             int cg = channel((float)((0.85 * rgb[1] + 0.15 * 0.8) * fade * pulse));
             int cb = channel((float)((0.85 * rgb[2] + 0.15 * 1.0) * fade * pulse));
-            double inner = radius * 0.12, outer = radius * (0.72 + 0.12 * Math.sin(age * 0.7 + i * 0.19));
+            double inner = 0.0, outer = radius * (0.92 + 0.08 * Math.sin(age * 0.7 + i * 0.19));
             shockVertex(out, state.targetX()-cameraX, y, state.targetZ()-cameraZ, cr, cg, cb);
             shockVertex(out, state.targetX()+Math.cos(a1)*inner-cameraX, y, state.targetZ()+Math.sin(a1)*inner-cameraZ, cr, cg, cb);
             shockVertex(out, state.targetX()+Math.cos(a1)*outer-cameraX, y, state.targetZ()+Math.sin(a1)*outer-cameraZ, cr, cg, cb);
@@ -234,14 +234,14 @@ public final class CrystalBloomRenderer {
                                        EventSyncPayload state, double age,
                                        double cameraX, double cameraY, double cameraZ) {
         double elapsed = age - 22.0;
-        if (elapsed < 0.0 || elapsed > 15.0) return;
+        if (elapsed < 0.0 || age >= 31.0) return;
         double fade = 0.35 + 0.65 * Math.exp(-Math.max(elapsed - 1.5, 0.0) / 5.0);
         for (int fissure = 0; fissure < CrystalBloomGeometry.CRACK_COUNT; fissure++) {
             CrystalBloomGeometry.Fissure crack = CrystalBloomGeometry.fissure(fissure, state.shaderSeed());
             double length = crack.length();
             for (double r = CrystalBloomGeometry.CRACK_START_RADIUS; r < length; r += 2.0) {
                 double openedAt = CrystalBloomGeometry.fissureOpenTime(r);
-                if (age < openedAt || age > openedAt + 15.0) continue;
+                if (age < openedAt || age >= 31.0) continue;
                 double heading = CrystalBloomGeometry.fissureAngle(fissure, r, state.shaderSeed());
                 double halfWidth = 1.0 + 2.2 * (1.0 - (r - 88.0) / (length - 88.0));
                 double taper = smoothstep(length, length - 35.0, r + 10.0 * Math.sin(r * 0.21 + fissure * 2.3))
