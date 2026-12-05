@@ -38,7 +38,7 @@ public final class StrikeController {
     public static boolean queue(ServerLevel level, BlockPos pos, Vec3 hitPoint, StrikeType type, ServerPlayer player) {
         CampaignData data = CampaignData.get(level.getServer());
         if (isBusy(data)) return false;
-        data.queue(level, pos.immutable(), hitPoint, type, player, 20 * 180);
+        data.queue(level, pos.immutable(), hitPoint, type, player, 20 * 10);
         return true;
     }
 
