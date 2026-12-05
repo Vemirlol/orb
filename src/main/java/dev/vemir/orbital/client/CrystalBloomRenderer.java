@@ -620,18 +620,15 @@ public final class CrystalBloomRenderer {
         if (age >= DEBRIS_VISUAL_END) return;
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (elapsed < 0.0) continue;
-            double landingRadius = Math.hypot(piece.landingX(), piece.landingZ());
-            int landX = (int)Math.floor(state.targetX() + piece.landingX());
-            int landZ = (int)Math.floor(state.targetZ() + piece.landingZ());
-            double bowlDrop = landingRadius < 88.0
-                ? 28.0 * Math.pow(1.0 - Math.pow(landingRadius / 88.0, 2.0), 0.75) : 0.0;
-            double dy = 0.0;
-            if (minecraft.level.hasChunkAt(new net.minecraft.core.BlockPos(landX, (int)state.targetY(), landZ))) {
-                long landKey = ((long)landX << 32) ^ (landZ & 0xffffffffL);
-                int groundY = LAND_HEIGHTS.computeIfAbsent(landKey, ignored -> minecraft.level.getHeight(
-                    Heightmap.Types.MOTION_BLOCKING, landX, landZ));
-                dy = Mth.clamp((float)(groundY - state.targetY() + bowlDrop), -60.0f, 60.0f);
-            }
+            double dy = CrystalBloomDebris.restOffset(piece, state.targetX(), state.targetY(),
+                state.targetZ(), (x, z) -> {
+                    net.minecraft.core.BlockPos groundPos =
+                        new net.minecraft.core.BlockPos(x, (int)state.targetY(), z);
+                    if (!minecraft.level.hasChunkAt(groundPos)) return Integer.MIN_VALUE;
+                    long landKey = ((long)x << 32) ^ (z & 0xffffffffL);
+                    return LAND_HEIGHTS.computeIfAbsent(landKey, ignored -> minecraft.level.getHeight(
+                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+                });
 
             double t = Math.min(elapsed, piece.flightTime());
             double px = piece.x() + piece.vx() * t;
