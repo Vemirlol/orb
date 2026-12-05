@@ -20,16 +20,16 @@ public final class CrystalBloomEvent {
     private static final int BLAST_RADIUS = 130;
     private static final int BLAST_ABOVE = 24;
     private static final int CORE_RADIUS = 16;
-    private static final int CHUNK_WORK_PER_TICK = 1;
+    private static final int TERRAIN_WORK_PER_TICK = 4;
 
     private final ServerLevel level;
     private final BlockPos target;
     private final List<CrystalBloomGeometry.Spire> spires;
-    private final List<ChunkPos> digOrder;
+    private final List<TerrainStep> terrainSteps;
     private final double targetX, targetY, targetZ;
     private final int shaderSeed;
     private int ageTicks;
-    private int nextChunk;
+    private int nextTerrainStep;
     private boolean shattered;
 
     public CrystalBloomEvent(ServerLevel level, BlockPos target, double targetX, double targetY, double targetZ, int seed) {
@@ -40,7 +40,7 @@ public final class CrystalBloomEvent {
         this.targetZ = targetZ;
         this.shaderSeed = seed;
         this.spires = CrystalBloomGeometry.layout(seed);
-        this.digOrder = buildDigOrder();
+        this.terrainSteps = buildTerrainSteps();
     }
 
     /** @return true while the event or its staged crater is still active. */
@@ -55,37 +55,96 @@ public final class CrystalBloomEvent {
             shattered = true;
             discardNearbyNonPlayers();
         }
-        if (shattered && nextChunk < digOrder.size()) {
-            for (int i = 0; i < CHUNK_WORK_PER_TICK && nextChunk < digOrder.size(); i++) {
-                digChunk(digOrder.get(nextChunk++));
+        if (shattered) {
+            for (int i = 0; i < TERRAIN_WORK_PER_TICK && nextTerrainStep < terrainSteps.size(); i++) {
+                TerrainStep step = terrainSteps.get(nextTerrainStep);
+                if (step.at() > time) break;
+                nextTerrainStep++;
+                if (step.chunk() != null) digChunk(step.chunk());
+                else digFissureSegment(step.fissureIndex(), step.radius());
             }
         }
         ageTicks++;
-        return ageTicks < 60 * 20 || nextChunk < digOrder.size();
+        return ageTicks < 60 * 20 || nextTerrainStep < terrainSteps.size();
     }
 
+    private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius) {}
+
     /**
-     * Original CB_BLAST crater is worked from the middle outward, one chunk column
-     * at a time. Unloaded chunks are deliberately not force-loaded.
+     * Source schedule: chunk columns are dug from the centre outward, while nine
+     * wandering fissures open behind the shock and only after the crater is cleared.
      */
-    private List<ChunkPos> buildDigOrder() {
+    private List<TerrainStep> buildTerrainSteps() {
         int centerChunkX = BlockPos.containing(targetX, targetY, targetZ).getX() >> 4;
         int centerChunkZ = BlockPos.containing(targetX, targetY, targetZ).getZ() >> 4;
         int reach = (BLAST_RADIUS >> 4) + 2;
-        List<ChunkPos> chunks = new ArrayList<>();
+        List<TerrainStep> steps = new ArrayList<>();
         for (int cz = centerChunkZ - reach; cz <= centerChunkZ + reach; cz++) {
             for (int cx = centerChunkX - reach; cx <= centerChunkX + reach; cx++) {
                 double dx = (cx * 16.0 + 8.0) - targetX;
                 double dz = (cz * 16.0 + 8.0) - targetZ;
-                if (Math.hypot(dx, dz) <= BLAST_RADIUS + 24.0) chunks.add(new ChunkPos(cx, cz));
+                double radius = Math.hypot(dx, dz);
+                if (radius <= BLAST_RADIUS + 24.0) {
+                    steps.add(new TerrainStep(22.1 + radius / 70.0, new ChunkPos(cx, cz), -1, 0.0));
+                }
             }
         }
-        chunks.sort(Comparator.comparingDouble(chunk -> {
-            double dx = chunk.getMinBlockX() + 8.0 - targetX;
-            double dz = chunk.getMinBlockZ() + 8.0 - targetZ;
-            return dx * dx + dz * dz;
-        }));
-        return List.copyOf(chunks);
+        for (int i = 0; i < CrystalBloomGeometry.CRACK_COUNT; i++) {
+            CrystalBloomGeometry.Fissure fissure = CrystalBloomGeometry.fissure(i, shaderSeed);
+            for (double radius = CrystalBloomGeometry.CRACK_START_RADIUS;
+                 radius < fissure.length(); radius += 3.0) {
+                steps.add(new TerrainStep(CrystalBloomGeometry.fissureOpenTime(radius),
+                    null, i, radius));
+            }
+        }
+        steps.sort(Comparator.comparingDouble(TerrainStep::at));
+        return List.copyOf(steps);
+    }
+
+    /** One original cb_fissure segment: a narrow cut, glowing floor and calcite/amethyst walls. */
+    private void digFissureSegment(int index, double radius) {
+        CrystalBloomGeometry.Fissure fissure = CrystalBloomGeometry.fissure(index, shaderSeed);
+        double share = Math.max(0.0, Math.min(1.0,
+            1.0 - (radius - 88.0) / (fissure.length() - 88.0)));
+        double halfWidth = 1.0 + 2.2 * share;
+        int depth = (int)Math.round(5.0 + 13.0 * share);
+        double angle = CrystalBloomGeometry.fissureAngle(index, radius, shaderSeed);
+        double centerX = targetX + Math.cos(angle) * radius;
+        double centerZ = targetZ + Math.sin(angle) * radius;
+        int extent = (int)Math.ceil(halfWidth) + 2;
+        int xc = (int)Math.floor(centerX);
+        int zc = (int)Math.floor(centerZ);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        for (int z = zc - extent; z <= zc + extent; z++) {
+            for (int x = xc - extent; x <= xc + extent; x++) {
+                double dx = x + 0.5 - targetX;
+                double dz = z + 0.5 - targetZ;
+                double radial = Math.hypot(dx, dz);
+                if (radial < CrystalBloomGeometry.CRACK_START_RADIUS || radial > fissure.length()) continue;
+                double localAngle = CrystalBloomGeometry.fissureAngle(index, radial, shaderSeed);
+                double lateral = Math.abs(dx * Math.sin(localAngle) - dz * Math.cos(localAngle));
+                double along = Math.abs(dx * Math.cos(localAngle) + dz * Math.sin(localAngle) - radius);
+                if (along > 2.0 || !level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
+
+                double noise = CrystalBloomGeometry.terrainNoise(x, z, 5.0, shaderSeed ^ 0x50b);
+                if (lateral < halfWidth) {
+                    pos.set(x, target.getY() - depth - 1, z);
+                    BlockState floor = noise > 0.72 ? Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState()
+                        : Blocks.AMETHYST_BLOCK.defaultBlockState();
+                    if (!level.getBlockState(pos).hasBlockEntity()) level.setBlock(pos, floor, 3);
+                    for (int y = target.getY() - depth; y <= target.getY() - 1; y++) {
+                        pos.set(x, y, z);
+                        BlockState old = level.getBlockState(pos);
+                        if (!old.isAir() && !old.hasBlockEntity()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                } else if (lateral < halfWidth + 1.5) {
+                    BlockState wall = noise > 0.5 ? Blocks.AMETHYST_BLOCK.defaultBlockState()
+                        : Blocks.CALCITE.defaultBlockState();
+                    placeTerrainLayer(pos, x, z, target.getY() - depth, target.getY() - 1, wall);
+                }
+            }
+        }
     }
 
     private void digChunk(ChunkPos chunk) {
