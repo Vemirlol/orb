@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -24,6 +25,7 @@ public final class StrikeController {
 
     public static void register(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(StrikeController::onServerTick);
+        NeoForge.EVENT_BUS.addListener(StrikeController::onServerStopped);
     }
 
     public static boolean queue(ServerLevel level, BlockPos pos, StrikeType type, ServerPlayer player) {
@@ -48,7 +50,7 @@ public final class StrikeController {
             campaign.tickQueue();
             if (campaign.ticksRemaining() <= 0) {
                 ServerLevel level = campaign.resolveLevel(server);
-                CampaignData.PendingEvent saved = campaign.takePending();
+                CampaignData.PendingEvent saved = level == null ? null : campaign.takePending();
                 if (level != null && saved != null) {
                     execute(new Pending(level, new BlockPos(saved.x(), saved.y(), saved.z()),
                         saved.type(), saved.starter(), saved.playerX(), saved.playerZ()));
@@ -71,6 +73,13 @@ public final class StrikeController {
         while (downfalls.hasNext()) {
             if (!downfalls.next().tick()) downfalls.remove();
         }
+    }
+
+    private static void onServerStopped(ServerStoppedEvent event) {
+        ACTIVE_TSUNAMIS.clear();
+        ACTIVE_CRYSTAL_BLOOMS.clear();
+        ACTIVE_MOTHERSHIPS.clear();
+        ACTIVE_DOWNFALLS.clear();
     }
 
     private static void execute(Pending p) {
