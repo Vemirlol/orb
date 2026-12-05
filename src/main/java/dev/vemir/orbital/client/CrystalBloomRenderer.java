@@ -33,8 +33,9 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
-    private static final ConcurrentHashMap<Integer, List<CrystalBloomDebris.Piece>> DEBRIS = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<Integer, ConcurrentHashMap<Long, Integer>> LAND_HEIGHTS = new ConcurrentHashMap<>();
+    private static int debrisSeed = Integer.MIN_VALUE;
+    private static List<CrystalBloomDebris.Piece> cachedDebris = List.of();
+    private static final ConcurrentHashMap<Long, Integer> LAND_HEIGHTS = new ConcurrentHashMap<>();
 
     private CrystalBloomRenderer() {}
 
@@ -109,7 +110,7 @@ public final class CrystalBloomRenderer {
                                      EventSyncPayload state, double age,
                                      double cameraX, double cameraY, double cameraZ) {
         List<CrystalBloomDebris.Piece> pieces =
-            DEBRIS.computeIfAbsent(state.shaderSeed(), CrystalBloomDebris::layout);
+            debrisForSeed(state.shaderSeed());
         double elapsed = age - 22.0;
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (elapsed < 0.0) continue;
@@ -121,9 +122,8 @@ public final class CrystalBloomRenderer {
             double dy = 0.0;
             if (minecraft.level.hasChunkAt(new net.minecraft.core.BlockPos(landX, (int)state.targetY(), landZ))) {
                 long landKey = ((long)landX << 32) ^ (landZ & 0xffffffffL);
-                int groundY = LAND_HEIGHTS.computeIfAbsent(state.shaderSeed(), ignored -> new ConcurrentHashMap<>())
-                    .computeIfAbsent(landKey, ignored -> minecraft.level.getHeight(
-                        Heightmap.Types.MOTION_BLOCKING, landX, landZ));
+                int groundY = LAND_HEIGHTS.computeIfAbsent(landKey, ignored -> minecraft.level.getHeight(
+                    Heightmap.Types.MOTION_BLOCKING, landX, landZ));
                 dy = Mth.clamp((float)(groundY - state.targetY() + bowlDrop), -60.0f, 60.0f);
             }
 
@@ -170,6 +170,15 @@ public final class CrystalBloomRenderer {
             writeMesh(consumer, poseStack.last(), piece.mesh(), familyColor(piece.family()));
             poseStack.popPose();
         }
+    }
+
+    private static List<CrystalBloomDebris.Piece> debrisForSeed(int seed) {
+        if (debrisSeed != seed) {
+            cachedDebris = CrystalBloomDebris.layout(seed);
+            LAND_HEIGHTS.clear();
+            debrisSeed = seed;
+        }
+        return cachedDebris;
     }
 
     private static double rotateAxisY(double ax, double ay, double az,
