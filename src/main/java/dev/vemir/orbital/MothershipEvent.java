@@ -177,7 +177,7 @@ public final class MothershipEvent {
                     clearColumn(pos, x, z, yLow, yHigh);
                     if (Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ) >= radius - 1.0) {
                         for (int y = yLow; y <= yHigh; y++) {
-                            setNatural(pos, x, y, z, liningBlock(x, z, shaftIndex));
+                            placeIfSafe(pos, x, y, z, liningBlock(x, z, shaftIndex));
                         }
                     }
                 }
@@ -202,8 +202,9 @@ public final class MothershipEvent {
                     pos.set(x, y, z);
                     BlockState old = level.getBlockState(pos);
                     if (old.hasBlockEntity()) continue;
-                    if (roughness > 0.0 && terrainHash(x + salt, z - salt) < roughness) continue;
-                    level.setBlock(pos, block, 3);
+                    BlockState placed = roughness > 0.0 && terrainHash(x + salt, z - salt) < roughness
+                        ? Blocks.OBSIDIAN.defaultBlockState() : block;
+                    level.setBlock(pos, placed, 3);
                 }
             }
         }
@@ -327,6 +328,13 @@ public final class MothershipEvent {
         int x = alongX ? majorCell : minorCell;
         int z = alongX ? minorCell : majorCell;
         setNatural(pos, x, y, z, replacement);
+    }
+
+    private void placeIfSafe(BlockPos.MutableBlockPos pos, int x, int y, int z, BlockState replacement) {
+        if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()
+            || !level.hasChunkAt(new BlockPos(x, y, z))) return;
+        pos.set(x, y, z);
+        if (!level.getBlockState(pos).hasBlockEntity()) level.setBlock(pos, replacement, 3);
     }
 
     private void setNatural(BlockPos.MutableBlockPos pos, int x, int y, int z, BlockState replacement) {
