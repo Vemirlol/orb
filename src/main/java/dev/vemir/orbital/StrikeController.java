@@ -99,16 +99,14 @@ public final class StrikeController {
     }
 
     private static void startMothership(Pending p) {
-        ServerPlayer player = p.level.getServer().getPlayerList().getPlayer(p.starter);
-        double px = player == null ? p.pos.getX() + 400.0 : player.getX();
-        double pz = player == null ? p.pos.getZ() : player.getZ();
+        double px = p.playerX;
+        double pz = p.playerZ;
         ACTIVE_MOTHERSHIPS.add(new MothershipEvent(p.level, p.pos, px, pz));
     }
 
     private static void startDownfall(Pending p) {
-        ServerPlayer player = p.level.getServer().getPlayerList().getPlayer(p.starter);
-        double px = player == null ? p.pos.getX() + 400.0 : player.getX();
-        double pz = player == null ? p.pos.getZ() : player.getZ();
+        double px = p.playerX;
+        double pz = p.playerZ;
         ACTIVE_DOWNFALLS.add(new DownfallEvent(p.level, p.pos, px, pz));
     }
 
