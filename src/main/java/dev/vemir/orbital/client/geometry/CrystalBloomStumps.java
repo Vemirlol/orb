@@ -12,6 +12,8 @@ public final class CrystalBloomStumps {
 
     public record Stump(CrystalSpireMesh.Mesh mesh, double x, double z,
                         double visibleUntil, int family, int index) {}
+    public record Cluster(CrystalSpireMesh.Mesh mesh, double x, double y, double z,
+                          double visibleFrom, int family, int parent, int index) {}
 
     public static List<Stump> layout(int seed) {
         List<Stump> result = new ArrayList<>();
@@ -63,6 +65,62 @@ public final class CrystalBloomStumps {
                 + breakHeight * 0.8 + 20.0) / 70.0 + 0.15;
             result.add(new Stump(mesh, place.x(), place.z(), visibleUntil,
                 CrystalBloomGeometry.family(form.hue()), i));
+        }
+        return List.copyOf(result);
+    }
+
+    /** Original cb_cluster: small leaning crystals built round each surviving stump's foot. */
+    public static List<Cluster> clusters(int seed) {
+        List<Cluster> result = new ArrayList<>();
+        for (int i = 0; i < CrystalBloomGeometry.SPIRE_COUNT; i++) {
+            if (CrystalBloomDebris.breakHeight(i, seed,
+                CrystalBloomGeometry.place(i, seed).height()) < 0.5) continue;
+            CrystalBloomGeometry.Spire place = CrystalBloomGeometry.place(i, seed);
+            CrystalBloomGeometry.SpireForm form = CrystalBloomGeometry.form(i, seed);
+            int stumpFamily = CrystalBloomGeometry.family(form.hue());
+            int count = 4 + (int)(CrystalBloomGeometry.terrainRandom(i, seed, 40) * 5.0);
+            double stumpRadius = form.radius() * 0.5;
+            for (int k = 0; k < count; k++) {
+                double[] h = CrystalBloomDebris.random3(i * 16 + k, 540, seed);
+                double angle = h[0] * Math.PI * 2.0;
+                double distance = stumpRadius * (1.05 + 0.5 * h[1]) + 1.0;
+                double x = place.x() + Math.cos(angle) * distance;
+                double z = place.z() + Math.sin(angle) * distance;
+                double depth = Math.min(CrystalBloomGeometry.depth(x, z, seed, 200), 30.0);
+                double lean = 0.3 + 0.6 * h[2];
+                double heading = angle + (h[1] - 0.5) * 0.8;
+                V axis = new V(Math.sin(lean) * Math.cos(heading), Math.cos(lean),
+                    Math.sin(lean) * Math.sin(heading)).normalized();
+                double radius = 1.0 + 2.2 * h[1] * h[1];
+                double height = 4.0 + radius * 3.0 + 6.0 * h[0];
+                double tip = radius * 1.7;
+                double bodyHeight = height - tip;
+                List<CrystalSpireMesh.PlaneSpec> planes = new ArrayList<>(13);
+                for (int face = 0; face < 6; face++) {
+                    double a = face * Math.PI / 3.0;
+                    planes.add(new CrystalSpireMesh.PlaneSpec(Math.cos(a), 0.0, Math.sin(a), radius));
+                }
+                for (int face = 0; face < 6; face++) {
+                    double a = face * Math.PI / 3.0;
+                    double slope = radius / tip;
+                    planes.add(new CrystalSpireMesh.PlaneSpec(Math.cos(a), slope, Math.sin(a),
+                        radius + slope * bodyHeight));
+                }
+                planes.add(new CrystalSpireMesh.PlaneSpec(0.0, -1.0, 0.0, 3.0));
+
+                V u = axis.cross(new V(0, 0, 1)).normalized();
+                V w = u.cross(axis);
+                double rotation = h[0] * 9.0;
+                double cosine = Math.cos(rotation), sine = Math.sin(rotation);
+                V e1 = u.multiply(cosine).add(w.multiply(sine));
+                V e2 = u.multiply(-sine).add(w.multiply(cosine));
+                CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.buildPiece(planes,
+                    e1.x(), e1.y(), e1.z(), axis.x(), axis.y(), axis.z(),
+                    e2.x(), e2.y(), e2.z(), 0.0, 0.0, 0.0);
+                int family = h[2] > 0.8 ? (stumpFamily + 1) % 6 : stumpFamily;
+                double visibleFrom = 22.1 + (Math.hypot(x, z) + 10.0) / 70.0 + 0.15;
+                result.add(new Cluster(mesh, x, -depth, z, visibleFrom, family, i, k));
+            }
         }
         return List.copyOf(result);
     }
