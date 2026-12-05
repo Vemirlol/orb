@@ -51,10 +51,10 @@ public final class CrystalBloomRenderer {
 
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
-        EventSyncPayload current = EventStateCache.current();
-        if (current != null && !current.active()) {
+        EventSyncPayload latest = EventStateCache.latest();
+        if (latest != null && !latest.active()) {
             if (lastCrystalState != null
-                && lastCrystalState.dimension().equals(current.dimension())) {
+                && lastCrystalState.dimension().equals(latest.dimension())) {
                 lastCrystalState = null;
                 cachedDebris = List.of();
                 cachedStumps = List.of();
@@ -64,6 +64,7 @@ public final class CrystalBloomRenderer {
             }
             return;
         }
+        EventSyncPayload current = EventStateCache.current();
         if (current != null && current.active()) {
             if (!"crystal_bloom".equals(current.eventId())) {
                 lastCrystalState = null;
