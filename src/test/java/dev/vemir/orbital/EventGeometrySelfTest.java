@@ -1,6 +1,7 @@
 package dev.vemir.orbital;
 
 import java.util.List;
+import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 
 /** Dependency-free regression checks for the source-derived event geometry. */
 public final class EventGeometrySelfTest {
@@ -10,6 +11,7 @@ public final class EventGeometrySelfTest {
         tsunamiReferencePoints();
         crystalBloomLayoutIsStable();
         crystalBloomTerrainDepthMatchesSourceShape();
+        crystalSpireMeshIsClosedAndLit();
         mothershipAndDownfallReferencePoints();
         System.out.println("Orbital event geometry checks passed.");
     }
@@ -72,6 +74,22 @@ public final class EventGeometrySelfTest {
         checkClose(260.0, DownfallTimeline.sternRestDistance(100.0), 1.0e-9, "Downfall keeps wreck away from nearby player");
         check(DownfallTimeline.isFalling(20.0), "Downfall fall phase");
         check(DownfallTimeline.blackHoleIsOpen(45.0), "Downfall black hole phase");
+    }
+
+
+    private static void crystalSpireMeshIsClosedAndLit() {
+        CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.build(32.0f, 4.5f, 0.12f, -0.08f, 0x13572468);
+        check(mesh.vertices().size() == 25, "crystal mesh has six-sided lower, shoulder, crown and tip geometry");
+        check(mesh.triangleCount() == 48, "crystal mesh includes body, closed base and pointed crown triangles");
+        for (CrystalSpireMesh.Vertex vertex : mesh.vertices()) {
+            double normalLength = Math.sqrt(vertex.nx() * vertex.nx()
+                + vertex.ny() * vertex.ny() + vertex.nz() * vertex.nz());
+            check(Double.isFinite(normalLength), "crystal vertex normal is finite");
+            check(normalLength > 0.9 && normalLength < 1.1, "crystal vertex normal is normalized");
+        }
+        int[] indices = mesh.indices();
+        indices[0] = Integer.MAX_VALUE;
+        check(mesh.indices()[0] != Integer.MAX_VALUE, "mesh index array is defensively copied");
     }
 
     private static void check(boolean ok, String label) {
