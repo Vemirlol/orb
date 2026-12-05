@@ -87,6 +87,54 @@ public final class CrystalBloomGeometry {
         return Integer.toUnsignedLong(pcg(i ^ pcg(seed ^ pcg(k)))) / 4294967296.0;
     }
 
+    /**
+     * Source-equivalent Crystal Bloom crater depth (mod/src/strike/crystal.rs: cb_depth/cb_well_r).
+     * Returns blocks below the target's ground; the central well reaches the supplied bedrock depth.
+     */
+    public static int depth(double dx, double dz, int seed, int bottom) {
+        double r = Math.hypot(dx, dz);
+        if (r > 88.0 * 1.12) return 0;
+
+        double ca = dx / Math.max(r, 1.0e-6);
+        double sa = dz / Math.max(r, 1.0e-6);
+        if (r < wellRadius(ca, sa, seed)) return Math.max(0, bottom);
+
+        double edge = 88.0 * (1.0
+            + 0.08 * (noise(ca * 300.0 + 1000.0, sa * 300.0 + 1000.0, 70.0, seed ^ 0x501) * 2.0 - 1.0)
+            + 0.03 * (noise(ca * 300.0 + 1000.0, sa * 300.0 + 1000.0, 20.0, seed ^ 0x502) * 2.0 - 1.0));
+        if (r >= edge) return 0;
+
+        double u = r / edge;
+        double d = 28.0 * Math.pow(1.0 - u * u, 0.75)
+            + 2.5 * (noise(dx, dz, 14.0, seed ^ 0x503) - 0.5);
+        return Math.max(0, Math.min(Math.max(0, bottom), (int) Math.round(d)));
+    }
+
+    private static double wellRadius(double ca, double sa, int seed) {
+        return 10.0 * (1.0 + 0.2
+            * (noise(ca * 60.0 + 1000.0, sa * 60.0 + 1000.0, 9.0, seed ^ 0x504) * 2.0 - 1.0));
+    }
+
+    /** Smooth value noise used by the original terrain planner. */
+    private static double noise(double x, double z, double scale, int seed) {
+        double fx = x / scale, fz = z / scale;
+        double ix = Math.floor(fx), iz = Math.floor(fz);
+        double tx = fx - ix, tz = fz - iz;
+        double sx = tx * tx * (3.0 - 2.0 * tx);
+        double sz = tz * tz * (3.0 - 2.0 * tz);
+        int gx = (int) ix, gz = (int) iz;
+        double a = noiseHash(gx, gz, seed);
+        double b = noiseHash(gx + 1, gz, seed);
+        double c = noiseHash(gx, gz + 1, seed);
+        double d = noiseHash(gx + 1, gz + 1, seed);
+        return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
+    }
+
+    private static double noiseHash(int x, int z, int seed) {
+        int cell = x * 73_856_093 ^ z * 19_349_663;
+        return mh(cell, seed, 77);
+    }
+
     public static int family(double hue) {
         double wrapped = hue + 0.45;
         wrapped -= Math.floor(wrapped);
