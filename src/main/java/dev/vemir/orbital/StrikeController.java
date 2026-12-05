@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -171,9 +172,20 @@ public final class StrikeController {
     private static void startCrystalBloom(Pending p) {
         int shaderSeed = eventShaderSeed(p);
         int planSeed = eventPlanSeed(p);
+        // Crystal Bloom is a ground excavation, not a point-in-air strike.
+        // Use the clicked block's centre and the actual surface height so a
+        // side-face click cannot put the crater plane below/inside the terrain.
+        int surfaceX = p.pos.getX();
+        int surfaceZ = p.pos.getZ();
+        double targetX = surfaceX + 0.5;
+        double targetZ = surfaceZ + 0.5;
+        double targetY = p.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            surfaceX, surfaceZ);
         ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos,
-            roundTargetPoint(p.targetX), roundTargetPoint(p.targetY), roundTargetPoint(p.targetZ), shaderSeed));
-        broadcastStart(p, shaderSeed, planSeed, 60 * 20);
+            roundTargetPoint(targetX), roundTargetPoint(targetY), roundTargetPoint(targetZ), shaderSeed));
+        broadcastStart(new Pending(p.level, p.pos, p.type, p.starter,
+            targetX, targetY, targetZ, p.playerX, p.playerY, p.playerZ),
+            shaderSeed, planSeed, 60 * 20);
     }
 
     private static void crater(ServerLevel level, BlockPos center, int radius, int depth, BlockState floor) {
