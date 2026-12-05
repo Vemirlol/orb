@@ -25,7 +25,7 @@ public final class MothershipEvent {
 
     public boolean tick() {
         double t = ageTicks / 20.0;
-        if (ageTicks % 3 == 0 && t >= MothershipTimeline.ARRIVAL && t <= MothershipTimeline.DEPARTURE) {
+        if (ageTicks % 3 == 0 && t >= MothershipTimeline.ARRIVAL && t <= MothershipTimeline.END) {
             renderShip(t);
         }
         if (ageTicks % 2 == 0 && t >= MothershipTimeline.BEAM_HIT && t <= MothershipTimeline.BEAM_CUTOFF) {
@@ -40,9 +40,11 @@ public final class MothershipEvent {
 
     private void renderShip(double t) {
         double progress = smooth((t - MothershipTimeline.ARRIVAL) / 2.0);
-        double lift = (1.0 - progress) * 90.0;
-        double cx = target.getX() + 0.5 - axis[0] * 24.0;
-        double cz = target.getZ() + 0.5 - axis[1] * 24.0;
+        double departure = smooth((t - MothershipTimeline.DEPARTURE)
+            / (MothershipTimeline.END - MothershipTimeline.DEPARTURE));
+        double lift = (1.0 - progress) * 90.0 + departure * 180.0;
+        double cx = target.getX() + 0.5 - axis[0] * 24.0 + axis[0] * departure * 180.0;
+        double cz = target.getZ() + 0.5 - axis[1] * 24.0 + axis[1] * departure * 180.0;
         double px = -axis[1], pz = axis[0];
         double y = target.getY() + MothershipTimeline.SHIP_HEIGHT + lift;
         // Layered, source-inspired hull silhouette: central spine, two wings and engine line.
