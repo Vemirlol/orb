@@ -17,7 +17,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Validate original composed WGSL shaders with Naga
         run: |
-          cargo run --manifest-path tools/wgslcheck/Cargo.toml -- \
+          cargo run --manifest-path tools/wgslcheck/Cargo.toml -- --glsl-out build/generated/originalShaders/assets/orbital_events/shaders/runtime \
             src/main/resources/assets/orbital_events/shaders/original/horizon_mod_post.wgsl \
             src/main/resources/assets/orbital_events/shaders/original/strike.wgsl \
             src/main/resources/assets/orbital_events/shaders/original/strike.wgsl \
