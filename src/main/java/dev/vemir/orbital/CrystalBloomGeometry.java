@@ -216,11 +216,6 @@ public final class CrystalBloomGeometry {
         return Math.max(0, Math.min(Math.max(0, bottom), (int) Math.round(d)));
     }
 
-    private static double wellRadius(double ca, double sa, int seed) {
-        return 10.0 * (1.0 + 0.2
-            * (noise(ca * 60.0 + 1000.0, sa * 60.0 + 1000.0, 9.0, seed ^ 0x504) * 2.0 - 1.0));
-    }
-
     /** Smooth value noise used by the original terrain planner. */
     private static double noise(double x, double z, double scale, int seed) {
         double fx = x / scale, fz = z / scale;
