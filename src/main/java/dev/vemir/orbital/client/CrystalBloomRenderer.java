@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.vemir.orbital.CrystalBloomGeometry;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
+import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -106,12 +107,30 @@ public final class CrystalBloomRenderer {
             writeMesh(consumer, poseStack.last(), mesh, hueColor(form.hue()));
             poseStack.popPose();
         }
+            renderOrbiters(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
         } else {
             renderDebris(minecraft, poseStack, consumer, state, age, camera.x, camera.y, camera.z);
         }
 
         buffers.endBatch(renderType);
         poseStack.popPose();
+    }
+
+    private static void renderOrbiters(PoseStack poseStack, VertexConsumer consumer,
+                                       EventSyncPayload state, double time,
+                                       double cameraX, double cameraY, double cameraZ) {
+        CrystalSpireMesh.Mesh mesh = CrystalBloomOrbiters.mesh();
+        for (CrystalBloomOrbiters.Orbiter orbiter : CrystalBloomOrbiters.at(state.shaderSeed(), time)) {
+            poseStack.pushPose();
+            poseStack.translate(state.targetX() + orbiter.x() - cameraX,
+                state.targetY() + orbiter.y() - cameraY,
+                state.targetZ() + orbiter.z() - cameraZ);
+            poseStack.mulPose(new Quaternionf().rotationAxis((float)orbiter.angle(),
+                new Vector3f((float)orbiter.axisX(), (float)orbiter.axisY(), (float)orbiter.axisZ())));
+            poseStack.scale((float)orbiter.size(), (float)orbiter.size(), (float)orbiter.size());
+            writeMesh(consumer, poseStack.last(), mesh, familyColor(orbiter.family()));
+            poseStack.popPose();
+        }
     }
 
     @SubscribeEvent
