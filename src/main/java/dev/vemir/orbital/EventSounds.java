@@ -19,6 +19,12 @@ public final class EventSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_DEPART = register("mothership_depart", "mothership/depart");
     public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_BOOM = register("mothership_boom", "mothership/boom");
     public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_HUM = register("mothership_hum", "mothership/hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_BEAM1 = register("mothership_beam1", "mothership/beam1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_BEAM2 = register("mothership_beam2", "mothership/beam2");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_RUMBLE = register("mothership_rumble", "mothership/rumble");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_CUTOFF = register("mothership_cutoff", "mothership/cutoff");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_SWEEP1 = register("mothership_sweep1", "mothership/sweep1");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MOTHERSHIP_SWEEP2 = register("mothership_sweep2", "mothership/sweep2");
 
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_APPROACH = register("downfall_approach", "downfall/approach");
     public static final DeferredHolder<SoundEvent, SoundEvent> DOWNFALL_BATTERY = register("downfall_battery", "downfall/battery1");
