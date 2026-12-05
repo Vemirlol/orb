@@ -464,14 +464,12 @@ public final class CrystalBloomRenderer {
         double cameraOffsetX = state.targetX() - cameraX;
         double cameraOffsetY = state.targetY() - cameraY;
         double cameraOffsetZ = state.targetZ() - cameraZ;
-        double[] shellCameraDistanceSq = new double[CrystalBloomGlitter.SHELLS];
         boolean[] shellMayBeVisible = new boolean[CrystalBloomGlitter.SHELLS];
         for (int shell = 0; shell < CrystalBloomGlitter.SHELLS; shell++) {
             double cy = cameraOffsetY + centerYs[shell];
             double distance = Math.sqrt(cameraOffsetX * cameraOffsetX
                 + cy * cy + cameraOffsetZ * cameraOffsetZ);
             shellMayBeVisible[shell] = distance - radii[shell] <= 180.0;
-            shellCameraDistanceSq[shell] = distance * distance;
         }
 
         CrystalSpireMesh.Mesh mesh = CrystalBloomOrbiters.mesh();
