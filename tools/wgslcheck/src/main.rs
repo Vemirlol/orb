@@ -76,8 +76,12 @@ fn main() {
                                 "@group(0) @binding(5) var mod_data: texture_1d<u32>;",
                             )
                             .replace(
-                                "fn cb_u(i: u32) -> u32 {\n    return select(0u, mod_data[min(i, arrayLength(&mod_data) - 1u)], i < arrayLength(&mod_data));\n}",
-                                "fn cb_u(i: u32) -> u32 {\n    let last = textureDimensions(mod_data) - 1u;\n    return textureLoad(mod_data, i32(min(i, last)), 0).r;\n}",
+                                "arrayLength(&mod_data)",
+                                "textureDimensions(mod_data)",
+                            )
+                            .replace(
+                                "mod_data[min(i, textureDimensions(mod_data) - 1u)]",
+                                "textureLoad(mod_data, i32(min(i, textureDimensions(mod_data) - 1u)), 0).r",
                             );
                         match naga::front::wgsl::parse_str(&compat_source) {
                             Ok(compat_module) => match naga::valid::Validator::new(
