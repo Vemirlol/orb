@@ -78,7 +78,7 @@ public final class CrystalBloomMotes {
     }
 
     /** Exact unsigned PCG3D sequence used by the original WGSL mote cells. */
-    private static double[] pcg3d(int x, int y, int z) {
+    public static double[] pcg3d(int x, int y, int z) {
         int vx = x * 1_664_525 + 1_013_904_223;
         int vy = y * 1_664_525 + 1_013_904_223;
         int vz = z * 1_664_525 + 1_013_904_223;
