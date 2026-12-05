@@ -243,7 +243,8 @@ public final class EventGeometrySelfTest {
                 "foot crystal placement is deterministic for the source seed");
             check(cluster.mesh().triangleCount() >= 12, "each foot crystal is a closed 3D hexagonal solid");
             check(cluster.family() >= 0 && cluster.family() < 6, "foot crystals retain one of six source families");
-            check(cluster.visibleFrom() > 22.0, "foot crystals appear after their crater floor is built");
+            checkClose(22.1 + Math.hypot(cluster.x(), cluster.z()) / 70.0,
+                cluster.visibleFrom(), 1.0e-9, "foot crystals follow the original outward crater-dig schedule");
         }
     }
 
