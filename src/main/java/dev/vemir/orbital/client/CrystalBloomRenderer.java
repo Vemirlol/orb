@@ -31,8 +31,8 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
  * mod's cb_place/cb_form/cb_hue/cb_grow functions. The mesh is real triangle
  * geometry, not particles or screen-space billboards.
  *
- * Remaining rendering work: scene refraction/reflection, internal light transport,
- * orbiting shards and the original post-processing pass.
+ * Remaining rendering work: scene refraction/reflection, internal light transport
+ * and the original post-processing pass.
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
@@ -52,6 +52,18 @@ public final class CrystalBloomRenderer {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
         EventSyncPayload current = EventStateCache.current();
+        if (current != null && !current.active()) {
+            if (lastCrystalState != null
+                && lastCrystalState.dimension().equals(current.dimension())) {
+                lastCrystalState = null;
+                cachedDebris = List.of();
+                cachedStumps = List.of();
+                debrisSeed = Integer.MIN_VALUE;
+                debrisStartTime = Long.MIN_VALUE;
+                LAND_HEIGHTS.clear();
+            }
+            return;
+        }
         if (current != null && current.active()) {
             if (!"crystal_bloom".equals(current.eventId())) {
                 lastCrystalState = null;
