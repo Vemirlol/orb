@@ -5,6 +5,7 @@ import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
 import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
+import dev.vemir.orbital.client.geometry.MothershipMesh;
 
 /** Dependency-free regression checks for the source-derived event geometry. */
 public final class EventGeometrySelfTest {
@@ -21,6 +22,7 @@ public final class EventGeometrySelfTest {
         crystalBloomDebrisMatchesSourceChunkPlan();
         crystalBloomOrbitersMatchSourceTimingAndGeometry();
         crystalBloomStumpsFollowOriginalBreakPlanes();
+        mothershipSdfProducesFullScaleSolidHull();
         mothershipAndDownfallReferencePoints();
         System.out.println("Orbital event geometry checks passed.");
     }
@@ -222,6 +224,22 @@ public final class EventGeometrySelfTest {
             check(stump.mesh().triangleCount() >= 12, "each stump is a closed clipped solid mesh");
             check(stump.visibleUntil() > 22.0, "stump persists through the detonation until its ground column is built");
         }
+    }
+
+    private static void mothershipSdfProducesFullScaleSolidHull() {
+        CrystalSpireMesh.Mesh hull = MothershipMesh.build();
+        check(hull.triangleCount() > 1000, "Mothership SDF becomes a real closed 3D hull mesh");
+        double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
+        double minZ = Double.POSITIVE_INFINITY, maxZ = Double.NEGATIVE_INFINITY;
+        for (CrystalSpireMesh.Vertex vertex : hull.vertices()) {
+            minX = Math.min(minX, vertex.x()); maxX = Math.max(maxX, vertex.x());
+            minY = Math.min(minY, vertex.y()); maxY = Math.max(maxY, vertex.y());
+            minZ = Math.min(minZ, vertex.z()); maxZ = Math.max(maxZ, vertex.z());
+        }
+        check(minX < -540.0 && maxX > 540.0, "Mothership hull retains its full 1120-block length");
+        check(minY <= 0.0 && maxY >= 150.0, "Mothership hull retains the source tier heights");
+        check(minZ < -300.0 && maxZ > 300.0, "Mothership hull includes both sponsons");
     }
 
     private static void check(boolean ok, String label) {
