@@ -12,6 +12,7 @@ public final class EventGeometrySelfTest {
         crystalBloomLayoutIsStable();
         crystalBloomTerrainDepthMatchesSourceShape();
         crystalSpireMeshIsClosedAndLit();
+        crystalBloomSourceFormAndGrowthAreStable();
         mothershipAndDownfallReferencePoints();
         System.out.println("Orbital event geometry checks passed.");
     }
@@ -90,6 +91,30 @@ public final class EventGeometrySelfTest {
         int[] indices = mesh.indices();
         indices[0] = Integer.MAX_VALUE;
         check(mesh.indices()[0] != Integer.MAX_VALUE, "mesh index array is defensively copied");
+    }
+
+    private static void crystalBloomSourceFormAndGrowthAreStable() {
+        int seed = 0x13572468;
+        for (int i = 0; i < CrystalBloomGeometry.SPIRE_COUNT; i++) {
+            CrystalBloomGeometry.SpireForm a = CrystalBloomGeometry.form(i, seed);
+            CrystalBloomGeometry.SpireForm b = CrystalBloomGeometry.form(i, seed);
+            check(a.equals(b), "source crystal form is deterministic");
+            check(a.radius() > 0.0 && a.lean() >= 0.0, "source crystal dimensions are valid");
+            check(a.hue() >= 0.0 && a.hue() < 1.0, "source crystal hue is wrapped");
+        }
+        CrystalBloomGeometry.SpireForm heart = CrystalBloomGeometry.form(5, seed);
+        checkClose(30.0, heart.radius(), 1.0e-9, "original heart apothem");
+        checkClose(0.035, heart.lean(), 1.0e-9, "original heart lean");
+        CrystalBloomGeometry.Growth leadEarly = CrystalBloomGeometry.growth(0, 0.05, 200.0);
+        check(leadEarly.heightFraction() > 0.0 && leadEarly.heightFraction() < 0.06,
+            "lead spire follows the original initial catch curve");
+        CrystalBloomGeometry.Growth leadSurge = CrystalBloomGeometry.growth(0, 1.65, 200.0);
+        check(leadSurge.heightFraction() > 0.134 && leadSurge.heightFraction() < 1.03,
+            "lead spire follows the original surge curve");
+        CrystalBloomGeometry.Growth bloom = CrystalBloomGeometry.growth(6, 0.5, 200.0);
+        checkClose(0.3, bloom.heightFraction(), 1.0e-9, "bloom spire first growth push");
+        check(CrystalBloomGeometry.growth(6, 0.0, 200.0).heightFraction() == 0.0,
+            "bloom spire is absent before its start time");
     }
 
     private static void check(boolean ok, String label) {
