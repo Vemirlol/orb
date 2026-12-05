@@ -119,7 +119,8 @@ public final class CrystalBloomGeometry {
         }
         double hue = (0.13 * i + mh(i, seed, 23) * 0.18 + out / TAU * 0.6);
         hue -= Math.floor(hue);
-        return new SpireForm(radius, lean, heading, mh(i, seed, 14) * TAU, hue,\n            (mh(i, seed, 21) - 0.5) * 0.7, (mh(i, seed, 22) - 0.5) * 0.7, mh(i, seed, 24));
+        return new SpireForm(radius, lean, heading, mh(i, seed, 14) * TAU, hue,
+            (mh(i, seed, 21) - 0.5) * 0.7, (mh(i, seed, 22) - 0.5) * 0.7, mh(i, seed, 24));
     }
 
     /** Source-equivalent cb_grow: the first six shards catch/strain/surge; the rest bloom in three pushes. */
