@@ -79,7 +79,7 @@ public final class CampaignData extends SavedData {
     public void tickQueue() {
         if (queued && ticksRemaining > 0) {
             ticksRemaining--;
-            setDirty();
+            if (ticksRemaining % 20 == 0 || ticksRemaining == 0) setDirty();
         }
     }
 
