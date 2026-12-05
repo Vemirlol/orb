@@ -9,9 +9,12 @@ The repository now contains:
 - the source-derived deterministic Crystal Bloom layout for all 46 spires;
 - a Java port of the original Tsunami wave kinematics (42-second timeline, speed curve, face profile, envelope, drain and player-impact timing);
 - a server-side 180-second launch queue;
-- an initial moving Tsunami particle front that uses the ported geometry and does not force-load chunks.
+- a moving Tsunami particle front driven by the ported wave geometry;
+- source-timed Mothership arrival, hull-silhouette, beam and 100-block sweep particle sequence;
+- source-timed Downfall hull, battery-fire, meteor-fall, impact and black-hole particle sequence;
+- original item textures/models/localization stored in the correct Minecraft resource path.
 
-**This is still not a faithful/complete port and is not ready for a valuable survival world.** The current Mothership and Downfall effects remain rough prototypes. Crystal Bloom uses a low-resolution block/particle stand-in, not the original animated 3D spires and shatter. Tsunami currently renders a particle front only; the original GPU water mesh, carried-player sequence, sounds and staged terrain aftermath are not implemented.
+**This is still not a faithful/complete port and is not ready for a valuable survival world.** Mothership and Downfall now have source-timed server-particle sequences, but their original 3D ship/meteor meshes, client-side animation and terrain aftermath are not implemented. Crystal Bloom uses a low-resolution block/particle stand-in, not the original animated 3D spires and shatter. Tsunami currently renders a particle front only; the original GPU water mesh, carried-player sequence, sounds and staged terrain aftermath are not implemented.
 
 ## Known limitations
 
