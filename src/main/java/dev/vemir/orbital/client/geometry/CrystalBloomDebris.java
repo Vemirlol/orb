@@ -1,0 +1,249 @@
+package dev.vemir.orbital.client.geometry;
+
+import dev.vemir.orbital.CrystalBloomGeometry;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Deterministic CPU port of cb_chunks/cb_chunk in the original Crystal Bloom
+ * plan. Each falling shard is a real convex mesh clipped from its parent spire.
+ */
+public final class CrystalBloomDebris {
+    private static final double TAU = Math.PI * 2.0;
+    private static final double GRAVITY = 22.0;
+    private static final double LAND_SCALE = 0.5;
+    private static final double IMPACT_TIME = 0.15;
+
+    private CrystalBloomDebris() {}
+
+    public record Piece(int id, CrystalSpireMesh.Mesh mesh,
+                        double x, double y, double z,
+                        double vx, double vy, double vz,
+                        double flightTime, double restTime,
+                        double spinX, double spinY, double spinZ, double spinRate,
+                        double length, double width, int family,
+                        double landingX, double landingZ) {}
+
+    private record V(double x, double y, double z) {
+        V add(V b) { return new V(x + b.x, y + b.y, z + b.z); }
+        V subtract(V b) { return new V(x - b.x, y - b.y, z - b.z); }
+        V multiply(double s) { return new V(x * s, y * s, z * s); }
+        double dot(V b) { return x * b.x + y * b.y + z * b.z; }
+        V cross(V b) { return new V(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x); }
+        double length() { return Math.sqrt(dot(this)); }
+        V normalized() { double l = length(); return l < 1.0e-12 ? new V(0, 1, 0) : multiply(1.0 / l); }
+    }
+
+    public static List<Piece> layout(int seed) {
+        List<Piece> out = new ArrayList<>(240);
+        for (int i = 0; i < CrystalBloomGeometry.SPIRE_COUNT; i++) {
+            CrystalBloomGeometry.Spire place = CrystalBloomGeometry.place(i, seed);
+            CrystalBloomGeometry.SpireForm form = CrystalBloomGeometry.form(i, seed);
+            double h = place.height();
+            double breakHeight = breakHeight(i, seed, h);
+            double breakTiltX = breakTiltX(i, seed);
+            double breakTiltZ = breakTiltZ(i, seed);
+            double span = h - (breakHeight > 0.5 ? breakHeight : 0.0);
+            int segments = Math.max(2, Math.min(6,
+                (int)(span / (10.0 + form.radius() * 1.1))));
+
+            V axis = new V(Math.sin(form.lean()) * Math.cos(form.heading()),
+                Math.cos(form.lean()), Math.sin(form.lean()) * Math.sin(form.heading())).normalized();
+            V u = axis.cross(new V(0, 0, 1)).normalized();
+            V w = u.cross(axis);
+            double cos = Math.cos(form.rotation());
+            double sin = Math.sin(form.rotation());
+            V e1 = u.multiply(cos).add(w.multiply(sin));
+            V e2 = u.multiply(-sin).add(w.multiply(cos));
+
+            List<CrystalSpireMesh.PlaneSpec> faces = sourceFaces(i, seed, place, form);
+            for (int k = 0; k < segments; k++) {
+                boolean split = form.radius() > 11.0 && k < segments - 1;
+                int halves = split ? 2 : 1;
+                double ylo = cutHeight(i, k, segments, breakHeight > 0.5 ? breakHeight : 0.0, span, seed);
+                double yhi = cutHeight(i, k + 1, segments, breakHeight > 0.5 ? breakHeight : 0.0, span, seed);
+                double ym = k == segments - 1 ? ylo + (yhi - ylo) * 0.4 : (ylo + yhi) * 0.5;
+                double len = yhi - ylo;
+
+                for (int half = 0; half < halves; half++) {
+                    double cx = 0.0, cz = 0.0, width = form.radius();
+                    double splitNx = 0.0, splitNz = 0.0, splitDistance = 1.0e7;
+                    if (split) {
+                        double[] hs = h3(i * 16 + k, 503, seed);
+                        double ph = hs[0] * TAU;
+                        double offset = (hs[1] - 0.5) * form.radius() * 0.5;
+                        double side = half == 1 ? 1.0 : -1.0;
+                        cx = Math.cos(ph) * (offset + side * form.radius() * 0.45);
+                        cz = Math.sin(ph) * (offset + side * form.radius() * 0.45);
+                        width = form.radius() * 0.6;
+                        if (half == 1) {
+                            splitNx = -Math.cos(ph); splitNz = -Math.sin(ph); splitDistance = -offset;
+                        } else {
+                            splitNx = Math.cos(ph); splitNz = Math.sin(ph); splitDistance = offset;
+                        }
+                    }
+
+                    List<CrystalSpireMesh.PlaneSpec> planes = new ArrayList<>(faces);
+                    if (k == 0 && breakHeight > 0.5) {
+                        planes.add(new CrystalSpireMesh.PlaneSpec(-breakTiltX, -1.0, -breakTiltZ, -breakHeight));
+                    } else {
+                        double[] lo = cutAt(i, k, segments, breakHeight > 0.5 ? breakHeight : 0.0, span, form.radius(), seed);
+                        planes.add(new CrystalSpireMesh.PlaneSpec(-lo[0], -lo[1], -lo[2], -lo[3]));
+                    }
+                    if (k == segments - 1) {
+                        planes.add(new CrystalSpireMesh.PlaneSpec(0.0, 1.0, 0.0, 1.0e7));
+                    } else {
+                        double[] hi = cutAt(i, k + 1, segments, breakHeight > 0.5 ? breakHeight : 0.0, span, form.radius(), seed);
+                        planes.add(new CrystalSpireMesh.PlaneSpec(hi[0], hi[1], hi[2], hi[3]));
+                    }
+                    planes.add(new CrystalSpireMesh.PlaneSpec(splitNx, 0.0, splitNz, splitDistance));
+
+                    double centerX = place.x() + e1.x() * cx + axis.x() * ym + e2.x() * cz;
+                    double centerY = e1.y() * cx + axis.y() * ym + e2.y() * cz;
+                    double centerZ = place.z() + e1.z() * cx + axis.z() * ym + e2.z() * cz;
+
+                    int pieceIndex = i * 16 + k * 2 + half;
+                    double[] hm = h3(pieceIndex, 504, seed);
+                    double ol = Math.hypot(centerX + 0.01, centerZ);
+                    double ox = (centerX + 0.01) / ol;
+                    double oz = centerZ / ol;
+                    double az = (hm[1] - 0.5) * 0.9;
+                    double outX = ox * Math.cos(az) - oz * Math.sin(az);
+                    double outZ = ox * Math.sin(az) + oz * Math.cos(az);
+                    double vy = 6.0 + 17.0 * hm[2];
+                    double mass = 1.4 - 0.5 * clamp(width * len / 600.0, 0.0, 1.0);
+                    double y0 = Math.max(centerY, 0.0);
+                    double tl0 = (vy + Math.sqrt(vy * vy + 2.0 * GRAVITY * y0)) / GRAVITY;
+                    double vh = Math.min((11.0 + 26.0 * hm[0] + y0 * 0.08) * mass,
+                        Math.max(225.0 - Math.hypot(centerX, centerZ), 10.0) / tl0);
+                    double r1 = Math.hypot(centerX + outX * vh * tl0, centerZ + outZ * vh * tl0);
+                    double flight = (vy + Math.sqrt(vy * vy + 2.0 * GRAVITY * (y0 + bowlDepth(r1)))) / GRAVITY;
+                    double landingX = centerX + outX * vh * flight;
+                    double landingZ = centerZ + outZ * vh * flight;
+                    double landingRadius = Math.hypot(landingX, landingZ);
+                    double rest = flight;
+                    if (landingRadius < 150.0) {
+                        rest = Math.max(rest, 22.1 + (landingRadius + 20.0) / 70.0 + 0.15 - 22.0);
+                    }
+                    rest = Math.max(rest, flight + 0.16);
+
+                    double[] hsn = h3(i * 16 + k * 2 + half, 505, seed);
+                    double rate = (0.8 + 2.6 * hsn[0]) * 14.0 / (14.0 + len * 0.35 + width * 0.25)
+                        * (hsn[1] > 0.5 ? 1.0 : -1.0);
+                    V spin = new V(hsn[0] - 0.5, hsn[1] - 0.5 + 0.01, hsn[2] - 0.5).normalized();
+                    CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.buildPiece(planes,
+                        e1.x(), e1.y(), e1.z(), axis.x(), axis.y(), axis.z(),
+                        e2.x(), e2.y(), e2.z(), cx, ym, cz);
+                    if (mesh.triangleCount() == 0) continue;
+                    out.add(new Piece(pieceIndex, mesh, centerX, centerY, centerZ,
+                        outX * vh, vy, outZ * vh, flight, rest,
+                        spin.x(), spin.y(), spin.z(), rate, len, width,
+                        CrystalBloomGeometry.family(form.hue()), landingX, landingZ));
+                }
+            }
+        }
+        out.sort((a, b) -> Integer.compare(a.id(), b.id()));
+        return List.copyOf(out);
+    }
+
+    private static List<CrystalSpireMesh.PlaneSpec> sourceFaces(int i, int seed,
+            CrystalBloomGeometry.Spire place, CrystalBloomGeometry.SpireForm form) {
+        double radius = form.radius();
+        double topRadius = radius * 0.8;
+        double tip = Math.min(topRadius * (1.3 + 1.5 * form.tipVariation()), place.height() + 20.0);
+        double bodyHeight = place.height() - tip;
+        double slope = (radius - topRadius) / Math.max(bodyHeight + 40.0, 1.0);
+        List<CrystalSpireMesh.PlaneSpec> faces = new ArrayList<>(13);
+        for (int k = 0; k < 6; k++) {
+            double angle = k * Math.PI / 3.0;
+            double nx = Math.cos(angle), nz = Math.sin(angle);
+            double skew = 1.0 + 0.35 * (fract(form.hue() * 91.7 + k * 0.618) - 0.5);
+            faces.add(new CrystalSpireMesh.PlaneSpec(nx, slope, nz, (radius - slope * 40.0) * skew));
+        }
+        for (int k = 0; k < 6; k++) {
+            double angle = k * Math.PI / 3.0;
+            double nx = Math.cos(angle), nz = Math.sin(angle);
+            double m = (topRadius - (nx * form.apexX() + nz * form.apexZ()) * topRadius) / Math.max(tip, 0.5);
+            faces.add(new CrystalSpireMesh.PlaneSpec(nx, m, nz, topRadius + m * bodyHeight));
+        }
+        faces.add(new CrystalSpireMesh.PlaneSpec(0.0, -1.0, 0.0, 40.0));
+        return faces;
+    }
+
+    private static double breakHeight(int i, int seed, double height) {
+        if (i == 5) return 0.0;
+        if (!(i < 6 || (i - 6) % 4 == 0 || mh(i, seed, 26) < 0.3)) return 0.0;
+        return clamp(height * (0.06 + 0.14 * mh(i, seed, 18)), 6.0, 34.0);
+    }
+    private static double breakTiltX(int i, int seed) { return Math.cos(mh(i, seed, 19) * TAU) * (0.25 + 0.55 * mh(i, seed, 20)); }
+    private static double breakTiltZ(int i, int seed) { return Math.sin(mh(i, seed, 19) * TAU) * (0.25 + 0.55 * mh(i, seed, 20)); }
+
+    private static double[] cutAt(int i, int k, int segments, double h0, double span, double radius, int seed) {
+        double total = 0.0, at = 0.0;
+        for (int j = 0; j < segments; j++) {
+            double weight = 0.45 + h3(i * 16 + j, 501, seed)[0];
+            if (j < k) at += weight;
+            total += weight;
+        }
+        double h = h0 + span * at / total;
+        double[] hc = h3(i * 16 + k, 502, seed);
+        double m = Math.min(0.4 * span / segments / radius, 1.1);
+        return new double[] {(hc[0] - 0.5) * m, 1.0, (hc[1] - 0.5) * m, h};
+    }
+
+    private static double cutHeight(int i, int k, int segments, double h0, double span, int seed) {
+        double total = 0.0, at = 0.0;
+        for (int j = 0; j < segments; j++) {
+            double weight = 0.45 + h3(i * 16 + j, 501, seed)[0];
+            if (j < k) at += weight;
+            total += weight;
+        }
+        return h0 + span * at / total;
+    }
+
+    private static double[] h3(int f, int k, int seed) {
+        int[] v = pcg3d(new int[] {f, k, seed});
+        return new double[] {
+            Integer.toUnsignedLong(v[0]) / 4294967295.0,
+            Integer.toUnsignedLong(v[1]) / 4294967295.0,
+            Integer.toUnsignedLong(v[2]) / 4294967295.0
+        };
+    }
+
+    private static int[] pcg3d(int[] input) {
+        int[] v = new int[3];
+        for (int i = 0; i < 3; i++) v[i] = input[i] * 1_664_525 + 1_013_904_223;
+        v[0] += v[1] * v[2];
+        v[1] += v[2] * v[0];
+        v[2] += v[0] * v[1];
+        for (int i = 0; i < 3; i++) v[i] ^= v[i] >>> 16;
+        v[0] += v[1] * v[2];
+        v[1] += v[2] * v[0];
+        v[2] += v[0] * v[1];
+        return v;
+    }
+
+    private static double mh(int i, int seed, int k) {
+        int s = seed * 747_796_405 + (int)2_891_336_453L;
+        int shift = (s >>> 28) + 4;
+        int w = ((s >>> shift) ^ s) * 277_803_737;
+        int pcgSeed = (w >>> 22) ^ w;
+        int inner = k * 747_796_405 + (int)2_891_336_453L;
+        int innerShift = (inner >>> 28) + 4;
+        int innerWord = ((inner >>> innerShift) ^ inner) * 277_803_737;
+        int pcgK = (innerWord >>> 22) ^ innerWord;
+        int combined = pcgSeed ^ pcgK;
+        int finalS = combined * 747_796_405 + (int)2_891_336_453L;
+        int finalShift = (finalS >>> 28) + 4;
+        int finalWord = ((finalS >>> finalShift) ^ finalS) * 277_803_737;
+        int result = (finalWord >>> 22) ^ finalWord;
+        return Integer.toUnsignedLong(result) / 4294967296.0;
+    }
+
+    private static double bowlDepth(double radius) {
+        return radius < 88.0 ? 28.0 * Math.pow(1.0 - (radius / 88.0) * (radius / 88.0), 0.75) : 0.0;
+    }
+    private static double fract(double x) { return x - Math.floor(x); }
+    private static double clamp(double x, double min, double max) { return Math.max(min, Math.min(max, x)); }
+}
