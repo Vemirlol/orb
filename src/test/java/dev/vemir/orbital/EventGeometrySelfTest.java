@@ -5,6 +5,7 @@ import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
 import dev.vemir.orbital.client.geometry.CrystalBloomMotes;
+import dev.vemir.orbital.client.geometry.CrystalBloomGlitter;
 import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 import dev.vemir.orbital.client.geometry.MothershipMesh;
 
@@ -23,6 +24,7 @@ public final class EventGeometrySelfTest {
         crystalBloomDebrisMatchesSourceChunkPlan();
         crystalBloomOrbitersMatchSourceTimingAndGeometry();
         crystalBloomMotesAreDeterministicFiveLayerModels();
+        crystalBloomGlitterUsesFiveExpandingSourceShells();
         crystalBloomStumpsFollowOriginalBreakPlanes();
         mothershipSdfProducesFullScaleSolidHull();
         mothershipAndDownfallReferencePoints();
@@ -252,6 +254,36 @@ public final class EventGeometrySelfTest {
                 "motes disappear at the source CB_LATE cutoff");
         }
         for (boolean present : layers) check(present, "all five rising mote sheets are populated");
+    }
+
+
+    private static void crystalBloomGlitterUsesFiveExpandingSourceShells() {
+        int seed = 0x51a7c0de;
+        List<CrystalBloomGlitter.Shard> shards = CrystalBloomGlitter.layout(seed);
+        check(shards.size() > 10_000 && shards.size() < 12_000,
+            "five source glitter shells produce the expected sparse 3D model field");
+        check(shards.equals(CrystalBloomGlitter.layout(seed)),
+            "glitter shell layout is deterministic for the event seed");
+        boolean[] shells = new boolean[CrystalBloomGlitter.SHELLS];
+        for (CrystalBloomGlitter.Shard shard : shards) {
+            shells[shard.shell()] = true;
+            double directionLength = Math.sqrt(
+                shard.cosLatitude() * shard.cosLatitude()
+                    + shard.sinLatitude() * shard.sinLatitude());
+            checkClose(1.0, directionLength, 1.0e-9,
+                "glitter shard direction is normalized on its source sphere");
+            check(shard.size() >= 0.16 && shard.size() <= 0.34,
+                "glitter shard has a small solid model size");
+            check(CrystalBloomGlitter.density(shard, 0.0) == 0.0,
+                "glitter is absent at the instant of detonation");
+        }
+        for (boolean present : shells) check(present, "all five source glitter shells are populated");
+        for (int shell = 0; shell < CrystalBloomGlitter.SHELLS; shell++) {
+            check(CrystalBloomGlitter.radius(shell, 9.0) > CrystalBloomGlitter.radius(shell, 0.1),
+                "each glitter shell expands during the ten-second burst");
+            check(CrystalBloomGlitter.centerY(shell, 9.0) < CrystalBloomGlitter.centerY(shell, 0.1),
+                "each glitter shell falls under the source gravity curve");
+        }
     }
 
     private static void crystalBloomStumpsFollowOriginalBreakPlanes() {
