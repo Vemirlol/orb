@@ -24,7 +24,11 @@ public final class CrystalBloomDebris {
                         double spinX, double spinY, double spinZ, double spinRate,
                         double axisX, double axisY, double axisZ,
                         double length, double width, int family,
-                        double landingX, double landingZ) {}
+                        double landingX, double landingZ,
+                        double restX, double restY, double restZ,
+                        List<CrystalSpireMesh.PlaneSpec> restPlanes) {
+        public Piece { restPlanes = List.copyOf(restPlanes); }
+    }
 
     private record V(double x, double y, double z) {
         V add(V b) { return new V(x + b.x, y + b.y, z + b.z); }
@@ -137,15 +141,70 @@ public final class CrystalBloomDebris {
                         e1.x(), e1.y(), e1.z(), axis.x(), axis.y(), axis.z(),
                         e2.x(), e2.y(), e2.z(), cx, ym, cz);
                     if (mesh.triangleCount() == 0) continue;
+                    RestGeometry landed = restGeometry(planes, centerX, centerY, centerZ,
+                        place.x(), place.z(), outX * vh, vy, outZ * vh, flight, rest,
+                        spin, rate, axis, e1, e2, len, width);
                     out.add(new Piece(pieceIndex, mesh, centerX, centerY, centerZ,
                         outX * vh, vy, outZ * vh, flight, rest,
                         spin.x(), spin.y(), spin.z(), rate, axis.x(), axis.y(), axis.z(), len, width,
-                        CrystalBloomGeometry.family(form.hue()), landingX, landingZ));
+                        CrystalBloomGeometry.family(form.hue()), landingX, landingZ,
+                        landed.x(), landed.y(), landed.z(), landed.planes()));
                 }
             }
         }
         out.sort((a, b) -> Integer.compare(a.id(), b.id()));
         return List.copyOf(out);
+    }
+
+    private record RestGeometry(double x, double y, double z,
+                                List<CrystalSpireMesh.PlaneSpec> planes) {}
+
+    /**
+     * Direct port of CbChunk::rest_at/rest_planes_at/rest_planes_world from
+     * mod/src/strike/crystal.rs. These are the same clipped planes used by the
+     * flying mesh, transformed to their final orientation and impact wedge.
+     */
+    private static RestGeometry restGeometry(List<CrystalSpireMesh.PlaneSpec> sourcePlanes,
+            double cx, double cy, double cz, double footX, double footZ,
+            double vx, double vy, double vz, double flight, double rest,
+            V spin, double spinRate, V axis, V e1, V e2, double length, double width) {
+        double angle = spinRate * flight;
+        V position = new V(cx + vx * flight,
+            cy + vy * flight - 0.5 * GRAVITY * flight * flight,
+            cz + vz * flight);
+        V velocity = new V(vx, vy - GRAVITY * flight, vz).normalized();
+        V landedAxis = rotate(axis, spin, angle);
+        double ay = landedAxis.y();
+        double halfHeight = 0.5 * LAND_SCALE
+            * (length * Math.abs(ay) + 2.0 * width * Math.sqrt(Math.max(0.0, 1.0 - ay * ay)));
+        double wedge = Math.min(0.5 + 0.003 * Math.pow(length + width, 2.0),
+            0.4 * halfHeight / Math.max(Math.abs(velocity.y()), 0.3));
+        double impactU = clamp((rest - flight) / IMPACT_TIME, 0.0, 1.0);
+        double driven = wedge * (1.0 - Math.pow(1.0 - impactU, 3.0));
+        position = position.add(velocity.multiply(driven));
+
+        V relative = new V(cx - footX, cy, cz - footZ);
+        List<CrystalSpireMesh.PlaneSpec> result = new ArrayList<>(sourcePlanes.size());
+        for (CrystalSpireMesh.PlaneSpec plane : sourcePlanes) {
+            V localNormal = new V(plane.nx(), plane.ny(), plane.nz());
+            V worldNormal = e1.multiply(localNormal.x())
+                .add(axis.multiply(localNormal.y())).add(e2.multiply(localNormal.z()));
+            V rotated = rotate(worldNormal, spin, angle);
+            double distance = LAND_SCALE * (plane.distance() - worldNormal.dot(relative))
+                + rotated.dot(position);
+            double normalLength = Math.max(rotated.length(), 1.0e-12);
+            result.add(new CrystalSpireMesh.PlaneSpec(rotated.x() / normalLength,
+                rotated.y() / normalLength, rotated.z() / normalLength,
+                distance / normalLength));
+        }
+        return new RestGeometry(position.x(), position.y(), position.z(), List.copyOf(result));
+    }
+
+    private static V rotate(V value, V axis, double angle) {
+        double cosine = Math.cos(angle), sine = Math.sin(angle);
+        V cross = axis.cross(value);
+        double projection = axis.dot(value) * (1.0 - cosine);
+        return value.multiply(cosine).add(cross.multiply(sine)).add(axis.multiply(projection));
     }
 
     private static List<CrystalSpireMesh.PlaneSpec> sourceFaces(int i, int seed,
