@@ -21,7 +21,7 @@ public final class CrystalBloomMotes {
 
     public record Mote(int layer, int cellX, int cellZ,
                        double baseX, double baseZ, double randomX, double randomY,
-                       double randomZ, double hue, double size) {}
+                       double randomZ, double edgeNoise, double hue, double size) {}
 
     public static List<Mote> layout(int seed) {
         List<Mote> result = new ArrayList<>(1100);
@@ -43,7 +43,9 @@ public final class CrystalBloomMotes {
                     double z = (starZ - offsetZ) * 6.0;
                     if (x * x + z * z > RADIUS * RADIUS) continue;
                     double size = 0.11 + 0.09 * hv[1];
-                    result.add(new Mote(layer, gx, gz, x, z, hv[0], hv[1], hv[2],
+                    double edgeNoise = CrystalBloomGeometry.terrainNoise(
+                        x + seed * 50.0, z + seed * 50.0, 50.0, seed);
+                    result.add(new Mote(layer, gx, gz, x, z, hv[0], hv[1], hv[2], edgeNoise,
                         fract(hv[0] + layer * 0.13), size));
                 }
             }
@@ -70,10 +72,8 @@ public final class CrystalBloomMotes {
         double fade = 1.0 - smoothstep(31.0, 59.0, time);
         double twinkle = 0.55 + 0.45 * Math.sin(time * (0.8 + 1.6 * mote.randomX()) + mote.randomY() * 30.0);
         double x = x(mote, time), z = z(mote, time);
-        double edgeNoise = CrystalBloomGeometry.terrainNoise(
-            x + 50.0 * Math.floor(0.0), z + 50.0 * Math.floor(0.0), 50.0, 0);
         double edge = 1.0 - smoothstep(50.0, 125.0,
-            Math.hypot(x, z) + 25.0 * (edgeNoise - 0.5));
+            Math.hypot(x, z) + 25.0 * (mote.edgeNoise() - 0.5));
         return ramp * fade * Math.sin(phase * Math.PI) * twinkle * edge;
     }
 
