@@ -59,7 +59,7 @@ public final class CrystalBloomStumps {
                 e1.x(), e1.y(), e1.z(), axis.x(), axis.y(), axis.z(),
                 e2.x(), e2.y(), e2.z(), 0.0, 0.0, 0.0);
             double radiusFromTarget = Math.hypot(place.x(), place.z());
-            double visibleUntil = 22.1 + (radiusFromTarget + radius * 1.3
+            double visibleUntil = 22.1 + (radiusFromTarget + form.radius() * 1.3
                 + breakHeight * 0.8 + 20.0) / 70.0 + 0.15;
             result.add(new Stump(mesh, place.x(), place.z(), visibleUntil,
                 CrystalBloomGeometry.family(form.hue()), i));
