@@ -53,6 +53,7 @@ public final class CrystalBloomEvent {
     private int nextTerrainStep;
     private int cleanupIndex;
     private boolean shattered;
+    private boolean coreWellDug;
 
     public CrystalBloomEvent(ServerLevel level, BlockPos target, double targetX, double targetY, double targetZ, int seed) {
         this.level = level;
@@ -73,6 +74,10 @@ public final class CrystalBloomEvent {
         double time = ageTicks / 20.0;
         playDueSounds();
 
+        if (!coreWellDug && time >= DETONATION + 0.1) {
+            digCentralWell();
+            coreWellDug = true;
+        }
         if (!shattered && time >= DETONATION) shattered = true;
         if (shattered) {
             while (cleanupIndex < CLEANUP_TIMES.length && time >= CLEANUP_TIMES[cleanupIndex]) {
@@ -489,6 +494,47 @@ public final class CrystalBloomEvent {
                         placeTerrainLayer(pos, x, z, floorY + height + 1, floorY + height + 1,
                             Blocks.AMETHYST_CLUSTER.defaultBlockState());
                     }
+                }
+            }
+        }
+    }
+
+    /** Explicit central-well pass. Keeps the original bedrock-deep core independent
+     * of chunk-ring scheduling and uses the clicked block's resolved surface Y. */
+    private void digCentralWell() {
+        int floorY = bedrockTop();
+        int topY = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int extent = 14;
+        int bottom = Math.max(0, target.getY() - floorY);
+        for (int z = (int)Math.floor(targetZ) - extent; z <= (int)Math.floor(targetZ) + extent; z++) {
+            for (int x = (int)Math.floor(targetX) - extent; x <= (int)Math.floor(targetX) + extent; x++) {
+                double dx = x + 0.5 - targetX;
+                double dz = z + 0.5 - targetZ;
+                double radius = Math.hypot(dx, dz);
+                double well = CrystalBloomGeometry.wellRadius(
+                    dx / Math.max(radius, 1.0e-6), dz / Math.max(radius, 1.0e-6), shaderSeed);
+                if (radius >= well + 3.0 || !level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
+                int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                int clearTo = Math.min(topY, Math.max(surface + 1, target.getY() + 1));
+                for (int y = floorY + 1; y <= clearTo; y++) {
+                    pos.set(x, y, z);
+                    BlockState old = level.getBlockState(pos);
+                    if (!old.isAir() && !old.hasBlockEntity()) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+                pos.set(x, floorY, z);
+                BlockState old = level.getBlockState(pos);
+                if (!old.hasBlockEntity()) {
+                    double n = CrystalBloomGeometry.terrainNoise(dx, dz, 4.0, shaderSeed ^ 0x508);
+                    BlockState pool = radius < well
+                        ? (n > 0.45 ? Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState()
+                            : n > 0.25 ? Blocks.SEA_LANTERN.defaultBlockState()
+                            : Blocks.AMETHYST_BLOCK.defaultBlockState())
+                        : radius < well + 1.5 ? Blocks.CALCITE.defaultBlockState()
+                            : Blocks.SMOOTH_BASALT.defaultBlockState();
+                    level.setBlock(pos, pool, 3);
                 }
             }
         }
