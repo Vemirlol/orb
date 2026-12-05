@@ -6,9 +6,15 @@
 package dev.vemir.orbital;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,6 +25,11 @@ import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.HashMap;
+import java.util.HashSet;
 
 public final class CrystalBloomEvent {
     private static final double DETONATION = 22.0;
@@ -32,6 +43,7 @@ public final class CrystalBloomEvent {
     private final ServerLevel level;
     private final BlockPos target;
     private final List<TerrainStep> terrainSteps;
+    private final List<SoundCue> soundCues;
     private final List<CrystalBloomDebris.Piece> landedPieces;
     private final List<CrystalBloomStumps.Solid> stumpSolids;
     private int nextLandedPiece;
@@ -50,6 +62,7 @@ public final class CrystalBloomEvent {
         this.targetZ = targetZ;
         this.shaderSeed = seed;
         this.terrainSteps = buildTerrainSteps();
+        this.soundCues = buildSoundCues(seed);
         this.stumpSolids = CrystalBloomStumps.solids(seed);
         this.landedPieces = CrystalBloomDebris.layout(seed).stream()
             .sorted(Comparator.comparingDouble(CrystalBloomDebris.Piece::restTime)).toList();
@@ -58,10 +71,7 @@ public final class CrystalBloomEvent {
     /** @return true while the event or its staged crater is still active. */
     public boolean tick() {
         double time = ageTicks / 20.0;
-        if (ageTicks == 0) EventSounds.play(level, target, EventSounds.CRYSTAL_WAKE, 0.9F);
-        if (ageTicks == 146) EventSounds.play(level, target, EventSounds.CRYSTAL_BLOOM, 1.0F);
-        if (ageTicks == 280) EventSounds.play(level, target, EventSounds.CRYSTAL_RESONANCE, 0.9F);
-        if (ageTicks == 420) EventSounds.play(level, target, EventSounds.CRYSTAL_SHATTER, 1.0F);
+        playDueSounds();
 
         if (!shattered && time >= DETONATION) shattered = true;
         if (shattered) {
@@ -95,6 +105,68 @@ public final class CrystalBloomEvent {
     }
 
     private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius, int spireIndex, int spireHalf, int skySlice, int frostPart) {}
+
+    /** Per-listener sound schedule; the original event includes distance / 343 propagation delay. */
+    private static final class SoundCue {
+        final double seconds;
+        final double x, y, z;
+        final DeferredHolder<SoundEvent, SoundEvent> sound;
+        final float volume, pitch;
+        final Map<UUID, Integer> dueTicks = new HashMap<>();
+        final Set<UUID> played = new HashSet<>();
+
+        SoundCue(double seconds, double x, double y, double z,
+                 DeferredHolder<SoundEvent, SoundEvent> sound, float volume, float pitch) {
+            this.seconds = seconds; this.x = x; this.y = y; this.z = z;
+            this.sound = sound; this.volume = volume; this.pitch = pitch;
+        }
+    }
+
+    private List<SoundCue> buildSoundCues(int seed) {
+        List<SoundCue> cues = new ArrayList<>();
+        cues.add(new SoundCue(0.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_WAKE, 1.0F, 1.0F));
+        for (int i = 0; i < 6; i++) {
+            CrystalBloomGeometry.Spire spire = CrystalBloomGeometry.place(i, seed);
+            DeferredHolder<SoundEvent, SoundEvent> sound = switch (1 + i % 3) {
+                case 1 -> EventSounds.CRYSTAL_PUNCH1;
+                case 2 -> EventSounds.CRYSTAL_PUNCH2;
+                default -> EventSounds.CRYSTAL_PUNCH3;
+            };
+            float pitch = i == 5 ? 0.82F : (float)(0.94 + CrystalBloomGeometry.terrainRandom(i, seed, 0x71) * 0.14);
+            cues.add(new SoundCue(spire.startsAt() - 0.7, targetX + spire.x(), targetY,
+                targetZ + spire.z(), sound, 4.0F, pitch));
+        }
+        cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, 1.0F, 1.0F));
+        cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, 1.0F, 1.0F));
+        cues.add(new SoundCue(21.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, 1.0F, 1.0F));
+        cues.add(new SoundCue(23.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, 1.0F, 1.0F));
+        cues.add(new SoundCue(27.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, 0.9F, 1.0F));
+        cues.sort(Comparator.comparingDouble(cue -> cue.seconds));
+        return cues;
+    }
+
+    private void playDueSounds() {
+        for (SoundCue cue : soundCues) {
+            for (ServerPlayer player : level.players()) {
+                UUID id = player.getUUID();
+                if (cue.played.contains(id)) continue;
+                int due = cue.dueTicks.computeIfAbsent(id, ignored -> {
+                    double distance = Math.sqrt(player.distanceToSqr(cue.x, cue.y, cue.z));
+                    return (int)Math.round(cue.seconds * 20.0 + distance / 343.0 * 20.0);
+                });
+                if (ageTicks < due) continue;
+                // Do not replay an old cue to a player who joined long after it ended.
+                if (ageTicks - due > 200) { cue.played.add(id); continue; }
+                ClientboundSoundPacket packet = new ClientboundSoundPacket(
+                    BuiltInRegistries.SOUND_EVENT.wrapAsHolder(cue.sound.get()),
+                    SoundSource.AMBIENT, cue.x, cue.y, cue.z, cue.volume, cue.pitch, level.random.nextLong());
+                player.connection.send(packet);
+                cue.played.add(id);
+            }
+        }
+    }
+
+
 
     /**
      * Source schedule: chunk columns are dug from the centre outward, while nine
