@@ -208,6 +208,16 @@ public final class EventGeometrySelfTest {
             check(Double.isFinite(piece.vx()) && Double.isFinite(piece.vy())
                 && Double.isFinite(piece.vz()), "debris velocity is finite");
             check(piece.family() >= 0 && piece.family() < 6, "debris uses one of six original crystal families");
+            check(!piece.restPlanes().isEmpty(), "landed fragment retains its source clipping planes");
+            double restOffset = CrystalBloomDebris.restOffset(piece, 0.0, 64.0, 0.0, (x, z) -> 64);
+            check(Double.isFinite(restOffset), "source ground-rest solver returns a finite offset");
+            CrystalBloomDebris.RestPose rested = piece.restPose(restOffset);
+            check(!rested.planes().isEmpty(), "ground-rested fragment retains a closed plane set");
+            for (CrystalSpireMesh.PlaneSpec plane : rested.planes()) {
+                check(Double.isFinite(plane.distance()) && Double.isFinite(plane.nx())
+                    && Double.isFinite(plane.ny()) && Double.isFinite(plane.nz()),
+                    "ground-rested fragment planes remain finite");
+            }
         }
     }
 
