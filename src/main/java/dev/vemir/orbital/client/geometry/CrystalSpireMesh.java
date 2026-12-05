@@ -28,10 +28,15 @@ public final class CrystalSpireMesh {
 
     /** Builds a six-sided crystal with an irregular shoulder and offset needle tip. */
     public static Mesh build(float height, float radius, float leanX, float leanZ, int seed) {
+        double rotation = ((seed & 0xffff) / 65535.0) * Math.PI * 2.0;
+        return build(height, radius, leanX, leanZ, rotation, seed);
+    }
+
+    /** Builds the same faceted mesh using the source event's exact axial rotation. */
+    public static Mesh build(float height, float radius, float leanX, float leanZ, double rotation, int seed) {
         if (!(height > 0) || !(radius > 0)) throw new IllegalArgumentException("height and radius must be positive");
         List<Vertex> vertices = new ArrayList<>();
         List<Integer> indices = new ArrayList<>();
-        double rotation = ((seed & 0xffff) / 65535.0) * Math.PI * 2.0;
         float shoulderY = height * (0.68f + ((seed >>> 16) & 7) * 0.0125f);
         float shoulderScale = 0.62f + ((seed >>> 20) & 3) * 0.045f;
         int sides = 6;
