@@ -160,19 +160,18 @@ public final class CrystalBloomRenderer {
                 camera.x, camera.y, camera.z, age);
             poseStack.popPose();
         }
-            buffers.endBatch(crystalRenderType);
-            renderOrbiters(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
+            renderOrbiters(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
         } else {
-            buffers.endBatch(crystalRenderType);
-            renderDebris(minecraft, poseStack, consumer, state, age, camera.x, camera.y, camera.z);
+            renderDebris(minecraft, poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
         }
 
+        renderMotes(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
+        renderGlitter(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
+        buffers.endBatch(crystalRenderType);
         renderShockwave(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderFissures(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderCraterLining(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderLateWellGlow(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
-        renderMotes(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
-        renderGlitter(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(renderType);
         poseStack.popPose();
     }
@@ -733,6 +732,9 @@ public final class CrystalBloomRenderer {
         int[] indices = mesh.indices();
         List<CrystalSpireMesh.Vertex> vertices = mesh.vertices();
         double crystalRadius = localRadius(mesh);
+        double uvRadius = textureRadius(mesh);
+        double uvMinY = meshMinY(mesh);
+        double uvMaxY = meshMaxY(mesh);
         for (int tri = 0; tri < indices.length; tri += 3) {
             CrystalSpireMesh.Vertex a = vertices.get(indices[tri]);
             CrystalSpireMesh.Vertex b = vertices.get(indices[tri + 1]);
@@ -775,26 +777,28 @@ public final class CrystalBloomRenderer {
                 double edgeLight = base[channel] * edge;
                 color[channel] = (float)Math.min(1.0, (env * 0.55 + crystal + edgeLight) * facet);
             }
-            putTextured(out, pose, a, color);
-            putTextured(out, pose, b, color);
-            putTextured(out, pose, d, color);
-            putTextured(out, pose, d, color);
+            putTextured(out, pose, a, color, uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, b, color, uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, d, color, uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, d, color, uvRadius, uvMinY, uvMaxY);
         }
     }
 
     private static void putTextured(VertexConsumer out, PoseStack.Pose pose,
-                                     CrystalSpireMesh.Vertex vertex, float[] color) {
+                                     CrystalSpireMesh.Vertex vertex, float[] color,
+                                     double radius, double minY, double maxY) {
         double u, v;
         double nx = Math.abs(vertex.nx()), ny = Math.abs(vertex.ny()), nz = Math.abs(vertex.nz());
+        double horizontalScale = 0.5 / Math.max(0.5, radius);
         if (ny >= nx && ny >= nz) {
-            u = 0.5 + vertex.x() / 56.0;
-            v = 0.5 + vertex.z() / 56.0;
+            u = 0.5 + vertex.x() * horizontalScale;
+            v = 0.5 + vertex.z() * horizontalScale;
         } else if (nx >= nz) {
-            u = 0.5 + vertex.z() / 56.0;
-            v = (vertex.y() + 40.0) / 160.0;
+            u = 0.5 + vertex.z() * horizontalScale;
+            v = (vertex.y() - minY) / Math.max(1.0, maxY - minY);
         } else {
-            u = 0.5 + vertex.x() / 56.0;
-            v = (vertex.y() + 40.0) / 160.0;
+            u = 0.5 + vertex.x() * horizontalScale;
+            v = (vertex.y() - minY) / Math.max(1.0, maxY - minY);
         }
         int r = channel(color[0] * vertex.r());
         int g = channel(color[1] * vertex.g());
@@ -805,6 +809,26 @@ public final class CrystalBloomRenderer {
             .setOverlay(OverlayTexture.NO_OVERLAY)
             .setLight(LightTexture.FULL_BRIGHT)
             .setNormal(pose, vertex.nx(), vertex.ny(), vertex.nz());
+    }
+
+    private static double textureRadius(CrystalSpireMesh.Mesh mesh) {
+        double radius = 0.5;
+        for (CrystalSpireMesh.Vertex vertex : mesh.vertices()) {
+            radius = Math.max(radius, Math.hypot(vertex.x(), vertex.z()));
+        }
+        return radius;
+    }
+
+    private static double meshMinY(CrystalSpireMesh.Mesh mesh) {
+        double min = Double.POSITIVE_INFINITY;
+        for (CrystalSpireMesh.Vertex vertex : mesh.vertices()) min = Math.min(min, vertex.y());
+        return Double.isFinite(min) ? min : 0.0;
+    }
+
+    private static double meshMaxY(CrystalSpireMesh.Mesh mesh) {
+        double max = Double.NEGATIVE_INFINITY;
+        for (CrystalSpireMesh.Vertex vertex : mesh.vertices()) max = Math.max(max, vertex.y());
+        return Double.isFinite(max) ? max : 1.0;
     }
 
     private static double localRadius(CrystalSpireMesh.Mesh mesh) {
@@ -819,6 +843,9 @@ public final class CrystalBloomRenderer {
                                   CrystalSpireMesh.Mesh mesh, float[] hue) {
         int[] indices = mesh.indices();
         var vertices = mesh.vertices();
+        double uvRadius = textureRadius(mesh);
+        double uvMinY = meshMinY(mesh);
+        double uvMaxY = meshMaxY(mesh);
         for (int triangle = 0; triangle < indices.length; triangle += 3) {
             CrystalSpireMesh.Vertex a = vertices.get(indices[triangle]);
             CrystalSpireMesh.Vertex b = vertices.get(indices[triangle + 1]);
@@ -829,11 +856,11 @@ public final class CrystalBloomRenderer {
             float nz = (a.nz() + b.nz() + c.nz()) / 3.0f;
             float light = Math.max(0.0f, nx * -0.38f + ny * 0.82f + nz * -0.42f);
             float facet = 0.48f + 0.47f * light + 0.025f * ((triangle / 3 * 7) % 4);
-            put(out, pose, a, hue, facet);
-            put(out, pose, b, hue, facet);
-            put(out, pose, c, hue, facet);
+            putTextured(out, pose, a, hue, uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, b, hue, uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, c, hue, uvRadius, uvMinY, uvMaxY);
             // debugQuads uses a quad vertex format; duplicate the final vertex to submit one triangle.
-            put(out, pose, c, hue, facet);
+            putTextured(out, pose, c, hue, uvRadius, uvMinY, uvMaxY);
         }
     }
 
