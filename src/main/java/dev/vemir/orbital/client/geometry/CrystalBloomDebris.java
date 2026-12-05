@@ -203,6 +203,10 @@ public final class CrystalBloomDebris {
         return h0 + span * at / total;
     }
 
+    public static double[] random3(int f, int k, int seed) {
+        return h3(f, k, seed);
+    }
+
     private static double[] h3(int f, int k, int seed) {
         int[] v = pcg3d(new int[] {f, k, seed});
         return new double[] {
