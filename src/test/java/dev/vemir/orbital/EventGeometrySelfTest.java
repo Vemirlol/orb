@@ -224,9 +224,23 @@ public final class EventGeometrySelfTest {
             check(stump.mesh().triangleCount() >= 12, "each stump is a closed clipped solid mesh");
             check(stump.visibleUntil() > 22.0, "stump persists through the detonation until its ground column is built");
         }
-        List<CrystalBloomStumps.Cluster> clusters = CrystalBloomStumps.clusters(0x1234abcd);
-        check(clusters.size() >= stumps.size() * 4, "original small crystals cluster round every surviving stump");
-        for (CrystalBloomStumps.Cluster cluster : clusters) {
+        int seed = 0x1234abcd;
+        List<CrystalBloomStumps.Cluster> clusters = CrystalBloomStumps.clusters(seed);
+        List<CrystalBloomStumps.Cluster> repeated = CrystalBloomStumps.clusters(seed);
+        int expectedCount = 0;
+        for (CrystalBloomStumps.Stump stump : stumps) {
+            expectedCount += 4 + (int)(CrystalBloomGeometry.terrainRandom(stump.index(), seed, 40) * 5.0);
+        }
+        check(clusters.size() == expectedCount,
+            "each surviving stump receives the exact source-determined number of foot crystals");
+        check(clusters.size() == repeated.size(), "foot crystal count is deterministic");
+        for (int i = 0; i < clusters.size(); i++) {
+            CrystalBloomStumps.Cluster cluster = clusters.get(i);
+            CrystalBloomStumps.Cluster same = repeated.get(i);
+            check(cluster.parent() == same.parent() && cluster.index() == same.index()
+                && Math.abs(cluster.x() - same.x()) < 1.0e-9
+                && Math.abs(cluster.z() - same.z()) < 1.0e-9,
+                "foot crystal placement is deterministic for the source seed");
             check(cluster.mesh().triangleCount() >= 12, "each foot crystal is a closed 3D hexagonal solid");
             check(cluster.family() >= 0 && cluster.family() < 6, "foot crystals retain one of six source families");
             check(cluster.visibleFrom() > 22.0, "foot crystals appear after their crater floor is built");
