@@ -81,7 +81,7 @@ public record EventSyncPayload(
     }
 
     public static EventSyncPayload stop(String dimension) {
-        return new EventSyncPayload(false, "", dimension, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0L, 0);
+        return new EventSyncPayload(false, "", dimension, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0L, 0);
     }
 
     @Override
