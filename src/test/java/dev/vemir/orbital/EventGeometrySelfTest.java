@@ -9,6 +9,7 @@ public final class EventGeometrySelfTest {
     public static void main(String[] args) {
         tsunamiReferencePoints();
         crystalBloomLayoutIsStable();
+        crystalBloomTerrainDepthMatchesSourceShape();
         mothershipAndDownfallReferencePoints();
         System.out.println("Orbital event geometry checks passed.");
     }
@@ -36,6 +37,24 @@ public final class EventGeometrySelfTest {
             check(spire.radiusFromTarget() < 180.0, "spires fit the original bloom field");
             check(spire.height() > 0.0, "spire height is positive");
         }
+    }
+
+    private static void crystalBloomTerrainDepthMatchesSourceShape() {
+        int seed = 0x12345678;
+        int bottom = 58;
+        check(CrystalBloomGeometry.depth(0.0, 0.0, seed, bottom) == bottom,
+            "central well reaches the supplied bedrock depth");
+        check(CrystalBloomGeometry.depth(4.0, 3.0, seed, bottom) == bottom,
+            "irregular well contains its central area");
+        int innerBowl = CrystalBloomGeometry.depth(42.0, 0.0, seed, bottom);
+        check(innerBowl > 0 && innerBowl < bottom,
+            "bowl has a finite depth outside the well");
+        check(CrystalBloomGeometry.depth(110.0, 0.0, seed, bottom) == 0,
+            "terrain outside the source crater edge is untouched");
+        check(innerBowl == CrystalBloomGeometry.depth(42.0, 0.0, seed, bottom),
+            "crater noise is deterministic for the same seed");
+        check(CrystalBloomGeometry.depth(0.0, 0.0, seed, 0) == 0,
+            "well depth respects the dimension bedrock limit");
     }
 
     private static void mothershipAndDownfallReferencePoints() {
