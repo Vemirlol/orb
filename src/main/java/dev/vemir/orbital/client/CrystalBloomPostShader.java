@@ -56,7 +56,8 @@ final class CrystalBloomPostShader {
 
     static boolean render(RenderLevelStageEvent event, Minecraft minecraft,
                           EventSyncPayload state, double age) {
-        if (failed || !GL.getCapabilities().OpenGL43) return false;
+        if (failed) return true;
+        if (!GL.getCapabilities().OpenGL43) return false;
         RenderSystem.assertOnRenderThread();
         try {
             ensureProgram(minecraft);
@@ -134,7 +135,7 @@ final class CrystalBloomPostShader {
             failed = true;
             System.err.println("[Orbital Events] Original Crystal Bloom post shader disabled after initialization/render error:");
             error.printStackTrace();
-            return false;
+            return true;
         }
     }
 
