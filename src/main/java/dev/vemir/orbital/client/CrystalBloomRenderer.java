@@ -217,7 +217,7 @@ public final class CrystalBloomRenderer {
             int green = channel((float)((0.85 + spectral[1] * 0.15) * pulse));
             int blue = channel((float)((0.85 + spectral[2] * 0.15) * pulse));
             shockVertex(out, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
-            shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraY, red, green, blue);
+            shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
             shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
             shockVertex(out, x3-cameraX, y3+0.18-cameraY, z3-cameraZ, red, green, blue);
         }
