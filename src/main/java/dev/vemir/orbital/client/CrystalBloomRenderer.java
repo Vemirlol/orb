@@ -144,8 +144,111 @@ public final class CrystalBloomRenderer {
             renderDebris(minecraft, poseStack, consumer, state, age, camera.x, camera.y, camera.z);
         }
 
+        renderShockwave(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
+        renderLateWellGlow(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(renderType);
         poseStack.popPose();
+    }
+
+
+    /**
+     * Ground-hugging geometric pass for the source's prismatic shock front.
+     * The original WGSL additionally distorts scene colour/depth; this mesh is
+     * the visible world-space front while the custom post pass is still pending.
+     */
+    private static void renderShockwave(Minecraft minecraft, VertexConsumer out,
+                                        EventSyncPayload state, double age,
+                                        double cameraX, double cameraY, double cameraZ) {
+        double dt = age - 22.0;
+        if (dt <= 0.0 || dt >= 4.0) return;
+        double radius = 170.0 * dt * (1.0 - 0.18 * Math.min(1.0, dt / 2.5));
+        double halfWidth = 5.0;
+        double strength = Math.exp(-dt * 1.4);
+        int segments = 192;
+        for (int i = 0; i < segments; i++) {
+            double a0 = i * Math.PI * 2.0 / segments;
+            double a1 = (i + 1) * Math.PI * 2.0 / segments;
+            double mid = (a0 + a1) * 0.5;
+            double wobble = 1.0 + 0.012 * Math.sin(mid * 9.0 + state.shaderSeed())
+                + 0.006 * Math.sin(mid * 17.0 - dt * 4.0);
+            double r0 = Math.max(0.0, radius - halfWidth) * wobble;
+            double r1 = (radius + halfWidth) * wobble;
+            double x0 = state.targetX() + Math.cos(a0) * r0;
+            double z0 = state.targetZ() + Math.sin(a0) * r0;
+            double x1 = state.targetX() + Math.cos(a1) * r0;
+            double z1 = state.targetZ() + Math.sin(a1) * r0;
+            double x2 = state.targetX() + Math.cos(a1) * r1;
+            double z2 = state.targetZ() + Math.sin(a1) * r1;
+            double x3 = state.targetX() + Math.cos(a0) * r1;
+            double z3 = state.targetZ() + Math.sin(a0) * r1;
+            int y0 = shockGroundY(minecraft, x0, z0, state.targetY());
+            int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
+            int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
+            int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
+            float hue = (float)(i / (double)segments * 6.0 + dt * 0.8);
+            float[] rgb = spectrum(hue);
+            float pulse = (float)(strength * (0.72 + 0.28 * Math.sin(mid * 13.0 - dt * 9.0)));
+            int red = channel(rgb[0] * pulse);
+            int green = channel(rgb[1] * pulse);
+            int blue = channel(rgb[2] * pulse);
+            shockVertex(out, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
+            shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
+            shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
+            shockVertex(out, x3-cameraX, y3+0.18-cameraY, z3-cameraZ, red, green, blue);
+        }
+    }
+
+    /** Slow residual glow of the geode well, retained until the source CB_LATE = 59 s. */
+    private static void renderLateWellGlow(Minecraft minecraft, VertexConsumer out,
+                                           EventSyncPayload state, double age,
+                                           double cameraX, double cameraY, double cameraZ) {
+        if (age < 31.0 || age >= 59.0) return;
+        double fade = 1.0 - smoothstep(47.0, 59.0, age);
+        double pulse = 0.82 + 0.18 * Math.sin(age * 1.7);
+        double radius = 10.0 * (1.0 + 0.2 * Math.sin(state.shaderSeed() * 0.013));
+        int segments = 64;
+        int red = channel(0.55 * fade * pulse);
+        int green = channel(0.78 * fade * pulse);
+        int blue = channel(1.0 * fade * pulse);
+        double y = state.targetY() - 20.0 - cameraY;
+        for (int i = 0; i < segments; i++) {
+            double a0 = i * Math.PI * 2.0 / segments;
+            double a1 = (i + 1) * Math.PI * 2.0 / segments;
+            double r0 = radius * 0.28, r1 = radius;
+            shockVertex(out, state.targetX()+Math.cos(a0)*r0-cameraX,y,state.targetZ()+Math.sin(a0)*r0-cameraZ,red,green,blue);
+            shockVertex(out, state.targetX()+Math.cos(a1)*r0-cameraX,y,state.targetZ()+Math.sin(a1)*r0-cameraZ,red,green,blue);
+            shockVertex(out, state.targetX()+Math.cos(a1)*r1-cameraX,y,state.targetZ()+Math.sin(a1)*r1-cameraZ,red,green,blue);
+            shockVertex(out, state.targetX()+Math.cos(a0)*r1-cameraX,y,state.targetZ()+Math.sin(a0)*r1-cameraZ,red,green,blue);
+        }
+    }
+
+    private static int shockGroundY(Minecraft minecraft, double x, double z, double fallbackY) {
+        int bx = (int)Math.floor(x), bz = (int)Math.floor(z);
+        net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(bx, (int)fallbackY, bz);
+        if (!minecraft.level.hasChunkAt(pos)) return (int)Math.floor(fallbackY);
+        long key = ((long)bx << 32) ^ (bz & 0xffffffffL);
+        return LAND_HEIGHTS.computeIfAbsent(key, ignored -> minecraft.level.getHeight(
+            Heightmap.Types.MOTION_BLOCKING, bx, bz));
+    }
+
+    private static void shockVertex(VertexConsumer out, double x, double y, double z,
+                                    int red, int green, int blue) {
+        out.addVertex((float)x, (float)y, (float)z).setColor(red, green, blue, 255);
+    }
+
+    private static float[] spectrum(float hue) {
+        float h = hue - (float)Math.floor(hue);
+        float x = h * 6.0f;
+        int sector = (int)x;
+        float f = x - sector;
+        return switch (sector) {
+            case 0 -> new float[]{1.0f, f, 0.25f};
+            case 1 -> new float[]{1.0f-f, 1.0f, 0.35f};
+            case 2 -> new float[]{0.25f, 1.0f, f};
+            case 3 -> new float[]{0.25f, 1.0f-f, 1.0f};
+            case 4 -> new float[]{f, 0.25f, 1.0f};
+            default -> new float[]{1.0f, 0.25f, 1.0f-f};
+        };
     }
 
     private static void renderOrbiters(PoseStack poseStack, VertexConsumer consumer,
