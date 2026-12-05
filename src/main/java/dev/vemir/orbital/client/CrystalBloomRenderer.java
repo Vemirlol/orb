@@ -125,9 +125,8 @@ public final class CrystalBloomRenderer {
         // convert every world-space vertex to camera-relative coordinates below.
         // This isolates and fixes the solid 3D geometry independently of GLSL.
         PoseStack poseStack = new PoseStack();
-        // AFTER_LEVEL receives a fresh identity PoseStack, while its model-view
-        // matrix still carries the camera orientation (and possibly translation).
-        // All geometry below is already camera-relative, so apply rotation only.
+        // The stage model-view matrix carries camera orientation and may include
+        // translation. Geometry is camera-relative, so retain rotation only.
         Matrix4f cameraRotation = new Matrix4f(event.getModelViewMatrix());
         cameraRotation.m30(0.0F).m31(0.0F).m32(0.0F);
         poseStack.last().pose().set(cameraRotation);
@@ -135,9 +134,12 @@ public final class CrystalBloomRenderer {
         var camera = event.getCamera().getPosition();
 
         poseStack.pushPose();
-        // AFTER_LEVEL can run after the shared level buffer source has been flushed.
-        // Own this immediate source until both render types have been submitted.
-        MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(new ByteBufferBuilder(256));
+        try {
+            // Use a private immediate buffer so shader-pack render targets are not
+            // coupled to the level's shared buffers. The native builder must be
+            // closed every frame; otherwise off-heap memory grows during the event.
+            try (ByteBufferBuilder bufferBuilder = new ByteBufferBuilder(256)) {
+                MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(bufferBuilder);
         RenderType crystalRenderType = RenderType.entityTranslucent(CRYSTAL_TEXTURE);
         VertexConsumer crystalConsumer = buffers.getBuffer(crystalRenderType);
         if (age < 22.0) {
@@ -205,7 +207,10 @@ public final class CrystalBloomRenderer {
         renderCraterLining(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
         renderLateWellGlow(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(renderType);
-        poseStack.popPose();
+            }
+        } finally {
+            poseStack.popPose();
+        }
     }
 
 
