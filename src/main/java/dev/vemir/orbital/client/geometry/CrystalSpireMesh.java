@@ -4,11 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * CPU-side triangle mesh for the faceted Crystal Bloom spires.
- *
- * This is real indexed 3D geometry, not a particle representation. The mesh is
- * intentionally independent of Minecraft rendering classes so the exact same
- * vertex data can be uploaded by the client renderer and checked in unit tests.
+ * CPU-side triangle mesh for faceted Crystal Bloom spires.
+ * Produces actual 3D triangle geometry; it is not a particle or billboard.
  */
 public final class CrystalSpireMesh {
     private CrystalSpireMesh() {}
@@ -29,10 +26,7 @@ public final class CrystalSpireMesh {
         public int triangleCount() { return indices.length / 3; }
     }
 
-    /**
-     * Builds a tapered, six-sided crystal with a fractured shoulder and an
-     * offset needle tip. Coordinates are local to the spire base.
-     */
+    /** Builds a six-sided crystal with an irregular shoulder and offset needle tip. */
     public static Mesh build(float height, float radius, float leanX, float leanZ, int seed) {
         if (!(height > 0) || !(radius > 0)) throw new IllegalArgumentException("height and radius must be positive");
         List<Vertex> vertices = new ArrayList<>();
@@ -42,13 +36,15 @@ public final class CrystalSpireMesh {
         float shoulderScale = 0.62f + ((seed >>> 20) & 3) * 0.045f;
         int sides = 6;
 
-        // Lower crystal body: two deliberately irregular hexagonal rings.
         int lower = addRing(vertices, 0, radius, 0, 0, rotation, sides, 0.92f, 0.72f, 1.0f);
         int shoulder = addRing(vertices, leanX * shoulderY, radius * shoulderScale,
             shoulderY, leanZ * shoulderY, rotation + 0.13, sides, 0.72f, 0.48f, 0.95f);
-        addRingFaces(vertices, indices, lower, shoulder, sides, 0.68f, 0.86f, 1.0f);
+        addRingFaces(indices, lower, shoulder, sides);
+        // Close the bottom so the crystal is a solid mesh.
+        int baseCenter = vertices.size();
+        vertices.add(vertex(0, 0, 0, 0.55f, 0.65f, 0.9f));
+        for (int i = 0; i < sides; i++) addTriangle(indices, baseCenter, lower + (i + 1) % sides, lower + i);
 
-        // Faceted broken shoulder, with alternating high and low points.
         int crown = vertices.size();
         for (int i = 0; i < sides; i++) {
             double angle = rotation + i * Math.PI * 2.0 / sides;
@@ -58,19 +54,15 @@ public final class CrystalSpireMesh {
             float z = leanZ * y + (float)Math.sin(angle) * rr;
             vertices.add(vertex(x, y, z, 0.48f, 0.76f, 1.0f));
         }
-        addRingFaces(vertices, indices, shoulder, crown, sides, 0.42f, 0.72f, 0.96f);
+        addRingFaces(indices, shoulder, crown, sides);
 
-        // Needle tip, slightly displaced from the base axis like a natural shard.
         int tip = vertices.size();
         vertices.add(vertex(leanX * height + radius * 0.11f, height,
             leanZ * height - radius * 0.08f, 0.82f, 0.91f, 1.0f));
-        for (int i = 0; i < sides; i++) {
-            int a = crown + i;
-            int b = crown + (i + 1) % sides;
-            addTriangle(indices, a, b, tip);
-        }
+        for (int i = 0; i < sides; i++) addTriangle(indices, crown + i, crown + (i + 1) % sides, tip);
 
-        return new Mesh(vertices, toArray(indices));
+        int[] indexArray = toArray(indices);
+        return new Mesh(withNormals(vertices, indexArray), indexArray);
     }
 
     private static int addRing(List<Vertex> vertices, float centerX, float radius,
@@ -86,9 +78,7 @@ public final class CrystalSpireMesh {
         return first;
     }
 
-    private static void addRingFaces(List<Vertex> vertices, List<Integer> indices,
-                                     int lower, int upper, int sides,
-                                     float r, float g, float b) {
+    private static void addRingFaces(List<Integer> indices, int lower, int upper, int sides) {
         for (int i = 0; i < sides; i++) {
             int next = (i + 1) % sides;
             addTriangle(indices, lower + i, lower + next, upper + next);
@@ -96,12 +86,37 @@ public final class CrystalSpireMesh {
         }
     }
 
+    private static List<Vertex> withNormals(List<Vertex> source, int[] indices) {
+        float[][] normals = new float[source.size()][3];
+        for (int i = 0; i < indices.length; i += 3) {
+            Vertex a = source.get(indices[i]), b = source.get(indices[i + 1]), c = source.get(indices[i + 2]);
+            float abx = b.x() - a.x(), aby = b.y() - a.y(), abz = b.z() - a.z();
+            float acx = c.x() - a.x(), acy = c.y() - a.y(), acz = c.z() - a.z();
+            float nx = aby * acz - abz * acy;
+            float ny = abz * acx - abx * acz;
+            float nz = abx * acy - aby * acx;
+            for (int j = 0; j < 3; j++) {
+                int index = indices[i + j];
+                normals[index][0] += nx; normals[index][1] += ny; normals[index][2] += nz;
+            }
+        }
+        List<Vertex> result = new ArrayList<>(source.size());
+        for (int i = 0; i < source.size(); i++) {
+            Vertex v = source.get(i);
+            float nx = normals[i][0], ny = normals[i][1], nz = normals[i][2];
+            float length = (float)Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (length > 1.0e-7f) { nx /= length; ny /= length; nz /= length; }
+            result.add(new Vertex(v.x(), v.y(), v.z(), nx, ny, nz, v.r(), v.g(), v.b(), v.a()));
+        }
+        return result;
+    }
+
     private static void addTriangle(List<Integer> indices, int a, int b, int c) {
         indices.add(a); indices.add(b); indices.add(c);
     }
 
     private static Vertex vertex(float x, float y, float z, float r, float g, float b) {
-        return new Vertex(x, y, z, 0, 1, 0, r, g, b, 1);
+        return new Vertex(x, y, z, 0, 0, 0, r, g, b, 1);
     }
 
     private static int[] toArray(List<Integer> values) {
