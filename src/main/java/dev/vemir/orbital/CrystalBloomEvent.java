@@ -472,19 +472,28 @@ public final class CrystalBloomEvent {
         int x1 = (int)Math.ceil(targetX + piece.restX() + reach);
         int z0 = (int)Math.floor(targetZ + piece.restZ() - reach);
         int z1 = (int)Math.ceil(targetZ + piece.restZ() + reach);
-        int baseY = target.getY();
         int seed = shaderSeed ^ ordinal * 0x9e37;
         String[] palette = landedPalette(piece.family());
+        double highest = Double.NEGATIVE_INFINITY;
+        int highestX = 0, highestZ = 0, highestGround = 0;
+        boolean built = false;
 
         for (int z = z0; z <= z1; z++) {
             for (int x = x0; x <= x1; x++) {
-                if (!level.hasChunkAt(new BlockPos(x, baseY, z))) continue;
+                if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
+                int columnGround = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 double fx = x + 0.5 - targetX;
                 double fz = z + 0.5 - targetZ;
                 double[] span = verticalSpan(piece.restPlanes(), fx, fz);
                 if (span == null) continue;
 
                 double ground = -bowlDepth(Math.hypot(fx, fz));
+                if (span[1] - ground > highest) {
+                    highest = span[1] - ground;
+                    highestX = x;
+                    highestZ = z;
+                    highestGround = columnGround;
+                }
                 int lo = Math.max(0, (int)Math.ceil(span[0] - ground - 0.5));
                 int hi = (int)Math.floor(span[1] - ground - 0.5);
                 if (hi < lo) continue;
@@ -502,7 +511,7 @@ public final class CrystalBloomEvent {
                     }
                     if (side >= 0.0) continue;
 
-                    int blockY = baseY + y;
+                    int blockY = columnGround + y;
                     if (blockY < level.getMinBuildHeight() || blockY >= level.getMaxBuildHeight()) continue;
                     BlockPos pos = new BlockPos(x, blockY, z);
                     BlockState old = level.getBlockState(pos);
@@ -511,7 +520,17 @@ public final class CrystalBloomEvent {
                     String block = patchNoise > 0.72 && (y + (x ^ z)) % 3 != 0
                         ? palette[2] : ((y ^ x ^ z) % 4 == 0 ? palette[1] : palette[0]);
                     level.setBlock(pos, landedBlock(block), 3);
+                    built = true;
                 }
+            }
+        }
+        // Source fallback for a shard thinner than one voxel: retain its highest
+        // visible sliver as a single glassy block instead of losing the fragment.
+        if (!built && highest > 0.15 && level.hasChunkAt(new BlockPos(highestX, target.getY(), highestZ))) {
+            BlockPos fallback = new BlockPos(highestX, highestGround, highestZ);
+            BlockState old = level.getBlockState(fallback);
+            if (!old.hasBlockEntity() && (old.isAir() || old.canBeReplaced())) {
+                level.setBlock(fallback, landedBlock(palette[1]), 3);
             }
         }
     }
