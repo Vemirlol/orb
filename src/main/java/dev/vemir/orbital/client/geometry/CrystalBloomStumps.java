@@ -68,6 +68,7 @@ public final class CrystalBloomStumps {
     }
 
     private record V(double x, double y, double z) {
+        V add(V b) { return new V(x + b.x, y + b.y, z + b.z); }
         V multiply(double s) { return new V(x * s, y * s, z * s); }
         V cross(V b) { return new V(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x); }
         double length() { return Math.sqrt(x * x + y * y + z * z); }
