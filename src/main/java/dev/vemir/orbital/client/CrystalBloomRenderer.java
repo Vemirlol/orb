@@ -6,6 +6,7 @@ import dev.vemir.orbital.CrystalBloomGeometry;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
+import dev.vemir.orbital.client.geometry.CrystalBloomMotes;
 import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Quaternionf;
@@ -47,6 +48,8 @@ public final class CrystalBloomRenderer {
     private static List<CrystalBloomDebris.Piece> cachedDebris = List.of();
     private static List<CrystalBloomStumps.Stump> cachedStumps = List.of();
     private static List<CrystalBloomStumps.Cluster> cachedClusters = List.of();
+    private static List<CrystalBloomMotes.Mote> cachedMotes = List.of();
+    private static int moteSeed = Integer.MIN_VALUE;
     private static final ConcurrentHashMap<Long, Integer> LAND_HEIGHTS = new ConcurrentHashMap<>();
 
     private record SpireMeshKey(int index, int growthBin, int leanBin) {}
@@ -67,6 +70,8 @@ public final class CrystalBloomRenderer {
                 cachedDebris = List.of();
                 cachedStumps = List.of();
                 cachedClusters = List.of();
+                cachedMotes = List.of();
+                moteSeed = Integer.MIN_VALUE;
                 SPIRE_MESHES.clear();
                 spireSeed = Integer.MIN_VALUE;
                 spireStartTime = Long.MIN_VALUE;
@@ -147,6 +152,7 @@ public final class CrystalBloomRenderer {
         renderShockwave(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderFissures(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderLateWellGlow(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
+        renderMotes(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(renderType);
         poseStack.popPose();
     }
@@ -304,6 +310,47 @@ public final class CrystalBloomRenderer {
             case 4 -> new float[]{f, 0.25f, 1.0f};
             default -> new float[]{1.0f, 0.25f, 1.0f-f};
         };
+    }
+
+
+    /**
+     * Five rising sheets of sparse, deterministic 3D crystal motes.
+     * Source shader draws these as luminous points; this port uses tiny octahedral
+     * solids so every visible mote is actual model geometry rather than a particle.
+     */
+    private static void renderMotes(PoseStack poseStack, VertexConsumer out,
+                                    EventSyncPayload state, double age,
+                                    double cameraX, double cameraY, double cameraZ) {
+        if (age <= CrystalBloomMotes.START_TIME || age >= CrystalBloomMotes.END_TIME) return;
+        if (moteSeed != state.shaderSeed()) {
+            cachedMotes = CrystalBloomMotes.layout(state.shaderSeed());
+            moteSeed = state.shaderSeed();
+        }
+        CrystalSpireMesh.Mesh mesh = CrystalBloomOrbiters.mesh();
+        double fade = 1.0 - smoothstep(31.0, 59.0, age);
+        for (CrystalBloomMotes.Mote mote : cachedMotes) {
+            double brightness = CrystalBloomMotes.brightness(mote, age);
+            if (brightness < 0.035) continue;
+            double x = state.targetX() + CrystalBloomMotes.x(mote, age);
+            double y = state.targetY() + CrystalBloomMotes.height(mote, age);
+            double z = state.targetZ() + CrystalBloomMotes.z(mote, age);
+            double dx = x - cameraX, dy = y - cameraY, dz = z - cameraZ;
+            if (dx*dx + dy*dy + dz*dz > 155.0*155.0) continue;
+            float intensity = (float)Math.min(1.0, brightness * 2.7);
+            float[] color = hueColor(mote.hue());
+            for (int i = 0; i < 3; i++) color[i] *= intensity;
+            poseStack.pushPose();
+            poseStack.translate(dx, dy, dz);
+            float ax = (float)(0.25 + mote.jitterX());
+            float ay = 1.0f;
+            float az = (float)(0.25 + mote.jitterZ());
+            poseStack.mulPose(new Quaternionf().rotationAxis((float)(age * 1.8 + mote.layer()),
+                new Vector3f(ax, ay, az).normalize()));
+            float scale = (float)(mote.size() * (0.85 + 0.15 * Math.sin(age * 2.0 + mote.randomY() * 20.0)));
+            poseStack.scale(scale, scale * 1.35f, scale);
+            writeMesh(out, poseStack.last(), mesh, color);
+            poseStack.popPose();
+        }
     }
 
     private static void renderOrbiters(PoseStack poseStack, VertexConsumer consumer,
