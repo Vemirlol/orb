@@ -70,7 +70,11 @@ public final class CrystalBloomRenderer {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        // Draw before the shader-pack composite/post chain. AFTER_LEVEL is too late
+        // for several deferred renderers (including shader-pack pipelines): they may
+        // already have composited or rebound the main target, causing custom geometry
+        // to bypass entity lighting, depth and transparency handling.
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
 
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
