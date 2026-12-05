@@ -145,6 +145,7 @@ public final class CrystalBloomRenderer {
         }
 
         renderShockwave(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
+        renderFissures(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderLateWellGlow(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(renderType);
         poseStack.popPose();
@@ -210,15 +211,69 @@ public final class CrystalBloomRenderer {
         int red = channel(0.55 * fade * pulse);
         int green = channel(0.78 * fade * pulse);
         int blue = channel(1.0 * fade * pulse);
-        double y = state.targetY() - 20.0 - cameraY;
+        // The well is at the bottom of the 28-block geode bowl, not halfway up it.
+        double y = state.targetY() - 27.65 - cameraY;
+        // A filled inner pool plus a soft-looking stepped rim; colour varies around the geode.
         for (int i = 0; i < segments; i++) {
             double a0 = i * Math.PI * 2.0 / segments;
             double a1 = (i + 1) * Math.PI * 2.0 / segments;
-            double r0 = radius * 0.28, r1 = radius;
-            shockVertex(out, state.targetX()+Math.cos(a0)*r0-cameraX,y,state.targetZ()+Math.sin(a0)*r0-cameraZ,red,green,blue);
-            shockVertex(out, state.targetX()+Math.cos(a1)*r0-cameraX,y,state.targetZ()+Math.sin(a1)*r0-cameraZ,red,green,blue);
-            shockVertex(out, state.targetX()+Math.cos(a1)*r1-cameraX,y,state.targetZ()+Math.sin(a1)*r1-cameraZ,red,green,blue);
-            shockVertex(out, state.targetX()+Math.cos(a0)*r1-cameraX,y,state.targetZ()+Math.sin(a0)*r1-cameraZ,red,green,blue);
+            float[] rgb = spectrum((float)(i / (double)segments * 0.45 + 0.58));
+            int cr = channel((0.85 * rgb[0] + 0.15 * 0.85) * fade * pulse);
+            int cg = channel((0.85 * rgb[1] + 0.15 * 0.8) * fade * pulse);
+            int cb = channel((0.85 * rgb[2] + 0.15 * 1.0) * fade * pulse);
+            double inner = radius * 0.12, outer = radius * (0.72 + 0.12 * Math.sin(age * 0.7 + i * 0.19));
+            shockVertex(out, state.targetX()-cameraX, y, state.targetZ()-cameraZ, cr, cg, cb);
+            shockVertex(out, state.targetX()+Math.cos(a1)*inner-cameraX, y, state.targetZ()+Math.sin(a1)*inner-cameraZ, cr, cg, cb);
+            shockVertex(out, state.targetX()+Math.cos(a1)*outer-cameraX, y, state.targetZ()+Math.sin(a1)*outer-cameraZ, cr, cg, cb);
+            shockVertex(out, state.targetX()+Math.cos(a0)*outer-cameraX, y, state.targetZ()+Math.sin(a0)*outer-cameraZ, cr, cg, cb);
+        }
+    }
+
+    /** Nine source-shaped fissures, rendered as tapered, wandering solid ribbons rather than particles. */
+    private static void renderFissures(Minecraft minecraft, VertexConsumer out,
+                                       EventSyncPayload state, double age,
+                                       double cameraX, double cameraY, double cameraZ) {
+        double elapsed = age - 22.0;
+        if (elapsed < 0.0 || elapsed > 15.0) return;
+        double fade = 0.35 + 0.65 * Math.exp(-Math.max(elapsed - 1.5, 0.0) / 5.0);
+        for (int fissure = 0; fissure < CrystalBloomGeometry.CRACK_COUNT; fissure++) {
+            CrystalBloomGeometry.Fissure crack = CrystalBloomGeometry.fissure(fissure, state.shaderSeed());
+            double length = crack.length();
+            for (double r = CrystalBloomGeometry.CRACK_START_RADIUS; r < length; r += 2.0) {
+                double openedAt = CrystalBloomGeometry.fissureOpenTime(r);
+                if (age < openedAt || age > openedAt + 15.0) continue;
+                double heading = CrystalBloomGeometry.fissureAngle(fissure, r, state.shaderSeed());
+                double halfWidth = 1.0 + 2.2 * (1.0 - (r - 88.0) / (length - 88.0));
+                double taper = smoothstep(length, length - 35.0, r + 10.0 * Math.sin(r * 0.21 + fissure * 2.3))
+                    * smoothstep(88.0 * 0.8, 88.0 * 0.98, r);
+                halfWidth *= taper;
+                if (halfWidth < 0.08) continue;
+                double cx = state.targetX() + Math.cos(heading) * r;
+                double cz = state.targetZ() + Math.sin(heading) * r;
+                double nx = -Math.sin(heading), nz = Math.cos(heading);
+                double rNext = Math.min(length, r + 2.0);
+                double headingNext = CrystalBloomGeometry.fissureAngle(fissure, rNext, state.shaderSeed());
+                double nxNext = -Math.sin(headingNext), nzNext = Math.cos(headingNext);
+                double x0 = cx - nx * halfWidth, z0 = cz - nz * halfWidth;
+                double x1 = cx + nx * halfWidth, z1 = cz + nz * halfWidth;
+                double cx1 = state.targetX() + Math.cos(headingNext) * rNext;
+                double cz1 = state.targetZ() + Math.sin(headingNext) * rNext;
+                double x2 = cx1 + nxNext * halfWidth, z2 = cz1 + nzNext * halfWidth;
+                double x3 = cx1 - nxNext * halfWidth, z3 = cz1 - nzNext * halfWidth;
+                int y0 = shockGroundY(minecraft, x0, z0, state.targetY());
+                int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
+                int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
+                int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
+                double sinceOpen = age - openedAt;
+                double pulse = fade * (0.82 + 0.18 * Math.sin(age * 2.4 + r * 0.08 + fissure));
+                float[] rgb = spectrum((float)(heading / (Math.PI * 2.0) + 0.3));
+                int red = channel(rgb[0] * pulse), green = channel(rgb[1] * pulse), blue = channel(rgb[2] * pulse);
+                float lift = (float)(0.22 + Math.min(0.12, sinceOpen * 0.004));
+                shockVertex(out,x0-cameraX,y0+lift-cameraY,z0-cameraZ,red,green,blue);
+                shockVertex(out,x1-cameraX,y1+lift-cameraY,z1-cameraZ,red,green,blue);
+                shockVertex(out,x2-cameraX,y2+lift-cameraY,z2-cameraZ,red,green,blue);
+                shockVertex(out,x3-cameraX,y3+lift-cameraY,z3-cameraZ,red,green,blue);
+            }
         }
     }
 
