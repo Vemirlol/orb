@@ -2,6 +2,7 @@ package dev.vemir.orbital;
 
 import java.util.List;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
+import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 
 /** Dependency-free regression checks for the source-derived event geometry. */
 public final class EventGeometrySelfTest {
@@ -15,6 +16,7 @@ public final class EventGeometrySelfTest {
         crystalSpireMeshIsClosedAndLit();
         crystalBloomSourceFormAndGrowthAreStable();
         everyCrystalBloomSpireProducesAValidSolidMesh();
+        crystalBloomDebrisMatchesSourceChunkPlan();
         mothershipAndDownfallReferencePoints();
         System.out.println("Orbital event geometry checks passed.");
     }
@@ -159,6 +161,21 @@ public final class EventGeometrySelfTest {
                 check(nx * nx + ny * ny + nz * nz > 1.0e-8,
                     "source spire mesh contains no degenerate triangles");
             }
+        }
+    }
+
+    private static void crystalBloomDebrisMatchesSourceChunkPlan() {
+        int seed = 0x13572468;
+        List<CrystalBloomDebris.Piece> pieces = CrystalBloomDebris.layout(seed);
+        check(pieces.size() > 100, "source spires break into a field of solid debris pieces");
+        check(pieces.equals(CrystalBloomDebris.layout(seed)), "debris plan is deterministic for a shader seed");
+        for (CrystalBloomDebris.Piece piece : pieces) {
+            check(piece.mesh().triangleCount() >= 4, "every debris piece has convex 3D geometry");
+            check(piece.flightTime() > 0.0 && piece.restTime() >= piece.flightTime() + 0.15,
+                "debris follows the source ballistic and impact timing");
+            check(Double.isFinite(piece.vx()) && Double.isFinite(piece.vy())
+                && Double.isFinite(piece.vz()), "debris velocity is finite");
+            check(piece.family() >= 0 && piece.family() < 6, "debris uses one of six original crystal families");
         }
     }
 
