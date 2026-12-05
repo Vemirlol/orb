@@ -60,14 +60,14 @@ public final class DownfallEvent {
             double w = i * 3.0;
             double x = cx + sideX * w, z = cz + sideZ * w;
             if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
-            level.sendParticles(ParticleTypes.END_ROD, x, y + Math.abs(i) * .3, z, 2, .2, .1, .2, 0);
+            EventParticles.send(level, ParticleTypes.END_ROD, x, y + Math.abs(i) * .3, z, 2, .2, .1, .2, 0);
             if (i % 2 == 0) {
-                level.sendParticles(ParticleTypes.SMOKE, x, y - 2, z, 1, .4, .2, .4, .01);
+                EventParticles.send(level, ParticleTypes.SMOKE, x, y - 2, z, 1, .4, .2, .4, .01);
             }
         }
         for (int wing = -1; wing <= 1; wing += 2) {
             for (int i = 1; i <= 5; i++) {
-                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
+                EventParticles.send(level, ParticleTypes.SOUL_FIRE_FLAME,
                     cx + sideX * wing * i * 7, y - 1.5, cz + sideZ * wing * i * 7, 2, .3, .2, .3, .005);
             }
         }
@@ -80,8 +80,8 @@ public final class DownfallEvent {
             double x = targetPointX + dx * (120 + f * 180) + dz * i * 5;
             double z = targetPointZ + dz * (120 + f * 180) - dx * i * 5;
             if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
-            level.sendParticles(ParticleTypes.FLAME, x, target.getY() + 65, z, 3, .6, .5, .6, .02);
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 68, z, 2, .4, .4, .4, .03);
+            EventParticles.send(level, ParticleTypes.FLAME, x, target.getY() + 65, z, 3, .6, .5, .6, .02);
+            EventParticles.send(level, ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 68, z, 2, .4, .4, .4, .03);
         }
     }
 
@@ -93,16 +93,16 @@ public final class DownfallEvent {
         double z = targetPointZ + dz * distance;
         double y = target.getY() + 260 + 520 * (1 - f);
         if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) return;
-        level.sendParticles(ParticleTypes.FLAME, x, y, z, 18, 2.0, 2.0, 2.0, .12);
-        level.sendParticles(ParticleTypes.LAVA, x, y - 2, z, 4, .8, .8, .8, .02);
-        level.sendParticles(ParticleTypes.SMOKE, x, y - 8, z, 14, 2.0, 2.0, 2.0, .04);
+        EventParticles.send(level, ParticleTypes.FLAME, x, y, z, 18, 2.0, 2.0, 2.0, .12);
+        EventParticles.send(level, ParticleTypes.LAVA, x, y - 2, z, 4, .8, .8, .8, .02);
+        EventParticles.send(level, ParticleTypes.SMOKE, x, y - 8, z, 14, 2.0, 2.0, 2.0, .04);
     }
 
     private void renderImpact() {
         impactRendered = true;
-        level.sendParticles(ParticleTypes.EXPLOSION, targetPointX, targetPointY + 2, targetPointZ,
+        EventParticles.send(level, ParticleTypes.EXPLOSION, targetPointX, targetPointY + 2, targetPointZ,
             8, 5, 2, 5, .04);
-        level.sendParticles(ParticleTypes.CLOUD, targetPointX, targetPointY + 3, targetPointZ,
+        EventParticles.send(level, ParticleTypes.CLOUD, targetPointX, targetPointY + 3, targetPointZ,
             80, 8, 4, 8, .16);
     }
 
@@ -115,9 +115,9 @@ public final class DownfallEvent {
         if (!level.hasChunkAt(new BlockPos((int)Math.floor(cx), target.getY(), (int)Math.floor(cz)))) return;
         for (int i = 0; i < 12; i++) {
             double a = phase * .8 + i * Math.PI / 6;
-            level.sendParticles(ParticleTypes.PORTAL, cx + Math.cos(a) * radius * 3, cy + Math.sin(a) * radius,
+            EventParticles.send(level, ParticleTypes.PORTAL, cx + Math.cos(a) * radius * 3, cy + Math.sin(a) * radius,
                 cz + Math.sin(a) * radius * 3, 2, .1, .1, .1, .02);
         }
-        level.sendParticles(ParticleTypes.REVERSE_PORTAL, cx, cy, cz, 8, radius, radius, radius, .03);
+        EventParticles.send(level, ParticleTypes.REVERSE_PORTAL, cx, cy, cz, 8, radius, radius, radius, .03);
     }
 }
