@@ -125,6 +125,9 @@ public final class CrystalBloomEvent {
     private List<SoundCue> buildSoundCues(int seed) {
         List<SoundCue> cues = new ArrayList<>();
         cues.add(new SoundCue(0.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_WAKE, 1.0F, 1.0F));
+        long planSeed = ((long)target.getX() * 73_856_093L)
+            ^ ((long)target.getZ() * 19_349_663L) ^ target.getY();
+        long[] randomState = {planSeed * 0x9E3779B97F4A7C15L | 1L};
         for (int i = 0; i < 6; i++) {
             CrystalBloomGeometry.Spire spire = CrystalBloomGeometry.place(i, seed);
             DeferredHolder<SoundEvent, SoundEvent> sound = switch (1 + i % 3) {
@@ -132,7 +135,7 @@ public final class CrystalBloomEvent {
                 case 2 -> EventSounds.CRYSTAL_PUNCH2;
                 default -> EventSounds.CRYSTAL_PUNCH3;
             };
-            float pitch = i == 5 ? 0.82F : (float)(0.94 + CrystalBloomGeometry.terrainRandom(i, seed, 0x71) * 0.14);
+            float pitch = i == 5 ? 0.82F : (float)(0.94 + nextPlanRandom(randomState) * 0.14);
             cues.add(new SoundCue(spire.startsAt() - 0.7, targetX + spire.x(), targetY,
                 targetZ + spire.z(), sound, 4.0F, pitch));
         }
@@ -143,6 +146,16 @@ public final class CrystalBloomEvent {
         cues.add(new SoundCue(27.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, 0.9F, 1.0F));
         cues.sort(Comparator.comparingDouble(cue -> cue.seconds));
         return cues;
+    }
+
+    /** Same xorshift64* stream and seed used by the original strike Plan RNG. */
+    private static double nextPlanRandom(long[] state) {
+        long x = state[0];
+        x ^= x >>> 12;
+        x ^= x << 25;
+        x ^= x >>> 27;
+        state[0] = x;
+        return (x * 0x2545F4914F6CDD1DL >>> 11) / (double)(1L << 53);
     }
 
     private void playDueSounds() {
