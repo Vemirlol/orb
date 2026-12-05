@@ -469,7 +469,10 @@ public final class CrystalBloomEvent {
     private void buildLandedPiece(CrystalBloomDebris.Piece piece, int ordinal) {
         // Source cb_rest_on: settle the rigid fragment against the ground as it
         // exists when it lands, rather than leaving it at a fixed target-height.
-        double dy = estimateRestOffset(piece);
+        double dy = CrystalBloomDebris.restOffset(piece, targetX, targetY, targetZ,
+            (x, z) -> level.hasChunkAt(new BlockPos(x, target.getY(), z))
+                ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)
+                : Integer.MIN_VALUE);
         CrystalBloomDebris.RestPose pose = piece.restPose(dy);
         List<CrystalSpireMesh.PlaneSpec> planes = pose.planes();
         List<CrystalSpireMesh.PlaneSpec> innerPlanes = new ArrayList<>(planes.size());
@@ -540,51 +543,6 @@ public final class CrystalBloomEvent {
                 level.setBlock(fallback, landedBlock(palette[1]), 3);
             }
         }
-    }
-
-    /** Direct port of cb_rest_on's low-quarter contact and wedge constraints. */
-    private double estimateRestOffset(CrystalBloomDebris.Piece piece) {
-        CrystalBloomDebris.RestPose base = piece.restPose(0.0);
-        double levelAtLanding = piece.y() + piece.vy() * piece.flightTime()
-            - 0.5 * 22.0 * piece.flightTime() * piece.flightTime()
-            - Math.min(piece.y(), 0.0);
-        double reach = (0.62 * piece.length() + 1.1 * piece.width() + 2.0) * 0.5 + 1.0;
-        int x0 = (int)Math.floor(targetX + base.x() - reach);
-        int x1 = (int)Math.ceil(targetX + base.x() + reach);
-        int z0 = (int)Math.floor(targetZ + base.z() - reach);
-        int z1 = (int)Math.ceil(targetZ + base.z() + reach);
-
-        record GroundColumn(double low, double high, double ground) {}
-        List<GroundColumn> columns = new ArrayList<>();
-        int all = 0;
-        for (int z = z0; z <= z1; z++) {
-            for (int x = x0; x <= x1; x++) {
-                double fx = x + 0.5 - targetX;
-                double fz = z + 0.5 - targetZ;
-                double[] span = verticalSpan(base.planes(), fx, fz);
-                if (span == null) continue;
-                all++;
-                if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
-                int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                columns.add(new GroundColumn(span[0], span[1], groundY - targetY));
-            }
-        }
-        if (columns.isEmpty() || columns.size() * 10 < all * 7) return 0.0;
-
-        List<GroundColumn> contact = columns.stream()
-            .filter(column -> column.low() - levelAtLanding <= 0.5).toList();
-        if (contact.isEmpty()) contact = columns;
-        List<Double> heights = contact.stream().map(GroundColumn::ground).sorted().toList();
-        double dy = heights.get(heights.size() / 4) - levelAtLanding;
-        for (GroundColumn column : contact) {
-            dy = Math.min(dy, column.ground() + 0.5 - column.low());
-        }
-        double out = columns.stream().mapToDouble(column -> column.high() - levelAtLanding)
-            .max().orElse(0.0);
-        double over = columns.stream().mapToDouble(column -> column.high() - column.ground())
-            .max().orElse(0.0);
-        if (out > 0.0) dy = Math.max(dy, 0.5 * out - over);
-        return Math.max(-60.0, Math.min(60.0, dy));
     }
 
     private static double[] verticalSpan(List<CrystalSpireMesh.PlaneSpec> planes, double x, double z) {
