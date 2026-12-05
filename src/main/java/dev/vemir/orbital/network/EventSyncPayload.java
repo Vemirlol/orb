@@ -18,7 +18,8 @@ public record EventSyncPayload(
     int z,
     double playerX,
     double playerZ,
-    int seed,
+    int shaderSeed,
+    int planSeed,
     long startGameTime,
     int durationTicks
 ) implements CustomPacketPayload {
@@ -37,7 +38,8 @@ public record EventSyncPayload(
                 buf.writeInt(value.z());
                 buf.writeDouble(value.playerX());
                 buf.writeDouble(value.playerZ());
-                buf.writeInt(value.seed());
+                buf.writeInt(value.shaderSeed());
+                buf.writeInt(value.planSeed());
                 buf.writeLong(value.startGameTime());
                 buf.writeInt(value.durationTicks());
             },
@@ -50,6 +52,7 @@ public record EventSyncPayload(
                 buf.readInt(),
                 buf.readDouble(),
                 buf.readDouble(),
+                buf.readInt(),
                 buf.readInt(),
                 buf.readLong(),
                 buf.readInt()
@@ -66,7 +69,7 @@ public record EventSyncPayload(
     }
 
     public static EventSyncPayload stop(String dimension) {
-        return new EventSyncPayload(false, "", dimension, 0, 0, 0, 0.0, 0.0, 0, 0L, 0);
+        return new EventSyncPayload(false, "", dimension, 0, 0, 0, 0.0, 0.0, 0, 0, 0L, 0);
     }
 
     @Override

@@ -115,23 +115,28 @@ public final class StrikeController {
     private static void startTsunami(Pending p) {
         double px = p.playerX;
         double pz = p.playerZ;
-        int seed = eventSeed(p);
-        float shaderSeed = Math.floorMod(seed, 100_000) / 1000.0f;
+        int shaderSeed = eventShaderSeed(p);
+        int planSeed = eventPlanSeed(p);
         ACTIVE_TSUNAMIS.add(new TsunamiWaveEvent(p.level, p.pos, px, pz, shaderSeed));
-        broadcastStart(p, seed, (int) Math.ceil(TsunamiGeometry.LENGTH * 20.0));
+        broadcastStart(p, shaderSeed, planSeed, (int) Math.ceil(TsunamiGeometry.LENGTH * 20.0));
     }
 
 
-    private static int eventSeed(Pending p) {
+    private static int eventPlanSeed(Pending p) {
         // Matches the original Rust plans' coordinate-derived seed exactly (wrapping i32 arithmetic).
         return (p.pos.getX() * 73_856_093) ^ (p.pos.getZ() * 19_349_663) ^ p.pos.getY();
     }
 
-    private static void broadcastStart(Pending p, int seed, int durationTicks) {
+    private static int eventShaderSeed(Pending p) {
+        // Original Orbital Laser: fresh shader seed is game_time % 997 + 1.
+        return (int) (p.level.getGameTime() % 997L) + 1;
+    }
+
+    private static void broadcastStart(Pending p, int shaderSeed, int planSeed, int durationTicks) {
         String dimension = p.level.dimension().location().toString();
         activeSync = new EventSyncPayload(true, p.type.id, dimension,
             p.pos.getX(), p.pos.getY(), p.pos.getZ(), p.playerX, p.playerZ,
-            seed, p.level.getGameTime(), durationTicks);
+            shaderSeed, planSeed, p.level.getGameTime(), durationTicks);
         activeLevel = p.level;
         PacketDistributor.sendToPlayersInDimension(p.level, activeSync);
     }
@@ -148,7 +153,7 @@ public final class StrikeController {
         double px = p.playerX;
         double pz = p.playerZ;
         ACTIVE_MOTHERSHIPS.add(new MothershipEvent(p.level, p.pos, px, pz));
-        broadcastStart(p, eventSeed(p), (int) (MothershipTimeline.END * 20.0));
+        broadcastStart(p, eventShaderSeed(p), eventPlanSeed(p), (int) (MothershipTimeline.END * 20.0));
     }
 
     private static void startDownfall(Pending p) {
@@ -159,9 +164,10 @@ public final class StrikeController {
     }
 
     private static void startCrystalBloom(Pending p) {
-        int seed = eventSeed(p);
-        ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos, seed));
-        broadcastStart(p, seed, 24 * 20);
+        int shaderSeed = eventShaderSeed(p);
+        int planSeed = eventPlanSeed(p);
+        ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos, shaderSeed));
+        broadcastStart(p, shaderSeed, planSeed, 24 * 20);
     }
 
     private static void crater(ServerLevel level, BlockPos center, int radius, int depth, BlockState floor) {
