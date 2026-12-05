@@ -151,5 +151,50 @@
         "attenuation_distance": 256
       }
     ]
+  },
+  "crystal_punch1": {
+    "subtitle": "subtitles.orbital_events.crystal_punch1",
+    "sounds": [
+      {
+        "name": "orbital_events:crystalbloom/punch1",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "crystal_punch2": {
+    "subtitle": "subtitles.orbital_events.crystal_punch2",
+    "sounds": [
+      {
+        "name": "orbital_events:crystalbloom/punch2",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "crystal_punch3": {
+    "subtitle": "subtitles.orbital_events.crystal_punch3",
+    "sounds": [
+      {
+        "name": "orbital_events:crystalbloom/punch3",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "crystal_tinkle": {
+    "subtitle": "subtitles.orbital_events.crystal_tinkle",
+    "sounds": [
+      {
+        "name": "orbital_events:crystalbloom/tinkle",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "crystal_after": {
+    "subtitle": "subtitles.orbital_events.crystal_after",
+    "sounds": [
+      {
+        "name": "orbital_events:crystalbloom/after",
+        "attenuation_distance": 256
+      }
+    ]
   }
 }
