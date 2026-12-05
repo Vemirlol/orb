@@ -11,9 +11,18 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Validate original WGSL shaders with Horizon prelude
+        run: |
+          cargo run --manifest-path tools/wgslcheck/Cargo.toml -- \
+            src/main/resources/assets/orbital_events/shaders/original/horizon_mod_post.wgsl \
+            src/main/resources/assets/orbital_events/shaders/original/strike.wgsl \
+            src/main/resources/assets/orbital_events/shaders/original/downfall.wgsl \
+            src/main/resources/assets/orbital_events/shaders/original/crystalbloom.wgsl \
+            src/main/resources/assets/orbital_events/shaders/original/tsunami.wgsl
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
