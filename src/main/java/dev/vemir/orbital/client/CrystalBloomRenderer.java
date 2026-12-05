@@ -542,6 +542,7 @@ public final class CrystalBloomRenderer {
 
         int[] indices = mesh.indices();
         List<CrystalSpireMesh.Vertex> vertices = mesh.vertices();
+        double crystalRadius = localRadius(mesh);
         for (int tri = 0; tri < indices.length; tri += 3) {
             CrystalSpireMesh.Vertex a = vertices.get(indices[tri]);
             CrystalSpireMesh.Vertex b = vertices.get(indices[tri + 1]);
@@ -563,7 +564,7 @@ public final class CrystalBloomRenderer {
             double cx = (a.x() + b.x() + d.x()) / 3.0;
             double cy = (a.y() + b.y() + d.y()) / 3.0;
             double cz = (a.z() + b.z() + d.z()) / 3.0;
-            double core = Math.exp(-Math.hypot(cx, cz) / Math.max(1.0, localRadius(mesh)));
+            double core = Math.exp(-Math.hypot(cx, cz) / Math.max(1.0, crystalRadius));
             double verticalPulse = Math.pow(0.5 + 0.5 * Math.sin(cy * 0.045 - pulsePhase * Math.PI * 2.0), 10.0)
                 * resonance * 3.0;
             double wakeGlow = (0.3 + 0.7 * smoothstep(0.0, 1.6, elapsed)) * wake;
