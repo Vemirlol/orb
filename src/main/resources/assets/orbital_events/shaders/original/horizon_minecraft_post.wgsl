@@ -87,7 +87,7 @@ struct StageIn {
 
 // The depth at `uv`, as the renderer stores it.
 fn depth_at(uv: vec2<f32>) -> f32 {
-    return 1.0 - textureSampleLevel(scene_depth, nearest_sampler, uv, 0.0).r;
+    return 1.0 - textureSampleLevel(scene_depth, nearest_sampler, vec2<f32>(uv.x, 1.0 - uv.y), 0.0).r;
 }
 fn is_sky(depth: f32) -> bool {
     return depth <= 0.0;
