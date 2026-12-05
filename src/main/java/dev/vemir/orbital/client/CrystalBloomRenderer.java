@@ -141,7 +141,10 @@ public final class CrystalBloomRenderer {
                 state.targetY() - camera.y,
                 state.targetZ() + spire.z() + dz - camera.z);
 
-            writeMesh(consumer, poseStack.last(), mesh, hueColor(form.hue()));
+            writeCrystalMesh(minecraft, consumer, poseStack.last(), mesh, form.hue(), elapsed,
+                spire.x(), spire.z(), grownHeight, state.targetX() + spire.x(),
+                state.targetY(), state.targetZ() + spire.z(),
+                camera.x, camera.y, camera.z, age);
             poseStack.popPose();
         }
             renderOrbiters(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
@@ -513,6 +516,87 @@ public final class CrystalBloomRenderer {
             case 4 -> new float[] {0.3f, 0.8f, 1.0f};
             default -> new float[] {0.32f, 0.38f, 1.0f};
         };
+    }
+
+
+    /**
+     * Source-inspired facet lighting for the solid spire meshes.
+     * Recreates the original's hue rotation, rising internal pulse, deep absorption,
+     * sky/ground reflection and edge catch in vertex colours. This is a geometric
+     * approximation; it does not claim to replace the original scene-colour refraction pass.
+     */
+    private static void writeCrystalMesh(Minecraft minecraft, VertexConsumer out, PoseStack.Pose pose,
+                                          CrystalSpireMesh.Mesh mesh, double baseHue, double elapsed,
+                                          double localX, double localZ, double height,
+                                          double worldX, double worldY, double worldZ,
+                                          double cameraX, double cameraY, double cameraZ, double age) {
+        double resonance = smoothstep(14.0, 21.6, age);
+        double breath = smoothstep(21.68, 21.88, age);
+        double pulsePhase = age * 0.5 + 6.5 * Math.max(age - 14.0, 0.0) * resonance * resonance * 0.6;
+        double hueTurn = age * 0.02 + resonance * resonance * (age - 14.0) * 0.08;
+        double burst = smoothstep(21.4, 22.0, age);
+        double wake = 1.0 - breath * 0.9;
+        float[] base = hueColor(baseHue + hueTurn);
+        float[] white = {1.0f, 0.97f, 1.0f};
+        for (int i = 0; i < 3; i++) base[i] = Mth.lerp((float)(burst * 0.7), base[i], white[i]);
+
+        int[] indices = mesh.indices();
+        List<CrystalSpireMesh.Vertex> vertices = mesh.vertices();
+        for (int tri = 0; tri < indices.length; tri += 3) {
+            CrystalSpireMesh.Vertex a = vertices.get(indices[tri]);
+            CrystalSpireMesh.Vertex b = vertices.get(indices[tri + 1]);
+            CrystalSpireMesh.Vertex d = vertices.get(indices[tri + 2]);
+            double nx = (a.nx() + b.nx() + d.nx()) / 3.0;
+            double ny = (a.ny() + b.ny() + d.ny()) / 3.0;
+            double nz = (a.nz() + b.nz() + d.nz()) / 3.0;
+            double nl = Math.max(1.0e-6, Math.sqrt(nx*nx + ny*ny + nz*nz));
+            nx /= nl; ny /= nl; nz /= nl;
+
+            double vx = cameraX - worldX - (a.x() + b.x() + d.x()) / 3.0;
+            double vy = cameraY - worldY - (a.y() + b.y() + d.y()) / 3.0;
+            double vz = cameraZ - worldZ - (a.z() + b.z() + d.z()) / 3.0;
+            double vl = Math.max(1.0e-6, Math.sqrt(vx*vx + vy*vy + vz*vz));
+            vx /= vl; vy /= vl; vz /= vl;
+            double ndv = Math.max(0.0, nx*vx + ny*vy + nz*vz);
+            double fresnel = 0.045 + 0.955 * Math.pow(1.0 - ndv, 5.0);
+
+            double cx = (a.x() + b.x() + d.x()) / 3.0;
+            double cy = (a.y() + b.y() + d.y()) / 3.0;
+            double cz = (a.z() + b.z() + d.z()) / 3.0;
+            double core = Math.exp(-Math.hypot(cx, cz) / Math.max(1.0, localRadius(mesh)));
+            double verticalPulse = Math.pow(0.5 + 0.5 * Math.sin(cy * 0.045 - pulsePhase * Math.PI * 2.0), 10.0)
+                * resonance * 3.0;
+            double wakeGlow = (0.3 + 0.7 * smoothstep(0.0, 1.6, elapsed)) * wake;
+            double lit = (0.12 + 0.9 * core * core + verticalPulse * (0.3 + core))
+                * wakeGlow * (1.0 + 1.5 * resonance) + burst * 2.0;
+            double pathAbsorb = Math.exp(-Math.max(0.0, height - cy) / Math.max(1.0, height * 1.6) * 0.8);
+            double skyReflection = 0.035 + 0.12 * smoothstep(-0.12, 0.6, ny);
+            double groundReflection = 0.025 * (1.0 - smoothstep(-0.12, 0.02, ny));
+            double sunCatch = Math.pow(Math.max(0.0, nx * -0.42 + ny * 0.78 + nz * -0.46), 18.0) * 0.34;
+            double edge = fresnel * (0.45 + 1.35 * resonance);
+            double facet = 0.46 + 0.22 * Math.max(0.0, nx * -0.38 + ny * 0.82 + nz * -0.42)
+                + 0.025 * ((tri / 3 * 7) % 4);
+
+            float[] color = new float[3];
+            for (int channel = 0; channel < 3; channel++) {
+                double env = skyReflection + groundReflection + sunCatch;
+                double crystal = base[channel] * lit * 1.55 * pathAbsorb;
+                double edgeLight = base[channel] * edge;
+                color[channel] = (float)Math.min(1.0, (env * 0.55 + crystal + edgeLight) * facet);
+            }
+            put(out, pose, a, color, 1.0f);
+            put(out, pose, b, color, 1.0f);
+            put(out, pose, d, color, 1.0f);
+            put(out, pose, d, color, 1.0f);
+        }
+    }
+
+    private static double localRadius(CrystalSpireMesh.Mesh mesh) {
+        double max = 1.0;
+        for (CrystalSpireMesh.Vertex v : mesh.vertices()) {
+            max = Math.max(max, Math.hypot(v.x(), v.z()));
+        }
+        return max * 0.5;
     }
 
     private static void writeMesh(VertexConsumer out, PoseStack.Pose pose,
