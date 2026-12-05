@@ -6,6 +6,7 @@ package dev.vemir.orbital;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -288,7 +289,7 @@ public final class MothershipEvent {
         for (int q = lip[1] + 3; q <= lip[1] + 12; q++) scorchLip(pos, c, q, by);
         if (Math.floorMod(c, 5) == 0) {
             int mid = (int)Math.floor(nc);
-            setNaturalAtColumn(pos, c, mid, deepest, Blocks.LAVA.defaultBlockState());
+            placeIfSafe(pos, alongX ? c : mid, deepest, alongX ? mid : c, Blocks.LAVA.defaultBlockState());
         }
         if (Math.floorMod(c, 3) == 0) {
             int fireQ = Math.floorMod(c, 2) == 0 ? lip[0] - 3 : lip[1] + 3;
@@ -342,9 +343,12 @@ public final class MothershipEvent {
             || !level.hasChunkAt(new BlockPos(x, y, z))) return;
         pos.set(x, y, z);
         BlockState old = level.getBlockState(pos);
-        if (!old.isAir() && old.isSolid() && !old.hasBlockEntity()) {
-            level.setBlock(pos, replacement, 3);
-        }
+        boolean natural = old.is(BlockTags.BASE_STONE_OVERWORLD)
+            || old.is(BlockTags.DIRT)
+            || old.is(BlockTags.SAND)
+            || old.is(BlockTags.TERRACOTTA)
+            || old.is(Blocks.GRAVEL);
+        if (natural && !old.hasBlockEntity()) level.setBlock(pos, replacement, 3);
     }
 
     private void clearColumn(BlockPos.MutableBlockPos pos, int x, int z, int fromY, int toY) {
