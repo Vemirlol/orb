@@ -13,6 +13,7 @@ public final class EventGeometrySelfTest {
         crystalBloomTerrainDepthMatchesSourceShape();
         crystalSpireMeshIsClosedAndLit();
         crystalBloomSourceFormAndGrowthAreStable();
+        everyCrystalBloomSpireProducesAValidSolidMesh();
         mothershipAndDownfallReferencePoints();
         System.out.println("Orbital event geometry checks passed.");
     }
@@ -116,6 +117,32 @@ public final class EventGeometrySelfTest {
         checkClose(0.3, bloom.heightFraction(), 1.0e-9, "bloom spire first growth push");
         check(CrystalBloomGeometry.growth(6, 0.0, 200.0).heightFraction() == 0.0,
             "bloom spire is absent before its start time");
+    }
+
+    private static void everyCrystalBloomSpireProducesAValidSolidMesh() {
+        int seed = 37;
+        List<CrystalBloomGeometry.Spire> spires = CrystalBloomGeometry.layout(seed);
+        for (CrystalBloomGeometry.Spire spire : spires) {
+            CrystalBloomGeometry.SpireForm form = CrystalBloomGeometry.form(spire.index(), seed);
+            CrystalSpireMesh.Mesh mesh = CrystalSpireMesh.buildSource(
+                spire.height(), 1.0, form, form.lean());
+            check(mesh.vertices().size() >= 12, "each source spire produces a closed solid");
+            check(mesh.triangleCount() >= 12, "each source spire produces visible facets");
+            int[] indices = mesh.indices();
+            List<CrystalSpireMesh.Vertex> vertices = mesh.vertices();
+            for (int i = 0; i < indices.length; i += 3) {
+                CrystalSpireMesh.Vertex a = vertices.get(indices[i]);
+                CrystalSpireMesh.Vertex b = vertices.get(indices[i + 1]);
+                CrystalSpireMesh.Vertex d = vertices.get(indices[i + 2]);
+                double abx = b.x() - a.x(), aby = b.y() - a.y(), abz = b.z() - a.z();
+                double acx = d.x() - a.x(), acy = d.y() - a.y(), acz = d.z() - a.z();
+                double nx = aby * acz - abz * acy;
+                double ny = abz * acx - abx * acz;
+                double nz = abx * acy - aby * acx;
+                check(nx * nx + ny * ny + nz * nz > 1.0e-8,
+                    "source spire mesh contains no degenerate triangles");
+            }
+        }
     }
 
     private static void check(boolean ok, String label) {
