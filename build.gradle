@@ -38,3 +38,12 @@ processResources {
         ])
     }
 }
+
+tasks.register('verifyEventGeometry', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.vemir.orbital.EventGeometrySelfTest'
+}
+tasks.named('check') {
+    dependsOn 'verifyEventGeometry'
+}
