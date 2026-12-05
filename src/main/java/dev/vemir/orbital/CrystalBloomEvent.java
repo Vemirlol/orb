@@ -244,6 +244,7 @@ public final class CrystalBloomEvent {
     private void digChunk(ChunkPos chunk) {
         int minX = chunk.getMinBlockX();
         int minZ = chunk.getMinBlockZ();
+        if (!level.hasChunkAt(new BlockPos(minX, target.getY(), minZ))) return;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int bottom = Math.max(0, target.getY() - level.getMinBuildHeight() - 1);
         int top = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
