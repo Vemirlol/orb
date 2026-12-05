@@ -27,8 +27,6 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
-    private static final int NO_OVERLAY = 0;
-
     private CrystalBloomRenderer() {}
 
     @SubscribeEvent
