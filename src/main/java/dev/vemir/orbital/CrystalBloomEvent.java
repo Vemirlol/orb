@@ -133,7 +133,7 @@ public final class CrystalBloomEvent {
 
     private List<SoundCue> buildSoundCues(int seed) {
         List<SoundCue> cues = new ArrayList<>();
-        cues.add(new SoundCue(0.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_WAKE, SoundSource.AMBIENT, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(0.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_WAKE, SoundSource.MASTER, 1.0F, 1.0F, false));
         long planSeed = ((long)target.getX() * 73_856_093L)
             ^ ((long)target.getZ() * 19_349_663L) ^ target.getY();
         long[] randomState = {planSeed * 0x9E3779B97F4A7C15L | 1L};
@@ -146,13 +146,13 @@ public final class CrystalBloomEvent {
             };
             float pitch = i == 5 ? 0.82F : (float)(0.94 + nextPlanRandom(randomState) * 0.14);
             cues.add(new SoundCue(spire.startsAt() - 0.7, targetX + spire.x(), targetY,
-                targetZ + spire.z(), sound, SoundSource.BLOCKS, 4.0F, pitch, true));
+                targetZ + spire.z(), sound, SoundSource.MASTER, 4.0F, pitch, true));
         }
-        cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, SoundSource.AMBIENT, 1.0F, 1.0F, false));
-        cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, SoundSource.AMBIENT, 1.0F, 1.0F, false));
-        cues.add(new SoundCue(21.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.AMBIENT, 1.0F, 1.0F, false));
-        cues.add(new SoundCue(23.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, SoundSource.AMBIENT, 1.0F, 1.0F, false));
-        cues.add(new SoundCue(27.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, SoundSource.AMBIENT, 0.9F, 1.0F, false));
+        cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, SoundSource.MASTER, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, SoundSource.MASTER, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(21.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.MASTER, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(23.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, SoundSource.MASTER, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(27.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, SoundSource.MASTER, 0.9F, 1.0F, false));
         cues.sort(Comparator.comparingDouble(cue -> cue.seconds));
         return cues;
     }
