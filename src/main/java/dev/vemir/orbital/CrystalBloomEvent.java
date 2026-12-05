@@ -20,7 +20,8 @@ public final class CrystalBloomEvent {
     private static final int BLAST_RADIUS = 130;
     private static final int BLAST_ABOVE = 24;
     private static final int CORE_RADIUS = 16;
-    private static final int TERRAIN_WORK_PER_TICK = 4;
+    private static final int TERRAIN_WORK_PER_TICK = 2;
+    private static final int CORE_SKY_SLICE = 32;
     private static final double[] CLEANUP_TIMES = {22.1, 22.8, 24.0, 26.0, 29.0};
 
     private final ServerLevel level;
@@ -62,7 +63,8 @@ public final class CrystalBloomEvent {
             TerrainStep step = terrainSteps.get(nextTerrainStep);
             if (step.at() > time) break;
             nextTerrainStep++;
-            if (step.spireIndex() >= 0) digSpireFoot(step.spireIndex(), step.spireHalf());
+            if (step.skySlice() >= 0) clearCoreSkyChunk(step.chunk(), step.skySlice());
+            else if (step.spireIndex() >= 0) digSpireFoot(step.spireIndex(), step.spireHalf());
             else if (step.chunk() != null) digChunk(step.chunk());
             else digFissureSegment(step.fissureIndex(), step.radius());
         }
@@ -70,7 +72,7 @@ public final class CrystalBloomEvent {
         return ageTicks < 60 * 20 || nextTerrainStep < terrainSteps.size();
     }
 
-    private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius, int spireIndex, int spireHalf) {}
+    private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius, int spireIndex, int spireHalf, int skySlice) {}
 
     /**
      * Source schedule: chunk columns are dug from the centre outward, while nine
@@ -87,10 +89,10 @@ public final class CrystalBloomEvent {
             double holeRadius = form.radius() * 1.15 + 1.0;
             int extent = (int)Math.ceil(holeRadius + 4.0);
             if (extent > 22) {
-                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, 0));
-                steps.add(new TerrainStep(spire.startsAt() - 0.25, null, -1, 0.0, i, 1));
+                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, 0, -1));
+                steps.add(new TerrainStep(spire.startsAt() - 0.25, null, -1, 0.0, i, 1, -1));
             } else {
-                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, -1));
+                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, -1, -1));
             }
         }
         for (int cz = centerChunkZ - reach; cz <= centerChunkZ + reach; cz++) {
@@ -99,7 +101,16 @@ public final class CrystalBloomEvent {
                 double dz = (cz * 16.0 + 8.0) - targetZ;
                 double radius = Math.hypot(dx, dz);
                 if (radius <= BLAST_RADIUS + 24.0) {
-                    steps.add(new TerrainStep(22.1 + radius / 70.0, new ChunkPos(cx, cz), -1, 0.0, -1, -1));
+                    ChunkPos chunk = new ChunkPos(cx, cz);
+                    steps.add(new TerrainStep(22.1 + radius / 70.0, chunk, -1, 0.0, -1, -1, -1));
+                    if (radius <= CORE_RADIUS + 12.0) {
+                        int top = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
+                        int slices = (level.getMaxBuildHeight() - 1 - top + CORE_SKY_SLICE - 1) / CORE_SKY_SLICE;
+                        for (int slice = 0; slice < slices; slice++) {
+                            steps.add(new TerrainStep(22.15 + radius / 70.0 + slice * 0.02,
+                                chunk, -1, 0.0, -1, -1, slice));
+                        }
+                    }
                 }
             }
         }
@@ -108,11 +119,35 @@ public final class CrystalBloomEvent {
             for (double radius = CrystalBloomGeometry.CRACK_START_RADIUS;
                  radius < fissure.length(); radius += 3.0) {
                 steps.add(new TerrainStep(CrystalBloomGeometry.fissureOpenTime(radius),
-                    null, i, radius, -1, -1));
+                    null, i, radius, -1, -1, -1));
             }
         }
         steps.sort(Comparator.comparingDouble(TerrainStep::at));
         return List.copyOf(steps);
+    }
+
+    /** Upper sky over the centre is cleared in 32-block slices to avoid a single enormous server tick. */
+    private void clearCoreSkyChunk(ChunkPos chunk, int slice) {
+        if (!level.hasChunkAt(new BlockPos(chunk.getMinBlockX(), target.getY(), chunk.getMinBlockZ()))) return;
+        int minY = Math.min(level.getMaxBuildHeight() - 1,
+            target.getY() + BLAST_ABOVE + 1 + slice * CORE_SKY_SLICE);
+        int maxY = Math.min(level.getMaxBuildHeight() - 1, minY + CORE_SKY_SLICE - 1);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = chunk.getMinBlockZ(); z < chunk.getMinBlockZ() + 16; z++) {
+            for (int x = chunk.getMinBlockX(); x < chunk.getMinBlockX() + 16; x++) {
+                double dx = x + 0.5 - targetX, dz = z + 0.5 - targetZ;
+                double core = CORE_RADIUS * (0.9 + 0.2
+                    * CrystalBloomGeometry.terrainNoise(dx, dz, 20.0, shaderSeed ^ 0x506));
+                if (Math.hypot(dx, dz) >= core) continue;
+                for (int y = minY; y <= maxY; y++) {
+                    pos.set(x, y, z);
+                    BlockState old = level.getBlockState(pos);
+                    if (!old.isAir() && !old.hasBlockEntity()) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
     }
 
     /** Original cb_punch: the spire breaks through a small hole and heaves rough earth around its foot. */
@@ -228,7 +263,7 @@ public final class CrystalBloomEvent {
 
                 int floorY = target.getY() - depth;
                 int clearFrom = depth > 0 ? floorY + 1 : target.getY() + 1;
-                int clearTo = radius < CORE_RADIUS ? level.getMaxBuildHeight() - 1 : top;
+                int clearTo = top;
                 for (int y = clearFrom; y <= clearTo; y++) {
                     pos.set(x, y, z);
                     BlockState old = level.getBlockState(pos);
