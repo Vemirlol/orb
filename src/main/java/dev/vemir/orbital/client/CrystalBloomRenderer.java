@@ -6,6 +6,7 @@ import dev.vemir.orbital.CrystalBloomGeometry;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
+import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -38,6 +39,7 @@ public final class CrystalBloomRenderer {
     private static EventSyncPayload lastCrystalState;
     private static int debrisSeed = Integer.MIN_VALUE;
     private static List<CrystalBloomDebris.Piece> cachedDebris = List.of();
+    private static List<CrystalBloomStumps.Stump> cachedStumps = List.of();
     private static final ConcurrentHashMap<Long, Integer> LAND_HEIGHTS = new ConcurrentHashMap<>();
 
     private CrystalBloomRenderer() {}
@@ -137,6 +139,7 @@ public final class CrystalBloomRenderer {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         lastCrystalState = null;
         cachedDebris = List.of();
+        cachedStumps = List.of();
         debrisSeed = Integer.MIN_VALUE;
         LAND_HEIGHTS.clear();
     }
@@ -145,9 +148,17 @@ public final class CrystalBloomRenderer {
     private static void renderDebris(Minecraft minecraft, PoseStack poseStack, VertexConsumer consumer,
                                      EventSyncPayload state, double age,
                                      double cameraX, double cameraY, double cameraZ) {
-        List<CrystalBloomDebris.Piece> pieces =
-            debrisForSeed(state.shaderSeed());
+        List<CrystalBloomDebris.Piece> pieces = debrisForSeed(state.shaderSeed());
         double elapsed = age - 22.0;
+        for (CrystalBloomStumps.Stump stump : cachedStumps) {
+            if (age >= stump.visibleUntil()) continue;
+            poseStack.pushPose();
+            poseStack.translate(state.targetX() + stump.x() - cameraX,
+                state.targetY() - cameraY,
+                state.targetZ() + stump.z() - cameraZ);
+            writeMesh(consumer, poseStack.last(), stump.mesh(), familyColor(stump.family()));
+            poseStack.popPose();
+        }
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (elapsed < 0.0) continue;
             double landingRadius = Math.hypot(piece.landingX(), piece.landingZ());
@@ -211,6 +222,7 @@ public final class CrystalBloomRenderer {
     private static List<CrystalBloomDebris.Piece> debrisForSeed(int seed) {
         if (debrisSeed != seed) {
             cachedDebris = CrystalBloomDebris.layout(seed);
+            cachedStumps = CrystalBloomStumps.layout(seed);
             LAND_HEIGHTS.clear();
             debrisSeed = seed;
         }
