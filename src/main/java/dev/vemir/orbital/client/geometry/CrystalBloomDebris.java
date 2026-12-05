@@ -186,6 +186,7 @@ public final class CrystalBloomDebris {
         V relative = new V(cx - footX, cy, cz - footZ);
         List<CrystalSpireMesh.PlaneSpec> result = new ArrayList<>(sourcePlanes.size());
         for (CrystalSpireMesh.PlaneSpec plane : sourcePlanes) {
+            if (plane.distance() >= 1.0e6) continue;
             V localNormal = new V(plane.nx(), plane.ny(), plane.nz());
             V worldNormal = e1.multiply(localNormal.x())
                 .add(axis.multiply(localNormal.y())).add(e2.multiply(localNormal.z()));
