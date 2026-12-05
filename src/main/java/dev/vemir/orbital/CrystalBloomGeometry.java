@@ -239,6 +239,13 @@ public final class CrystalBloomGeometry {
             + 0.04 * Math.sin(radius * 0.13 + fi);
     }
 
+    /** Original cb_dig_t with the planner's per-column ordering and eight-block slack. */
+    public static double craterDigTime(double radius, double previousTime) {
+        double earliest = 22.1 + radius / 70.0;
+        double latest = 22.1 + (radius + 8.0) / 70.0;
+        return Math.min(Math.max(earliest, previousTime + 0.01), latest);
+    }
+
     /** Original cb_crack_t: fissures wait for both the shock and crater excavation. */
     public static double fissureOpenTime(double radius) {
         double dig = 22.1 + (radius + 20.0) / 70.0 + 0.05;
