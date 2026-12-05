@@ -224,6 +224,13 @@ public final class EventGeometrySelfTest {
             check(stump.mesh().triangleCount() >= 12, "each stump is a closed clipped solid mesh");
             check(stump.visibleUntil() > 22.0, "stump persists through the detonation until its ground column is built");
         }
+        List<CrystalBloomStumps.Cluster> clusters = CrystalBloomStumps.clusters(0x1234abcd);
+        check(clusters.size() >= stumps.size() * 4, "original small crystals cluster round every surviving stump");
+        for (CrystalBloomStumps.Cluster cluster : clusters) {
+            check(cluster.mesh().triangleCount() >= 12, "each foot crystal is a closed 3D hexagonal solid");
+            check(cluster.family() >= 0 && cluster.family() < 6, "foot crystals retain one of six source families");
+            check(cluster.visibleFrom() > 22.0, "foot crystals appear after their crater floor is built");
+        }
     }
 
     private static void mothershipSdfProducesFullScaleSolidHull() {
