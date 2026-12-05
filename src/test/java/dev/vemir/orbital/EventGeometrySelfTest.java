@@ -4,6 +4,7 @@ import java.util.List;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
+import dev.vemir.orbital.client.geometry.CrystalBloomMotes;
 import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 import dev.vemir.orbital.client.geometry.MothershipMesh;
 
@@ -21,6 +22,7 @@ public final class EventGeometrySelfTest {
         everyCrystalBloomSpireProducesAValidSolidMesh();
         crystalBloomDebrisMatchesSourceChunkPlan();
         crystalBloomOrbitersMatchSourceTimingAndGeometry();
+        crystalBloomMotesAreDeterministicFiveLayerModels();
         crystalBloomStumpsFollowOriginalBreakPlanes();
         mothershipSdfProducesFullScaleSolidHull();
         mothershipAndDownfallReferencePoints();
@@ -224,6 +226,32 @@ public final class EventGeometrySelfTest {
             check(orbiter.family() >= 0 && orbiter.family() < 6,
                 "orbiter inherits one of six crystal colour families");
         }
+    }
+
+
+    private static void crystalBloomMotesAreDeterministicFiveLayerModels() {
+        int seed = 0x51a7c0de;
+        List<CrystalBloomMotes.Mote> motes = CrystalBloomMotes.layout(seed);
+        check(motes.size() > 500 && motes.size() < 1800,
+            "five source sheets produce a sparse field of deterministic 3D motes");
+        check(motes.equals(CrystalBloomMotes.layout(seed)),
+            "mote placement is deterministic for a shader seed");
+        boolean[] layers = new boolean[CrystalBloomMotes.LAYERS];
+        for (CrystalBloomMotes.Mote mote : motes) {
+            layers[mote.layer()] = true;
+            check(Math.hypot(mote.baseX(), mote.baseZ()) <= 125.0,
+                "motes remain within the source crater radius");
+            check(mote.size() >= 0.11 && mote.size() <= 0.20,
+                "motes have small solid model dimensions");
+            check(CrystalBloomMotes.height(mote, 30.0) >= -28.0
+                && CrystalBloomMotes.height(mote, 30.0) <= 52.0,
+                "motes rise on the original eighty-block sheets");
+            check(CrystalBloomMotes.brightness(mote, 24.0) >= 0.0,
+                "mote brightness remains non-negative during its rise");
+            check(CrystalBloomMotes.brightness(mote, 59.0) == 0.0,
+                "motes disappear at the source CB_LATE cutoff");
+        }
+        for (boolean present : layers) check(present, "all five rising mote sheets are populated");
     }
 
     private static void crystalBloomStumpsFollowOriginalBreakPlanes() {
