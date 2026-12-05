@@ -1,6 +1,7 @@
 package dev.vemir.orbital.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.vemir.orbital.CrystalBloomGeometry;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
@@ -120,7 +121,9 @@ public final class CrystalBloomRenderer {
         var camera = event.getCamera().getPosition();
 
         poseStack.pushPose();
-        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        // AFTER_LEVEL can run after the shared level buffer source has been flushed.
+        // Own this immediate source until both render types have been submitted.
+        MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(new ByteBufferBuilder(256));
         RenderType crystalRenderType = RenderType.entityTranslucent(CRYSTAL_TEXTURE);
         VertexConsumer crystalConsumer = buffers.getBuffer(crystalRenderType);
         if (age < 22.0) {
