@@ -443,21 +443,50 @@ public final class CrystalBloomRenderer {
             cachedGlitter = CrystalBloomGlitter.layout(state.shaderSeed());
             glitterSeed = state.shaderSeed();
         }
+
+        // The source shader evaluates five independent shells. Cache each shell's
+        // time-dependent transform once per frame instead of recalculating trig for
+        // every one of the ~11k deterministic cell models.
+        double[] radii = new double[CrystalBloomGlitter.SHELLS];
+        double[] cosRotations = new double[CrystalBloomGlitter.SHELLS];
+        double[] sinRotations = new double[CrystalBloomGlitter.SHELLS];
+        double[] centerYs = new double[CrystalBloomGlitter.SHELLS];
+        for (int shell = 0; shell < CrystalBloomGlitter.SHELLS; shell++) {
+            double rotation = CrystalBloomGlitter.rotation(shell, elapsed);
+            radii[shell] = CrystalBloomGlitter.radius(shell, elapsed);
+            cosRotations[shell] = Math.cos(rotation);
+            sinRotations[shell] = Math.sin(rotation);
+            centerYs[shell] = CrystalBloomGlitter.centerY(shell, elapsed);
+        }
+
+        // A conservative shell-level distance test avoids walking every cell when
+        // the entire expanding shell is outside the 180-block render radius.
+        double cameraOffsetX = state.targetX() - cameraX;
+        double cameraOffsetY = state.targetY() - cameraY;
+        double cameraOffsetZ = state.targetZ() - cameraZ;
+        double[] shellCameraDistanceSq = new double[CrystalBloomGlitter.SHELLS];
+        boolean[] shellMayBeVisible = new boolean[CrystalBloomGlitter.SHELLS];
+        for (int shell = 0; shell < CrystalBloomGlitter.SHELLS; shell++) {
+            double cy = cameraOffsetY + centerYs[shell];
+            double distance = Math.sqrt(cameraOffsetX * cameraOffsetX
+                + cy * cy + cameraOffsetZ * cameraOffsetZ);
+            shellMayBeVisible[shell] = distance - radii[shell] <= 180.0;
+            shellCameraDistanceSq[shell] = distance * distance;
+        }
+
         CrystalSpireMesh.Mesh mesh = CrystalBloomOrbiters.mesh();
         for (CrystalBloomGlitter.Shard shard : cachedGlitter) {
             int shell = shard.shell();
-            double radius = CrystalBloomGlitter.radius(shell, elapsed);
-            double rotation = CrystalBloomGlitter.rotation(shell, elapsed);
-            double cosRotation = Math.cos(rotation);
-            double sinRotation = Math.sin(rotation);
-            double dirX = shard.cosLongitude() * cosRotation + shard.sinLongitude() * sinRotation;
-            double dirZ = shard.sinLongitude() * cosRotation - shard.cosLongitude() * sinRotation;
-            double x = state.targetX() + radius * shard.cosLatitude() * dirX;
-            double y = state.targetY() + CrystalBloomGlitter.centerY(shell, elapsed)
-                + radius * shard.sinLatitude();
-            double z = state.targetZ() + radius * shard.cosLatitude() * dirZ;
-            double dx = x - cameraX, dy = y - cameraY, dz = z - cameraZ;
-            if (dx*dx + dy*dy + dz*dz > 180.0*180.0) continue;
+            if (!shellMayBeVisible[shell]) continue;
+            double radius = radii[shell];
+            double dirX = shard.cosLongitude() * cosRotations[shell]
+                + shard.sinLongitude() * sinRotations[shell];
+            double dirZ = shard.sinLongitude() * cosRotations[shell]
+                - shard.cosLongitude() * sinRotations[shell];
+            double x = cameraOffsetX + radius * shard.cosLatitude() * dirX;
+            double y = cameraOffsetY + centerYs[shell] + radius * shard.sinLatitude();
+            double z = cameraOffsetZ + radius * shard.cosLatitude() * dirZ;
+            if (x*x + y*y + z*z > 180.0*180.0) continue;
 
             double density = CrystalBloomGlitter.density(shard, elapsed);
             if (density < 0.012) continue;
@@ -471,11 +500,10 @@ public final class CrystalBloomRenderer {
             }
 
             poseStack.pushPose();
-            poseStack.translate(dx, dy, dz);
-            poseStack.mulPose(new Quaternionf().rotationAxis(
-                (float)(age * 2.7 + shard.randomX() * Math.PI * 2.0),
-                new Vector3f(0.35f + (float)shard.randomX(), 1.0f,
-                    0.35f + (float)shard.randomY()).normalize()));
+            poseStack.translate(x, y, z);
+            // The original effect is a twinkling point field, not a tumbling shard
+            // field. Keep these faceted 3D models stationary in orientation so the
+            // animation comes from the source's luminance pulse rather than added spin.
             float scale = (float)(shard.size() * (0.75 + 0.55 * twinkle));
             poseStack.scale(scale, scale * 1.25f, scale);
             writeMesh(out, poseStack.last(), mesh, color);
