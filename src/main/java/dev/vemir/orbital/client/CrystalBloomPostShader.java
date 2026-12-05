@@ -73,10 +73,13 @@ final class CrystalBloomPostShader {
             // top-left UVs; flip the copied GL framebuffer so its samples retain
             // that convention while the live depth is flipped in depth_at().
             main.bindRead();
-            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, sceneCopyFramebuffer);
-            GL30.glBlitFramebuffer(0, 0, width, height, 0, height, width, 0,
-                GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
-            main.bindWrite(true);
+            try {
+                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, sceneCopyFramebuffer);
+                GL30.glBlitFramebuffer(0, 0, width, height, 0, height, width, 0,
+                    GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+            } finally {
+                main.bindWrite(true);
+            }
 
             uploadFrame(minecraft, event, state, age, width, height);
             GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, 4, frameBuffer);
