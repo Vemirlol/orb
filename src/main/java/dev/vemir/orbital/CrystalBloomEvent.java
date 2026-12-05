@@ -6,6 +6,8 @@
 package dev.vemir.orbital;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
@@ -63,7 +65,8 @@ public final class CrystalBloomEvent {
             TerrainStep step = terrainSteps.get(nextTerrainStep);
             if (step.at() > time) break;
             nextTerrainStep++;
-            if (step.skySlice() >= 0) clearCoreSkyChunk(step.chunk(), step.skySlice());
+            if (step.frostPart() >= 0) frostAndStrew(step.frostPart());
+            else if (step.skySlice() >= 0) clearCoreSkyChunk(step.chunk(), step.skySlice());
             else if (step.spireIndex() >= 0) digSpireFoot(step.spireIndex(), step.spireHalf());
             else if (step.chunk() != null) digChunk(step.chunk());
             else digFissureSegment(step.fissureIndex(), step.radius());
@@ -72,7 +75,7 @@ public final class CrystalBloomEvent {
         return ageTicks < 60 * 20 || nextTerrainStep < terrainSteps.size();
     }
 
-    private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius, int spireIndex, int spireHalf, int skySlice) {}
+    private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius, int spireIndex, int spireHalf, int skySlice, int frostPart) {}
 
     /**
      * Source schedule: chunk columns are dug from the centre outward, while nine
@@ -89,10 +92,10 @@ public final class CrystalBloomEvent {
             double holeRadius = form.radius() * 1.15 + 1.0;
             int extent = (int)Math.ceil(holeRadius + 4.0);
             if (extent > 22) {
-                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, 0, -1));
-                steps.add(new TerrainStep(spire.startsAt() - 0.25, null, -1, 0.0, i, 1, -1));
+                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, 0, -1, -1));
+                steps.add(new TerrainStep(spire.startsAt() - 0.25, null, -1, 0.0, i, 1, -1, -1));
             } else {
-                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, -1, -1));
+                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, -1, -1, -1));
             }
         }
         record DigCell(ChunkPos chunk, double radius) {}
@@ -112,13 +115,13 @@ public final class CrystalBloomEvent {
         for (DigCell cell : digCells) {
             double digTime = CrystalBloomGeometry.craterDigTime(cell.radius(), previousDigTime);
             previousDigTime = digTime;
-            steps.add(new TerrainStep(digTime, cell.chunk(), -1, 0.0, -1, -1, -1));
+            steps.add(new TerrainStep(digTime, cell.chunk(), -1, 0.0, -1, -1, -1, -1));
             if (cell.radius() <= CORE_RADIUS + 12.0) {
                 int top = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
                 int slices = (level.getMaxBuildHeight() - 1 - top + CORE_SKY_SLICE - 1) / CORE_SKY_SLICE;
                 for (int slice = 0; slice < slices; slice++) {
                     steps.add(new TerrainStep(digTime + 0.05 + slice * 0.02,
-                        cell.chunk(), -1, 0.0, -1, -1, slice));
+                        cell.chunk(), -1, 0.0, -1, -1, slice, -1));
                 }
             }
         }
@@ -127,8 +130,12 @@ public final class CrystalBloomEvent {
             for (double radius = CrystalBloomGeometry.CRACK_START_RADIUS;
                  radius < fissure.length(); radius += 3.0) {
                 steps.add(new TerrainStep(CrystalBloomGeometry.fissureOpenTime(radius),
-                    null, i, radius, -1, -1, -1));
+                    null, i, radius, -1, -1, -1, -1));
             }
+        }
+        // Source cb_strew: twelve concentric passes frost the land and scatter small crystal remains.
+        for (int part = 0; part < 12; part++) {
+            steps.add(new TerrainStep(24.8 + part * 0.25, null, -1, 0.0, -1, -1, -1, part));
         }
         steps.sort(Comparator.comparingDouble(TerrainStep::at));
         return List.copyOf(steps);
@@ -368,6 +375,66 @@ public final class CrystalBloomEvent {
                 level.setBlock(pos, state, 3);
             }
         }
+    }
+
+    
+    /** Source cb_strew: persistent calcite/amethyst frost and sparse small crystal deposits. */
+    private void frostAndStrew(int part) {
+        final double bowl = 88.0;
+        final double frost = 165.0;
+        final double strewn = 235.0;
+        double inner = bowl * 0.9 + (strewn - bowl * 0.9) * part / 12.0;
+        double outer = bowl * 0.9 + (strewn - bowl * 0.9) * (part + 1) / 12.0;
+        int extent = (int)Math.ceil(outer);
+        int centerX = (int)Math.floor(targetX);
+        int centerZ = (int)Math.floor(targetZ);
+        for (int z = centerZ - extent; z <= centerZ + extent; z++) {
+            double dz = z + 0.5 - targetZ;
+            for (int x = centerX - extent; x <= centerX + extent; x++) {
+                double dx = x + 0.5 - targetX;
+                double radius = Math.hypot(dx, dz);
+                if (radius < inner || radius >= outer || !level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
+                int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                if (surfaceY <= level.getMinBuildHeight()) continue;
+                double thin = 1.0 - smoothstep(bowl, frost, radius);
+                double noise = CrystalBloomGeometry.terrainNoise(x + 0.5, z + 0.5, 16.0, shaderSeed ^ 0x50c);
+                BlockPos surface = new BlockPos(x, surfaceY - 1, z);
+                BlockState ground = level.getBlockState(surface);
+                if (radius < frost && noise > 0.6 - 0.25 * thin && ground.is(BlockTags.DIRT)
+                    && !ground.hasBlockEntity()) {
+                    BlockState frostBlock = CrystalBloomGeometry.terrainNoise(x + 0.5, z + 0.5,
+                        4.0, shaderSeed ^ 0x50d) > 0.82
+                        ? Blocks.AMETHYST_BLOCK.defaultBlockState() : Blocks.CALCITE.defaultBlockState();
+                    level.setBlock(surface, frostBlock, 3);
+                }
+                double roll = CrystalBloomGeometry.terrainRandom(x * 31 ^ z * 97, shaderSeed, 0x50e);
+                double scatter = 0.02 * (1.0 - smoothstep(bowl, strewn, radius));
+                if (scatter <= 0.0 || roll >= scatter) continue;
+                int kind = (int)((roll / scatter) * 100.0);
+                BlockPos base = new BlockPos(x, surfaceY, z);
+                if (!level.getBlockState(base).isAir()) continue;
+                if (kind < 35) {
+                    level.setBlock(base, Blocks.AMETHYST_CLUSTER.defaultBlockState(), 3);
+                } else if (kind < 60) {
+                    level.setBlock(base, Blocks.LARGE_AMETHYST_BUD.defaultBlockState(), 3);
+                } else if (kind < 85) {
+                    level.setBlock(base, Blocks.PURPLE_STAINED_GLASS.defaultBlockState(), 3);
+                    if (level.getBlockState(base.above()).isAir())
+                        level.setBlock(base.above(), Blocks.AMETHYST_CLUSTER.defaultBlockState(), 3);
+                } else {
+                    level.setBlock(base, Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
+                    if (level.getBlockState(base.above()).isAir())
+                        level.setBlock(base.above(), Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
+                    if (level.getBlockState(base.above(2)).isAir())
+                        level.setBlock(base.above(2), Blocks.MEDIUM_AMETHYST_BUD.defaultBlockState(), 3);
+                }
+            }
+        }
+    }
+
+    private static double smoothstep(double a, double b, double value) {
+        double t = Math.max(0.0, Math.min(1.0, (value - a) / (b - a)));
+        return t * t * (3.0 - 2.0 * t);
     }
 
     private void discardNearbyNonPlayers() {
