@@ -213,9 +213,9 @@ public final class CrystalBloomRenderer {
             float pulse = (float)(strength
                 * (0.72 + 0.28 * Math.sin(mid * 13.0 - dt * 9.0)));
             // The source mixes a mostly white front with only a small prismatic tint.
-            int red = channel((float)((0.85 + spectral[0] * 0.15) * pulse));
-            int green = channel((float)((0.85 + spectral[1] * 0.15) * pulse));
-            int blue = channel((float)((0.85 + spectral[2] * 0.15) * pulse));
+            int red = channel((float)((0.8 * 0.85 + spectral[0] * 0.15) * pulse));
+            int green = channel((float)((0.85 * 0.85 + spectral[1] * 0.15) * pulse));
+            int blue = channel((float)((1.0 * 0.85 + spectral[2] * 0.15) * pulse));
             shockVertex(out, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
             shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
             shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
