@@ -457,49 +457,52 @@ public final class CrystalBloomEvent {
     }
 
     private void placeBrokenCrystalFormation(ChunkPos chunk) {
-        int minX = chunk.getMinBlockX();
-        int minZ = chunk.getMinBlockZ();
-        int key = minX * 73428767 ^ minZ * 912931;
-        double chance = CrystalBloomGeometry.terrainRandom(key, shaderSeed, 0x51a);
-        if (chance > 0.065) return;
+        int minChunkX = chunk.getMinBlockX();
+        int minChunkZ = chunk.getMinBlockZ();
+        for (int index = 0; index < CrystalBloomGeometry.SPIRE_COUNT; index++) {
+            CrystalBloomGeometry.Spire spire = CrystalBloomGeometry.place(index, shaderSeed);
+            int x = (int)Math.floor(targetX + spire.x());
+            int z = (int)Math.floor(targetZ + spire.z());
+            if (Math.floorDiv(x, 16) != Math.floorDiv(minChunkX, 16)
+                || Math.floorDiv(z, 16) != Math.floorDiv(minChunkZ, 16)) continue;
+            if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
 
-        double rx = CrystalBloomGeometry.terrainRandom(key, shaderSeed, 0x51b);
-        double rz = CrystalBloomGeometry.terrainRandom(key, shaderSeed, 0x51c);
-        int x = minX + (int)(rx * 16.0);
-        int z = minZ + (int)(rz * 16.0);
-        double radius = Math.hypot(x + 0.5 - targetX, z + 0.5 - targetZ);
-        if (radius < 32.0 || radius > 232.0) return;
-        if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) return;
+            CrystalBloomGeometry.SpireForm form = CrystalBloomGeometry.form(index, shaderSeed);
+            int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (groundY <= level.getMinBuildHeight() || groundY >= level.getMaxBuildHeight() - 12) continue;
 
-        int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        if (groundY <= level.getMinBuildHeight() || groundY >= level.getMaxBuildHeight() - 12) return;
-        int shardCount = 1 + (chance > 0.038 ? 1 : 0);
-        for (int shard = 0; shard < shardCount; shard++) {
-            int shardKey = key ^ (shard * 0x45d9f3b);
-            double angle = CrystalBloomGeometry.terrainRandom(shardKey, shaderSeed, 0x51d) * Math.PI * 2.0;
-            double dx = Math.cos(angle);
-            double dz = Math.sin(angle);
-            double lean = -0.12 + CrystalBloomGeometry.terrainRandom(shardKey, shaderSeed, 0x51e) * 0.68;
-            int length = 4 + (int)(CrystalBloomGeometry.terrainRandom(shardKey, shaderSeed, 0x51f) * 5.0);
-            double width = 0.55 + CrystalBloomGeometry.terrainRandom(shardKey, shaderSeed, 0x520) * 0.75;
-            int offset = shard == 0 ? 0 : 1 + (int)(CrystalBloomGeometry.terrainRandom(shardKey, shaderSeed, 0x521) * 3.0);
-            double side = shard == 0 ? -0.5 : 0.5;
-            int startX = x + (int)Math.round(-dz * offset * side);
-            int startZ = z + (int)Math.round(dx * offset * side);
-            placeBrokenCrystalShard(startX, groundY, startZ, dx, dz, lean, length, width, shardKey);
-        }
+            // The ruin is anchored to the exact original spire site, not scattered at arbitrary positions.
+            int shardCount = 1 + (int)(CrystalBloomGeometry.terrainRandom(index, shaderSeed, 0x51a) * 3.0);
+            for (int shard = 0; shard < shardCount; shard++) {
+                int shardKey = index * 7919 + shard * 104729;
+                double angle = form.heading()
+                    + (CrystalBloomGeometry.terrainRandom(shardKey, shaderSeed, 0x51d) - 0.5) * 2.2;
+                double dx = Math.cos(angle);
+                double dz = Math.sin(angle);
+                double lean = -0.12
+                    + CrystalBloomGeometry.terrainRandom(shardKey, shaderSeed, 0x51e) * 0.68;
+                int length = Math.min(10, 3 + (int)(form.radius() * 0.22)
+                    + (int)(CrystalBloomGeometry.terrainRandom(shardKey, shaderSeed, 0x51f) * 4.0));
+                double width = 0.55 + Math.min(0.8, form.radius() * 0.04);
+                double offset = shard == 0 ? 0.0 : 1.0 + shard * 0.8;
+                int startX = x + (int)Math.round(-dz * offset);
+                int startZ = z + (int)Math.round(dx * offset);
+                placeBrokenCrystalShard(startX, groundY, startZ, dx, dz, lean,
+                    length, width, shardKey);
+            }
 
-        // A fractured foot ties the individual splinters into one readable ruin.
-        for (int oy = 0; oy < 2; oy++) {
-            for (int ox = -1; ox <= 1; ox++) {
-                int bx = x + ox;
-                int bz = z + (ox == 0 ? 0 : (ox > 0 ? 1 : -1));
-                BlockPos base = new BlockPos(bx, groundY + oy, bz);
-                if (level.isEmptyBlock(base)) {
-                    BlockState state = ((ox + oy + (key & 3)) & 3) == 0
-                        ? Blocks.PURPLE_STAINED_GLASS.defaultBlockState()
-                        : Blocks.AMETHYST_BLOCK.defaultBlockState();
-                    level.setBlock(base, state, 3);
+            // A fractured foot ties the splinters into the remains of their parent spire.
+            for (int oy = 0; oy < 2; oy++) {
+                for (int ox = -1; ox <= 1; ox++) {
+                    int bx = x + ox;
+                    int bz = z + (ox == 0 ? 0 : (ox > 0 ? 1 : -1));
+                    BlockPos base = new BlockPos(bx, groundY + oy, bz);
+                    if (level.isEmptyBlock(base)) {
+                        BlockState state = ((ox + oy + index) & 3) == 0
+                            ? Blocks.PURPLE_STAINED_GLASS.defaultBlockState()
+                            : Blocks.AMETHYST_BLOCK.defaultBlockState();
+                        level.setBlock(base, state, 3);
+                    }
                 }
             }
         }
