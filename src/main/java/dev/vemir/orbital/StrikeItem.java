@@ -5,6 +5,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class StrikeItem extends Item {
     private final StrikeType type;
@@ -17,8 +18,8 @@ public final class StrikeItem extends Item {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return InteractionResult.PASS;
         var player = context.getPlayer();
-        if (player == null) return InteractionResult.PASS;
-        boolean accepted = StrikeController.queue(server, context.getClickedPos().above(), type, player);
+        if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
+        boolean accepted = StrikeController.queue(server, context.getClickedPos().above(), type, serverPlayer);
         player.displayClientMessage(Component.literal(accepted
             ? "Orbital strike queued. Impact in 3 minutes."
             : "An orbital event is already running or queued."), true);
