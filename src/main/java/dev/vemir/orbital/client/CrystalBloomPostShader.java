@@ -82,8 +82,6 @@ final class CrystalBloomPostShader {
             int oldProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
             int oldActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-            IntBuffer oldViewport = BufferUtils.createIntBuffer(4);
-            GL11.glGetInteger(GL11.GL_VIEWPORT, oldViewport);
             boolean depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
             boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
             boolean cullEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -110,7 +108,7 @@ final class CrystalBloomPostShader {
 
             GL20.glUseProgram(oldProgram);
             GL30.glBindVertexArray(oldVao);
-            GL11.glViewport(oldViewport.get(0), oldViewport.get(1), oldViewport.get(2), oldViewport.get(3));
+            GL11.glViewport(0, 0, width, height);
             GL11.glDepthMask(depthMask);
             if (depthEnabled) GL11.glEnable(GL11.GL_DEPTH_TEST); else GL11.glDisable(GL11.GL_DEPTH_TEST);
             if (blendEnabled) GL11.glEnable(GL11.GL_BLEND); else GL11.glDisable(GL11.GL_BLEND);
