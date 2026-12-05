@@ -267,7 +267,7 @@ public final class CrystalBloomRenderer {
                 double sinceOpen = age - openedAt;
                 double pulse = fade * (0.82 + 0.18 * Math.sin(age * 2.4 + r * 0.08 + fissure));
                 float[] rgb = spectrum((float)(heading / (Math.PI * 2.0) + 0.3));
-                int red = channel(rgb[0] * pulse), green = channel(rgb[1] * pulse), blue = channel(rgb[2] * pulse);
+                int red = channel((float)(rgb[0] * pulse)), green = channel((float)(rgb[1] * pulse)), blue = channel((float)(rgb[2] * pulse));
                 float lift = (float)(0.22 + Math.min(0.12, sinceOpen * 0.004));
                 shockVertex(out,x0-cameraX,y0+lift-cameraY,z0-cameraZ,red,green,blue);
                 shockVertex(out,x1-cameraX,y1+lift-cameraY,z1-cameraZ,red,green,blue);
