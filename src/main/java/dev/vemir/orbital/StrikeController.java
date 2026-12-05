@@ -6,6 +6,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import dev.vemir.orbital.network.EventSyncPayload;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -20,12 +23,15 @@ public final class StrikeController {
     private static final List<CrystalBloomEvent> ACTIVE_CRYSTAL_BLOOMS = new ArrayList<>();
     private static final List<MothershipEvent> ACTIVE_MOTHERSHIPS = new ArrayList<>();
     private static final List<DownfallEvent> ACTIVE_DOWNFALLS = new ArrayList<>();
+    private static EventSyncPayload activeSync;
+    private static ServerLevel activeLevel;
 
     private StrikeController() {}
 
     public static void register(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(StrikeController::onServerTick);
         NeoForge.EVENT_BUS.addListener(StrikeController::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(StrikeController::onPlayerLoggedIn);
     }
 
     public static boolean queue(ServerLevel level, BlockPos pos, StrikeType type, ServerPlayer player) {
@@ -73,6 +79,19 @@ public final class StrikeController {
         while (downfalls.hasNext()) {
             if (!downfalls.next().tick()) downfalls.remove();
         }
+        if (activeSync != null && ACTIVE_TSUNAMIS.isEmpty() && ACTIVE_CRYSTAL_BLOOMS.isEmpty()
+            && ACTIVE_MOTHERSHIPS.isEmpty() && ACTIVE_DOWNFALLS.isEmpty()) {
+            PacketDistributor.sendToPlayersInDimension(activeLevel, EventSyncPayload.stop(activeSync.dimension()));
+            activeSync = null;
+            activeLevel = null;
+        }
+    }
+
+    private static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (activeSync == null || !(event.getEntity() instanceof ServerPlayer player)) return;
+        if (player.level().dimension().location().toString().equals(activeSync.dimension())) {
+            PacketDistributor.sendToPlayer(player, activeSync);
+        }
     }
 
     private static void onServerStopped(ServerStoppedEvent event) {
@@ -80,6 +99,8 @@ public final class StrikeController {
         ACTIVE_CRYSTAL_BLOOMS.clear();
         ACTIVE_MOTHERSHIPS.clear();
         ACTIVE_DOWNFALLS.clear();
+        activeSync = null;
+        activeLevel = null;
     }
 
     private static void execute(Pending p) {
@@ -97,6 +118,21 @@ public final class StrikeController {
         int seed = p.pos.getX() * 73_856_093 ^ p.pos.getZ() * 19_349_663 ^ p.pos.getY();
         float shaderSeed = Math.floorMod(seed, 100_000) / 1000.0f;
         ACTIVE_TSUNAMIS.add(new TsunamiWaveEvent(p.level, p.pos, px, pz, shaderSeed));
+        broadcastStart(p, seed, (int) Math.ceil(TsunamiGeometry.LENGTH * 20.0));
+    }
+
+
+    private static int eventSeed(Pending p, int salt) {
+        return (p.pos.getX() * 73_856_093) ^ (p.pos.getZ() * 19_349_663) ^ p.pos.getY() ^ salt;
+    }
+
+    private static void broadcastStart(Pending p, int seed, int durationTicks) {
+        String dimension = p.level.dimension().location().toString();
+        activeSync = new EventSyncPayload(true, p.type.id, dimension,
+            p.pos.getX(), p.pos.getY(), p.pos.getZ(), p.playerX, p.playerZ,
+            seed, p.level.getGameTime(), durationTicks);
+        activeLevel = p.level;
+        PacketDistributor.sendToPlayersInDimension(p.level, activeSync);
     }
 
     // Conservative server-side terrain operations. Never force-load chunks; skip block entities.
@@ -111,17 +147,20 @@ public final class StrikeController {
         double px = p.playerX;
         double pz = p.playerZ;
         ACTIVE_MOTHERSHIPS.add(new MothershipEvent(p.level, p.pos, px, pz));
+        broadcastStart(p, eventSeed(p, 0x4D534850), (int) (MothershipTimeline.END * 20.0));
     }
 
     private static void startDownfall(Pending p) {
         double px = p.playerX;
         double pz = p.playerZ;
         ACTIVE_DOWNFALLS.add(new DownfallEvent(p.level, p.pos, px, pz));
+        broadcastStart(p, eventSeed(p, 0x44464C), (int) ((DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + 1.0) * 20.0));
     }
 
     private static void startCrystalBloom(Pending p) {
         int seed = p.pos.getX() * 31 ^ p.pos.getZ() * 17 ^ p.pos.getY();
         ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos, seed));
+        broadcastStart(p, seed, 24 * 20);
     }
 
     private static void crater(ServerLevel level, BlockPos center, int radius, int depth, BlockState floor) {
