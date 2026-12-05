@@ -44,6 +44,8 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 public final class CrystalBloomRenderer {
     private static final ResourceLocation CRYSTAL_TEXTURE = ResourceLocation.fromNamespaceAndPath(
         "orbital_events", "textures/entity/crystal_bloom.png");
+    private static final ResourceLocation CRYSTAL_FOG_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+        "orbital_events", "textures/entity/crystal_bloom_fog.png");
     // Original crystalbloom.wgsl: shard debris finishes its visible burst by CB_END.
     private static final double DEBRIS_VISUAL_END = 31.0;
     private static EventSyncPayload lastCrystalState;
@@ -181,6 +183,14 @@ public final class CrystalBloomRenderer {
         renderGlitter(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(crystalRenderType);
 
+        // A separate soft-textured pass adds low-density mist around the rising spires.
+        // It uses ordinary translucent geometry so it remains compatible with GL 3.2.
+        RenderType fogRenderType = RenderType.entityTranslucent(CRYSTAL_FOG_TEXTURE);
+        VertexConsumer fogConsumer = buffers.getBuffer(fogRenderType);
+        renderCrystalFog(minecraft, poseStack, fogConsumer, state, age,
+            camera.x, camera.y, camera.z);
+        buffers.endBatch(fogRenderType);
+
         // Acquire the next RenderType only after flushing the crystal batch.
         // BufferSource may recycle/finish the previous builder when switching types;
         // keeping its VertexConsumer across that switch causes "Not building!".
@@ -194,6 +204,108 @@ public final class CrystalBloomRenderer {
         poseStack.popPose();
     }
 
+
+
+    /**
+     * Soft, low-density mist around the emerging crystal bases.
+     * The radial alpha texture makes each sheet fade smoothly to transparent;
+     * overlapping horizontal and upright sheets give the bloom a little depth
+     * without relying on particles or the unsupported GL 4.3 post pass.
+     */
+    private static void renderCrystalFog(Minecraft minecraft, PoseStack poseStack,
+                                         VertexConsumer out, EventSyncPayload state, double age,
+                                         double cameraX, double cameraY, double cameraZ) {
+        if (age < 2.8 || age >= 22.0) return;
+        double eventFade = 1.0 - smoothstep(20.0, 22.0, age);
+        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
+            double elapsed = age - spire.startsAt();
+            if (elapsed < -0.05) continue;
+            double emerge = smoothstep(-0.05, 0.85, elapsed);
+            double strength = emerge * eventFade;
+            if (strength < 0.015) continue;
+
+            double worldX = state.targetX() + spire.x();
+            double worldZ = state.targetZ() + spire.z();
+            double dx = worldX - cameraX;
+            double dz = worldZ - cameraZ;
+            if (dx * dx + dz * dz > 190.0 * 190.0) continue;
+
+            int groundY = shockGroundY(minecraft, worldX, worldZ, state.targetY());
+            CrystalBloomGeometry.SpireForm form =
+                CrystalBloomGeometry.form(spire.index(), state.shaderSeed());
+            float[] hue = hueColor(form.hue() + 0.035);
+            int red = channel(hue[0] * 0.82f);
+            int green = channel(hue[1] * 0.88f);
+            int blue = channel(Math.min(1.0f, hue[2] * 1.08f));
+
+            double radius = Math.max(5.5, Math.min(25.0, form.radius() * 1.15));
+            int groundAlpha = channel((float)(0.27 * strength));
+            int upperAlpha = channel((float)(0.15 * strength));
+            int veilAlpha = channel((float)(0.11 * strength));
+
+            poseStack.pushPose();
+            poseStack.translate(dx, groundY + 0.22 - cameraY, dz);
+            fogQuad(out, poseStack.last(), radius, radius, 0.0, true,
+                red, green, blue, groundAlpha);
+            poseStack.popPose();
+
+            poseStack.pushPose();
+            poseStack.translate(dx, groundY + 0.78 - cameraY, dz);
+            poseStack.mulPose(new Quaternionf().rotationY((float)(form.heading() + 0.7)));
+            fogQuad(out, poseStack.last(), radius * 0.72, radius * 0.72, 0.0, true,
+                red, green, blue, upperAlpha);
+            poseStack.popPose();
+
+            double veilHeight = Math.max(4.0, Math.min(13.0, spire.height() * 0.045));
+            for (int veil = 0; veil < 2; veil++) {
+                poseStack.pushPose();
+                poseStack.translate(dx, groundY + 0.3 - cameraY, dz);
+                poseStack.mulPose(new Quaternionf().rotationY(
+                    (float)(form.heading() + veil * Math.PI * 0.5)));
+                fogQuad(out, poseStack.last(), radius * 0.58, veilHeight, 0.0, false,
+                    red, green, blue, veilAlpha);
+                poseStack.popPose();
+            }
+        }
+    }
+
+    /** Draws one radial fog sheet in the current local pose. */
+    private static void fogQuad(VertexConsumer out, PoseStack.Pose pose,
+                                double halfWidth, double halfHeight, double ignored,
+                                boolean horizontal, int red, int green, int blue, int alpha) {
+        if (alpha <= 0) return;
+        if (horizontal) {
+            fogVertex(out, pose, -halfWidth, 0.0, -halfWidth, 0.0f, 0.0f,
+                red, green, blue, alpha, 0.0f, 1.0f, 0.0f);
+            fogVertex(out, pose, halfWidth, 0.0, -halfWidth, 1.0f, 0.0f,
+                red, green, blue, alpha, 0.0f, 1.0f, 0.0f);
+            fogVertex(out, pose, halfWidth, 0.0, halfWidth, 1.0f, 1.0f,
+                red, green, blue, alpha, 0.0f, 1.0f, 0.0f);
+            fogVertex(out, pose, -halfWidth, 0.0, halfWidth, 0.0f, 1.0f,
+                red, green, blue, alpha, 0.0f, 1.0f, 0.0f);
+        } else {
+            fogVertex(out, pose, -halfWidth, 0.0, 0.0, 0.0f, 1.0f,
+                red, green, blue, alpha, 0.0f, 0.0f, 1.0f);
+            fogVertex(out, pose, halfWidth, 0.0, 0.0, 1.0f, 1.0f,
+                red, green, blue, alpha, 0.0f, 0.0f, 1.0f);
+            fogVertex(out, pose, halfWidth, halfHeight, 0.0, 1.0f, 0.0f,
+                red, green, blue, alpha, 0.0f, 0.0f, 1.0f);
+            fogVertex(out, pose, -halfWidth, halfHeight, 0.0, 0.0f, 0.0f,
+                red, green, blue, alpha, 0.0f, 0.0f, 1.0f);
+        }
+    }
+
+    private static void fogVertex(VertexConsumer out, PoseStack.Pose pose,
+                                  double x, double y, double z, float u, float v,
+                                  int red, int green, int blue, int alpha,
+                                  float nx, float ny, float nz) {
+        out.addVertex(pose, (float)x, (float)y, (float)z)
+            .setColor(red, green, blue, alpha)
+            .setUv(u, v)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(LightTexture.FULL_BRIGHT)
+            .setNormal(pose, nx, ny, nz);
+    }
 
     /**
      * Ground-hugging geometric pass for the source's prismatic shock front.
