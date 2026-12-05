@@ -44,6 +44,7 @@ final class CrystalBloomPostShader {
     private static int frameBuffer;
     private static int dataBuffer;
     private static int sceneCopyTexture;
+    private static int sceneCopyFramebuffer;
     private static int textureWidth = -1;
     private static int textureHeight = -1;
     private static int dataSeed = Integer.MIN_VALUE;
@@ -68,16 +69,13 @@ final class CrystalBloomPostShader {
             if (width <= 0 || height <= 0 || main.getDepthTextureId() <= 0) return false;
             ensureSceneCopy(width, height);
 
-            // Snapshot the already-rendered world colour. The shader writes back to
-            // the main target while reading this separate texture and the live depth.
+            // Snapshot the already-rendered world colour. The source shader uses
+            // top-left UVs; flip the copied GL framebuffer so its samples retain
+            // that convention while the live depth is flipped in depth_at().
             main.bindRead();
-            int copyActive = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
-            int oldCopyBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopyTexture);
-            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldCopyBinding);
-            GL13.glActiveTexture(copyActive);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, sceneCopyFramebuffer);
+            GL30.glBlitFramebuffer(0, 0, width, height, 0, height, width, 0,
+                GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
             main.bindWrite(true);
 
             uploadFrame(minecraft, event, state, age, width, height);
@@ -227,9 +225,11 @@ final class CrystalBloomPostShader {
 
     private static void ensureSceneCopy(int width, int height) {
         if (sceneCopyTexture == 0) sceneCopyTexture = GL11.glGenTextures();
+        if (sceneCopyFramebuffer == 0) sceneCopyFramebuffer = GL30.glGenFramebuffers();
         int oldActive = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
         int oldBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int oldDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopyTexture);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
@@ -241,8 +241,17 @@ final class CrystalBloomPostShader {
             textureWidth = width;
             textureHeight = height;
         }
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, sceneCopyFramebuffer);
+        GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0,
+            GL11.GL_TEXTURE_2D, sceneCopyTexture, 0);
+        int status = GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER);
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldBinding);
         GL13.glActiveTexture(oldActive);
+        if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
+            throw new IllegalStateException("Crystal Bloom scene-copy framebuffer incomplete: 0x"
+                + Integer.toHexString(status));
+        }
     }
 
     private static void uploadFrame(Minecraft minecraft, RenderLevelStageEvent event,
@@ -309,7 +318,8 @@ final class CrystalBloomPostShader {
         if (frameBuffer != 0) GL15.glDeleteBuffers(frameBuffer);
         if (dataBuffer != 0) GL15.glDeleteBuffers(dataBuffer);
         if (sceneCopyTexture != 0) GL11.glDeleteTextures(sceneCopyTexture);
-        program = vertexArray = frameBuffer = dataBuffer = sceneCopyTexture = 0;
+        if (sceneCopyFramebuffer != 0) GL30.glDeleteFramebuffers(sceneCopyFramebuffer);
+        program = vertexArray = frameBuffer = dataBuffer = sceneCopyTexture = sceneCopyFramebuffer = 0;
         textureWidth = textureHeight = -1;
         dataSeed = Integer.MIN_VALUE;
         shaderData = null;
