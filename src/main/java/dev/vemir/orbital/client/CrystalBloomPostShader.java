@@ -71,8 +71,13 @@ final class CrystalBloomPostShader {
             // Snapshot the already-rendered world colour. The shader writes back to
             // the main target while reading this separate texture and the live depth.
             main.bindRead();
+            int copyActive = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            int oldCopyBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopyTexture);
             GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldCopyBinding);
+            GL13.glActiveTexture(copyActive);
             main.bindWrite(true);
 
             uploadFrame(minecraft, event, state, age, width, height);
@@ -82,6 +87,11 @@ final class CrystalBloomPostShader {
             int oldProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
             int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
             int oldActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            int oldTexture0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            GL13.glActiveTexture(GL13.GL_TEXTURE1);
+            int oldTexture1 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            GL13.glActiveTexture(oldActiveTexture);
             boolean depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
             boolean blendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
             boolean cullEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -94,8 +104,6 @@ final class CrystalBloomPostShader {
             GL11.glDisable(GL11.GL_BLEND);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glColorMask(true, true, true, true);
-
             GL20.glUseProgram(program);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopyTexture);
@@ -106,6 +114,10 @@ final class CrystalBloomPostShader {
             GL30.glBindVertexArray(vertexArray);
             GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture0);
+            GL13.glActiveTexture(GL13.GL_TEXTURE1);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture1);
             GL20.glUseProgram(oldProgram);
             GL30.glBindVertexArray(oldVao);
             GL11.glViewport(0, 0, width, height);
@@ -215,6 +227,9 @@ final class CrystalBloomPostShader {
 
     private static void ensureSceneCopy(int width, int height) {
         if (sceneCopyTexture == 0) sceneCopyTexture = GL11.glGenTextures();
+        int oldActive = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        int oldBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneCopyTexture);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
@@ -226,6 +241,8 @@ final class CrystalBloomPostShader {
             textureWidth = width;
             textureHeight = height;
         }
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldBinding);
+        GL13.glActiveTexture(oldActive);
     }
 
     private static void uploadFrame(Minecraft minecraft, RenderLevelStageEvent event,
