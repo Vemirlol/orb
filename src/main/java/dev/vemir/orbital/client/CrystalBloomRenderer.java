@@ -38,6 +38,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 public final class CrystalBloomRenderer {
     private static EventSyncPayload lastCrystalState;
     private static int debrisSeed = Integer.MIN_VALUE;
+    private static long debrisStartTime = Long.MIN_VALUE;
     private static List<CrystalBloomDebris.Piece> cachedDebris = List.of();
     private static List<CrystalBloomStumps.Stump> cachedStumps = List.of();
     private static final ConcurrentHashMap<Long, Integer> LAND_HEIGHTS = new ConcurrentHashMap<>();
@@ -141,6 +142,7 @@ public final class CrystalBloomRenderer {
         cachedDebris = List.of();
         cachedStumps = List.of();
         debrisSeed = Integer.MIN_VALUE;
+        debrisStartTime = Long.MIN_VALUE;
         LAND_HEIGHTS.clear();
     }
 
@@ -148,7 +150,7 @@ public final class CrystalBloomRenderer {
     private static void renderDebris(Minecraft minecraft, PoseStack poseStack, VertexConsumer consumer,
                                      EventSyncPayload state, double age,
                                      double cameraX, double cameraY, double cameraZ) {
-        List<CrystalBloomDebris.Piece> pieces = debrisForSeed(state.shaderSeed());
+        List<CrystalBloomDebris.Piece> pieces = debrisForState(state);
         double elapsed = age - 22.0;
         for (CrystalBloomStumps.Stump stump : cachedStumps) {
             if (age >= stump.visibleUntil()) continue;
@@ -219,12 +221,15 @@ public final class CrystalBloomRenderer {
         }
     }
 
-    private static List<CrystalBloomDebris.Piece> debrisForSeed(int seed) {
-        if (debrisSeed != seed) {
+    private static List<CrystalBloomDebris.Piece> debrisForState(EventSyncPayload state) {
+        int seed = state.shaderSeed();
+        long startTime = state.startGameTime();
+        if (debrisSeed != seed || debrisStartTime != startTime) {
             cachedDebris = CrystalBloomDebris.layout(seed);
             cachedStumps = CrystalBloomStumps.layout(seed);
             LAND_HEIGHTS.clear();
             debrisSeed = seed;
+            debrisStartTime = startTime;
         }
         return cachedDebris;
     }
