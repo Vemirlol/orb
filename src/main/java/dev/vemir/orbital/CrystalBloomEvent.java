@@ -111,23 +111,24 @@ public final class CrystalBloomEvent {
         final double seconds;
         final double x, y, z;
         final DeferredHolder<SoundEvent, SoundEvent> sound;
+        final SoundSource source;
         final float volume, pitch;
         final boolean positional;
         final Map<UUID, Integer> dueTicks = new HashMap<>();
         final Set<UUID> played = new HashSet<>();
 
         SoundCue(double seconds, double x, double y, double z,
-                 DeferredHolder<SoundEvent, SoundEvent> sound, float volume, float pitch,
-                 boolean positional) {
+                 DeferredHolder<SoundEvent, SoundEvent> sound, SoundSource source,
+                 float volume, float pitch, boolean positional) {
             this.seconds = seconds; this.x = x; this.y = y; this.z = z;
-            this.sound = sound; this.volume = volume; this.pitch = pitch;
+            this.sound = sound; this.source = source; this.volume = volume; this.pitch = pitch;
             this.positional = positional;
         }
     }
 
     private List<SoundCue> buildSoundCues(int seed) {
         List<SoundCue> cues = new ArrayList<>();
-        cues.add(new SoundCue(0.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_WAKE, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(0.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_WAKE, SoundSource.AMBIENT, 1.0F, 1.0F, false));
         long planSeed = ((long)target.getX() * 73_856_093L)
             ^ ((long)target.getZ() * 19_349_663L) ^ target.getY();
         long[] randomState = {planSeed * 0x9E3779B97F4A7C15L | 1L};
@@ -140,13 +141,13 @@ public final class CrystalBloomEvent {
             };
             float pitch = i == 5 ? 0.82F : (float)(0.94 + nextPlanRandom(randomState) * 0.14);
             cues.add(new SoundCue(spire.startsAt() - 0.7, targetX + spire.x(), targetY,
-                targetZ + spire.z(), sound, 4.0F, pitch, true));
+                targetZ + spire.z(), sound, SoundSource.BLOCK, 4.0F, pitch, true));
         }
-        cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, 1.0F, 1.0F, false));
-        cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, 1.0F, 1.0F, false));
-        cues.add(new SoundCue(21.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, 1.0F, 1.0F, false));
-        cues.add(new SoundCue(23.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, 1.0F, 1.0F, false));
-        cues.add(new SoundCue(27.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, 0.9F, 1.0F, false));
+        cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, SoundSource.AMBIENT, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, SoundSource.AMBIENT, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(21.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.AMBIENT, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(23.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, SoundSource.AMBIENT, 1.0F, 1.0F, false));
+        cues.add(new SoundCue(27.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, SoundSource.AMBIENT, 0.9F, 1.0F, false));
         cues.sort(Comparator.comparingDouble(cue -> cue.seconds));
         return cues;
     }
@@ -180,7 +181,7 @@ public final class CrystalBloomEvent {
                 double sz = cue.positional ? cue.z : player.getZ();
                 ClientboundSoundPacket packet = new ClientboundSoundPacket(
                     BuiltInRegistries.SOUND_EVENT.wrapAsHolder(cue.sound.get()),
-                    SoundSource.AMBIENT, sx, sy, sz, cue.volume, cue.pitch, level.random.nextLong());
+                    cue.source, sx, sy, sz, cue.volume, cue.pitch, level.random.nextLong());
                 player.connection.send(packet);
                 cue.played.add(id);
             }
