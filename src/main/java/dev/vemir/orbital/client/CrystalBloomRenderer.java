@@ -856,11 +856,12 @@ public final class CrystalBloomRenderer {
             float nz = (a.nz() + b.nz() + c.nz()) / 3.0f;
             float light = Math.max(0.0f, nx * -0.38f + ny * 0.82f + nz * -0.42f);
             float facet = 0.48f + 0.47f * light + 0.025f * ((triangle / 3 * 7) % 4);
-            putTextured(out, pose, a, hue, uvRadius, uvMinY, uvMaxY);
-            putTextured(out, pose, b, hue, uvRadius, uvMinY, uvMaxY);
-            putTextured(out, pose, c, hue, uvRadius, uvMinY, uvMaxY);
-            // debugQuads uses a quad vertex format; duplicate the final vertex to submit one triangle.
-            putTextured(out, pose, c, hue, uvRadius, uvMinY, uvMaxY);
+            float[] faceColor = {hue[0] * facet, hue[1] * facet, hue[2] * facet};
+            putTextured(out, pose, a, faceColor, uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, b, faceColor, uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, c, faceColor, uvRadius, uvMinY, uvMaxY);
+            // Entity-texture format uses quads; duplicate the final vertex to submit one triangle.
+            putTextured(out, pose, c, faceColor, uvRadius, uvMinY, uvMaxY);
         }
     }
 
