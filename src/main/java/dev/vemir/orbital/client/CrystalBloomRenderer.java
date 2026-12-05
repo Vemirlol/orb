@@ -13,6 +13,7 @@ import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 import dev.vemir.orbital.client.geometry.CrystalBloomShockwave;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Quaternionf;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -117,6 +118,12 @@ public final class CrystalBloomRenderer {
         // convert every world-space vertex to camera-relative coordinates below.
         // This isolates and fixes the solid 3D geometry independently of GLSL.
         PoseStack poseStack = new PoseStack();
+        // AFTER_LEVEL receives a fresh identity PoseStack, while its model-view
+        // matrix still carries the camera orientation (and possibly translation).
+        // All geometry below is already camera-relative, so apply rotation only.
+        Matrix4f cameraRotation = new Matrix4f(event.getModelViewMatrix());
+        cameraRotation.m30(0.0F).m31(0.0F).m32(0.0F);
+        poseStack.mulPoseMatrix(cameraRotation);
         var camera = event.getCamera().getPosition();
 
         poseStack.pushPose();
@@ -177,10 +184,10 @@ public final class CrystalBloomRenderer {
         // keeping its VertexConsumer across that switch causes "Not building!".
         RenderType renderType = RenderType.debugQuads();
         VertexConsumer consumer = buffers.getBuffer(renderType);
-        renderShockwave(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
-        renderFissures(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
-        renderCraterLining(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
-        renderLateWellGlow(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
+        renderShockwave(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
+        renderFissures(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
+        renderCraterLining(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
+        renderLateWellGlow(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(renderType);
         poseStack.popPose();
     }
@@ -192,7 +199,7 @@ public final class CrystalBloomRenderer {
      * the visible world-space front while the custom post pass is still pending.
      */
     private static void renderShockwave(Minecraft minecraft, VertexConsumer out,
-                                        EventSyncPayload state, double age,
+                                        PoseStack.Pose pose, EventSyncPayload state, double age,
                                         double cameraX, double cameraY, double cameraZ) {
         // World-space model of the original WGSL ground front. The source itself
         // shades pixels; the radial bands below sample its exact Gaussian envelope.
@@ -233,10 +240,10 @@ public final class CrystalBloomRenderer {
                 int red = channel((float)((0.95 * 0.82 + spectral[0] * 0.18) * pulse));
                 int green = channel((float)((0.90 * 0.82 + spectral[1] * 0.18) * pulse));
                 int blue = channel((float)((1.05 * 0.82 + spectral[2] * 0.18) * pulse));
-                shockVertex(out, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
-                shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
-                shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
-                shockVertex(out, x3-cameraX, y3+0.18-cameraY, z3-cameraZ, red, green, blue);
+                shockVertex(out, pose, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
+                shockVertex(out, pose, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
+                shockVertex(out, pose, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
+                shockVertex(out, pose, x3-cameraX, y3+0.18-cameraY, z3-cameraZ, red, green, blue);
             }
         }
     }
@@ -248,7 +255,7 @@ public final class CrystalBloomRenderer {
      * the actual crater floor as a low-profile mesh, using the source dig schedule.
      */
     private static void renderCraterLining(Minecraft minecraft, VertexConsumer out,
-                                           EventSyncPayload state, double age,
+                                           PoseStack.Pose pose, EventSyncPayload state, double age,
                                            double cameraX, double cameraY, double cameraZ) {
         if (age < 22.1 || age >= 31.0) return;
         double after = 1.0 - smoothstep(28.0, 31.0, age);
@@ -298,17 +305,17 @@ public final class CrystalBloomRenderer {
                 int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
                 int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
                 int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
-                shockVertex(out, x0-cameraX, y0+0.12-cameraY, z0-cameraZ, red, green, blue);
-                shockVertex(out, x1-cameraX, y1+0.12-cameraY, z1-cameraZ, red, green, blue);
-                shockVertex(out, x2-cameraX, y2+0.12-cameraY, z2-cameraZ, red, green, blue);
-                shockVertex(out, x3-cameraX, y3+0.12-cameraY, z3-cameraZ, red, green, blue);
+                shockVertex(out, pose, x0-cameraX, y0+0.12-cameraY, z0-cameraZ, red, green, blue);
+                shockVertex(out, pose, x1-cameraX, y1+0.12-cameraY, z1-cameraZ, red, green, blue);
+                shockVertex(out, pose, x2-cameraX, y2+0.12-cameraY, z2-cameraZ, red, green, blue);
+                shockVertex(out, pose, x3-cameraX, y3+0.12-cameraY, z3-cameraZ, red, green, blue);
             }
         }
     }
 
     /** Slow residual glow of the geode well, retained until the source CB_LATE = 59 s. */
     private static void renderLateWellGlow(Minecraft minecraft, VertexConsumer out,
-                                           EventSyncPayload state, double age,
+                                           PoseStack.Pose pose, EventSyncPayload state, double age,
                                            double cameraX, double cameraY, double cameraZ) {
         if (age < 31.0 || age >= 59.0) return;
         double fade = 1.0 - smoothstep(47.0, 59.0, age);
@@ -329,16 +336,16 @@ public final class CrystalBloomRenderer {
             int cg = channel((float)((0.85 * rgb[1] + 0.15 * 0.8) * fade * pulse));
             int cb = channel((float)((0.85 * rgb[2] + 0.15 * 1.0) * fade * pulse));
             double inner = 0.0, outer = radius * (0.92 + 0.08 * Math.sin(age * 0.7 + i * 0.19));
-            shockVertex(out, state.targetX()-cameraX, y, state.targetZ()-cameraZ, cr, cg, cb);
-            shockVertex(out, state.targetX()+Math.cos(a1)*inner-cameraX, y, state.targetZ()+Math.sin(a1)*inner-cameraZ, cr, cg, cb);
-            shockVertex(out, state.targetX()+Math.cos(a1)*outer-cameraX, y, state.targetZ()+Math.sin(a1)*outer-cameraZ, cr, cg, cb);
-            shockVertex(out, state.targetX()+Math.cos(a0)*outer-cameraX, y, state.targetZ()+Math.sin(a0)*outer-cameraZ, cr, cg, cb);
+            shockVertex(out, pose, state.targetX()-cameraX, y, state.targetZ()-cameraZ, cr, cg, cb);
+            shockVertex(out, pose, state.targetX()+Math.cos(a1)*inner-cameraX, y, state.targetZ()+Math.sin(a1)*inner-cameraZ, cr, cg, cb);
+            shockVertex(out, pose, state.targetX()+Math.cos(a1)*outer-cameraX, y, state.targetZ()+Math.sin(a1)*outer-cameraZ, cr, cg, cb);
+            shockVertex(out, pose, state.targetX()+Math.cos(a0)*outer-cameraX, y, state.targetZ()+Math.sin(a0)*outer-cameraZ, cr, cg, cb);
         }
     }
 
     /** Nine source-shaped fissures, rendered as tapered, wandering solid ribbons rather than particles. */
     private static void renderFissures(Minecraft minecraft, VertexConsumer out,
-                                       EventSyncPayload state, double age,
+                                       PoseStack.Pose pose, EventSyncPayload state, double age,
                                        double cameraX, double cameraY, double cameraZ) {
         double elapsed = age - 22.0;
         if (elapsed < 0.0 || age >= 31.0) return;
@@ -376,10 +383,10 @@ public final class CrystalBloomRenderer {
                 float[] rgb = spectrum((float)(heading / (Math.PI * 2.0) + 0.3));
                 int red = channel((float)(rgb[0] * pulse)), green = channel((float)(rgb[1] * pulse)), blue = channel((float)(rgb[2] * pulse));
                 float lift = (float)(0.22 + Math.min(0.12, sinceOpen * 0.004));
-                shockVertex(out,x0-cameraX,y0+lift-cameraY,z0-cameraZ,red,green,blue);
-                shockVertex(out,x1-cameraX,y1+lift-cameraY,z1-cameraZ,red,green,blue);
-                shockVertex(out,x2-cameraX,y2+lift-cameraY,z2-cameraZ,red,green,blue);
-                shockVertex(out,x3-cameraX,y3+lift-cameraY,z3-cameraZ,red,green,blue);
+                shockVertex(out, pose,x0-cameraX,y0+lift-cameraY,z0-cameraZ,red,green,blue);
+                shockVertex(out, pose,x1-cameraX,y1+lift-cameraY,z1-cameraZ,red,green,blue);
+                shockVertex(out, pose,x2-cameraX,y2+lift-cameraY,z2-cameraZ,red,green,blue);
+                shockVertex(out, pose,x3-cameraX,y3+lift-cameraY,z3-cameraZ,red,green,blue);
             }
         }
     }
@@ -393,9 +400,9 @@ public final class CrystalBloomRenderer {
             Heightmap.Types.MOTION_BLOCKING, bx, bz));
     }
 
-    private static void shockVertex(VertexConsumer out, double x, double y, double z,
+    private static void shockVertex(VertexConsumer out, PoseStack.Pose pose, double x, double y, double z,
                                     int red, int green, int blue) {
-        out.addVertex((float)x, (float)y, (float)z).setColor(red, green, blue, 255);
+        out.addVertex(pose, (float)x, (float)y, (float)z).setColor(red, green, blue, 255);
     }
 
     private static float[] spectrum(float hue) {
