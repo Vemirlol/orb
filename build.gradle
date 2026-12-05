@@ -47,3 +47,26 @@ tasks.register('verifyEventGeometry', JavaExec) {
 tasks.named('check') {
     dependsOn 'verifyEventGeometry'
 }
+
+def crystalBloomAudioDir = layout.buildDirectory.dir('generated/crystalBloomResources')
+sourceSets.main.resources.srcDir(crystalBloomAudioDir)
+
+tasks.register('decodeCrystalBloomAudio') {
+    inputs.files(fileTree('src/main/audio/crystalbloom'))
+    outputs.dir(crystalBloomAudioDir)
+    doLast {
+        def sourceDir = file('src/main/audio/crystalbloom')
+        def outputDir = crystalBloomAudioDir.get().asFile
+        sourceDir.eachFile { encoded ->
+            if (!encoded.name.endsWith('.ogg.b64')) return
+            def soundName = encoded.name.substring(0, encoded.name.length() - '.ogg.b64'.length())
+            def target = new File(outputDir, "assets/orbital_events/sounds/crystalbloom/${soundName}.ogg")
+            target.parentFile.mkdirs()
+            target.bytes = java.util.Base64.decoder.decode(encoded.getText('UTF-8').trim())
+        }
+    }
+}
+
+tasks.named('processResources') {
+    dependsOn tasks.named('decodeCrystalBloomAudio')
+}
