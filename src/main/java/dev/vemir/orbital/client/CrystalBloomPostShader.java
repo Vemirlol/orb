@@ -298,6 +298,10 @@ final class CrystalBloomPostShader {
     }
 
     static void destroy() {
+        if (!RenderSystem.isOnRenderThread()) {
+            RenderSystem.recordRenderCall(CrystalBloomPostShader::destroy);
+            return;
+        }
         if (program != 0) GL20.glDeleteProgram(program);
         if (vertexArray != 0) GL30.glDeleteVertexArrays(vertexArray);
         if (frameBuffer != 0) GL15.glDeleteBuffers(frameBuffer);
