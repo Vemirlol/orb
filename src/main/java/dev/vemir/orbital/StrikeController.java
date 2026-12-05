@@ -160,7 +160,7 @@ public final class StrikeController {
         double px = p.playerX;
         double pz = p.playerZ;
         ACTIVE_DOWNFALLS.add(new DownfallEvent(p.level, p.pos, px, pz));
-        broadcastStart(p, eventSeed(p), (int) ((DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + 1.0) * 20.0));
+        broadcastStart(p, eventShaderSeed(p), eventPlanSeed(p), (int) ((DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + 1.0) * 20.0));
     }
 
     private static void startCrystalBloom(Pending p) {
