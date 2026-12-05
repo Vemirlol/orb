@@ -34,6 +34,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
     private static final ConcurrentHashMap<Integer, List<CrystalBloomDebris.Piece>> DEBRIS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Integer, ConcurrentHashMap<Long, Integer>> LAND_HEIGHTS = new ConcurrentHashMap<>();
 
     private CrystalBloomRenderer() {}
 
@@ -120,9 +121,12 @@ public final class CrystalBloomRenderer {
 
             if (elapsed >= piece.flightTime()) {
                 double landingRadius = Math.hypot(piece.landingX(), piece.landingZ());
-                int groundY = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING,
-                    (int)Math.floor(state.targetX() + piece.landingX()),
-                    (int)Math.floor(state.targetZ() + piece.landingZ()));
+                int landX = (int)Math.floor(state.targetX() + piece.landingX());
+                int landZ = (int)Math.floor(state.targetZ() + piece.landingZ());
+                long landKey = ((long)landX << 32) ^ (landZ & 0xffffffffL);
+                int groundY = LAND_HEIGHTS.computeIfAbsent(state.shaderSeed(), ignored -> new ConcurrentHashMap<>())
+                    .computeIfAbsent(landKey, ignored -> minecraft.level.getHeight(
+                        Heightmap.Types.MOTION_BLOCKING, landX, landZ));
                 double bowlDrop = landingRadius < 88.0
                     ? 28.0 * Math.pow(1.0 - Math.pow(landingRadius / 88.0, 2.0), 0.75) : 0.0;
                 double dy = groundY - state.targetY() + bowlDrop;
@@ -134,7 +138,7 @@ public final class CrystalBloomRenderer {
                 double wedge = Math.min(0.5 + 0.003 * Math.pow(piece.length() + piece.width(), 2.0),
                     0.4 * halfExtent / Math.max(Math.abs(velocityY), 0.3));
                 double impact = Math.max(0.0, Math.min(1.0,
-                    (piece.restTime() - piece.flightTime()) / 0.15));
+                    (elapsed - piece.flightTime()) / 0.15));
                 double driven = wedge * (1.0 - Math.pow(1.0 - impact, 3.0));
                 px += piece.vx() * driven;
                 py += (piece.vy() + dy / piece.flightTime() - 22.0 * piece.flightTime()) * driven + dy;
