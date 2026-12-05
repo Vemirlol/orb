@@ -154,6 +154,7 @@ public final class CrystalBloomRenderer {
 
         renderShockwave(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderFissures(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
+        renderCraterLining(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderLateWellGlow(minecraft, consumer, state, age, camera.x, camera.y, camera.z);
         renderMotes(poseStack, consumer, state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(renderType);
@@ -205,6 +206,71 @@ public final class CrystalBloomRenderer {
             shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
             shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
             shockVertex(out, x3-cameraX, y3+0.18-cameraY, z3-cameraZ, red, green, blue);
+        }
+    }
+
+
+    /**
+     * Faceted ground mesh for the geode lining. The original shader lights the
+     * opened bowl with noisy prismatic veins; here those veins are projected onto
+     * the actual crater floor as a low-profile mesh, using the source dig schedule.
+     */
+    private static void renderCraterLining(Minecraft minecraft, VertexConsumer out,
+                                           EventSyncPayload state, double age,
+                                           double cameraX, double cameraY, double cameraZ) {
+        if (age < 22.1 || age >= 31.0) return;
+        double after = 1.0 - smoothstep(28.0, 31.0, age);
+        int rings = 26;
+        int segments = 96;
+        double step = 4.0;
+        for (int ring = 0; ring < rings; ring++) {
+            double r0 = Math.max(2.0, ring * step);
+            double r1 = (ring + 1) * step;
+            for (int segment = 0; segment < segments; segment++) {
+                double a0 = segment * Math.PI * 2.0 / segments;
+                double a1 = (segment + 1) * Math.PI * 2.0 / segments;
+                double am = (a0 + a1) * 0.5;
+                double rm = (r0 + r1) * 0.5;
+                double dx = Math.cos(am) * rm;
+                double dz = Math.sin(am) * rm;
+                double noise = CrystalBloomGeometry.terrainNoise(dx, dz, 14.0, state.shaderSeed());
+                double digAt = 22.1 + (rm + 20.0 + 6.0 * (noise - 0.5)) / 70.0;
+                double opened = smoothstep(0.0, 0.25, age - digAt);
+                if (opened <= 0.001) continue;
+                double rim = 1.0 - smoothstep(74.8, 107.36, rm + 30.0 * (noise - 0.5));
+                if (rim <= 0.001) continue;
+                double veins = Math.exp(-Math.pow((noise - 0.5) / 0.05, 2.0));
+                double deep = Mth.clamp((float)((state.targetY() - shockGroundY(minecraft,
+                    state.targetX() + dx, state.targetZ() + dz, state.targetY())) / 28.0), 0.0f, 1.0f);
+                double fresh = Math.exp(-Math.max(age - digAt, 0.0) / 6.0);
+                double well = 2.0 * (1.0 - smoothstep(0.0, 16.0, rm));
+                double strength = Math.min(0.48,
+                    (veins * (0.5 + 1.2 * fresh) + 0.5 * fresh * deep + well)
+                        * opened * rim * after * 0.38);
+                if (strength < 0.008) continue;
+
+                float[] hue = hueColor(Math.atan2(dz, dx) / (Math.PI * 2.0) + 0.02 * rm);
+                int red = channel((float)(hue[0] * strength));
+                int green = channel((float)(hue[1] * strength));
+                int blue = channel((float)(hue[2] * strength));
+
+                double x0 = state.targetX() + Math.cos(a0) * r0;
+                double z0 = state.targetZ() + Math.sin(a0) * r0;
+                double x1 = state.targetX() + Math.cos(a1) * r0;
+                double z1 = state.targetZ() + Math.sin(a1) * r0;
+                double x2 = state.targetX() + Math.cos(a1) * r1;
+                double z2 = state.targetZ() + Math.sin(a1) * r1;
+                double x3 = state.targetX() + Math.cos(a0) * r1;
+                double z3 = state.targetZ() + Math.sin(a0) * r1;
+                int y0 = shockGroundY(minecraft, x0, z0, state.targetY());
+                int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
+                int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
+                int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
+                shockVertex(out, x0-cameraX, y0+0.12-cameraY, z0-cameraZ, red, green, blue);
+                shockVertex(out, x1-cameraX, y1+0.12-cameraY, z1-cameraZ, red, green, blue);
+                shockVertex(out, x2-cameraX, y2+0.12-cameraY, z2-cameraZ, red, green, blue);
+                shockVertex(out, x3-cameraX, y3+0.12-cameraY, z3-cameraZ, red, green, blue);
+            }
         }
     }
 
