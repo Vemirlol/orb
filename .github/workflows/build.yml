@@ -15,10 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Validate original WGSL shaders with Horizon prelude
+      - name: Validate original composed WGSL shaders with Naga
         run: |
           cargo run --manifest-path tools/wgslcheck/Cargo.toml -- \
             src/main/resources/assets/orbital_events/shaders/original/horizon_mod_post.wgsl \
+            src/main/resources/assets/orbital_events/shaders/original/strike.wgsl \
             src/main/resources/assets/orbital_events/shaders/original/strike.wgsl \
             src/main/resources/assets/orbital_events/shaders/original/downfall.wgsl \
             src/main/resources/assets/orbital_events/shaders/original/crystalbloom.wgsl \

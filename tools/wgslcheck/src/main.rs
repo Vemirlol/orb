@@ -1,19 +1,46 @@
 use std::{env, fs, process};
 
+fn own_pass(shader: &str, own: &str) -> String {
+    let mut out = String::with_capacity(shader.len() + own.len());
+    let ship = own.contains("// [uses the mothership]");
+    let mut skip = false;
+    for line in shader.lines() {
+        if line.starts_with("@fragment") { break; }
+        if line.starts_with("// [lasers pass only]") || (!ship && line.starts_with("// [mothership]")) {
+            skip = true;
+        }
+        if !skip {
+            out.push_str(line);
+            out.push('\n');
+        }
+        if line.starts_with("// [end lasers pass only]") || line.starts_with("// [end mothership]") {
+            skip = false;
+        }
+    }
+    out.push_str(own);
+    out
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() < 3 {
-        eprintln!("usage: wgslcheck <horizon-prelude.wgsl> <shader.wgsl>...");
+    if args.len() < 4 {
+        eprintln!("usage: wgslcheck <horizon-prelude.wgsl> <strike-common.wgsl> <shader.wgsl>...");
         process::exit(2);
     }
-    let prelude = fs::read_to_string(&args[1]).expect("read Horizon shader prelude");
+    let prelude = fs::read_to_string(&args[1]).expect("read original Horizon WGSL prelude");
+    let common = fs::read_to_string(&args[2]).expect("read original strike common shader");
     let mut failed = false;
-    for path in &args[2..] {
-        let shader = fs::read_to_string(path).unwrap_or_else(|e| {
+    for path in &args[3..] {
+        let own = fs::read_to_string(path).unwrap_or_else(|e| {
             eprintln!("{path}: {e}");
             process::exit(2);
         });
-        let source = format!("{prelude}\n\n{shader}");
+        let combined = if path.ends_with("/strike.wgsl") {
+            common.clone()
+        } else {
+            own_pass(&common, &own)
+        };
+        let source = format!("{prelude}\n\n{combined}");
         let module = match naga::front::wgsl::parse_str(&source) {
             Ok(module) => module,
             Err(error) => {
