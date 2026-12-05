@@ -123,9 +123,6 @@ public final class CrystalBloomRenderer {
         int b = (tint & 255) * Math.round(v.b() * 255.0f) / 255;
         out.addVertex(pose, v.x(), v.y(), v.z())
             .setColor(r, g, b, 255)
-            .setUv(0.0f, 0.0f)
-            .setOverlay(NO_OVERLAY)
-            .setLight(FULL_BRIGHT)
             .setNormal(pose, v.nx(), v.ny(), v.nz());
     }
 
