@@ -115,15 +115,16 @@ public final class StrikeController {
     private static void startTsunami(Pending p) {
         double px = p.playerX;
         double pz = p.playerZ;
-        int seed = p.pos.getX() * 73_856_093 ^ p.pos.getZ() * 19_349_663 ^ p.pos.getY();
+        int seed = eventSeed(p);
         float shaderSeed = Math.floorMod(seed, 100_000) / 1000.0f;
         ACTIVE_TSUNAMIS.add(new TsunamiWaveEvent(p.level, p.pos, px, pz, shaderSeed));
         broadcastStart(p, seed, (int) Math.ceil(TsunamiGeometry.LENGTH * 20.0));
     }
 
 
-    private static int eventSeed(Pending p, int salt) {
-        return (p.pos.getX() * 73_856_093) ^ (p.pos.getZ() * 19_349_663) ^ p.pos.getY() ^ salt;
+    private static int eventSeed(Pending p) {
+        // Matches the original Rust plans' coordinate-derived seed exactly (wrapping i32 arithmetic).
+        return (p.pos.getX() * 73_856_093) ^ (p.pos.getZ() * 19_349_663) ^ p.pos.getY();
     }
 
     private static void broadcastStart(Pending p, int seed, int durationTicks) {
@@ -147,18 +148,18 @@ public final class StrikeController {
         double px = p.playerX;
         double pz = p.playerZ;
         ACTIVE_MOTHERSHIPS.add(new MothershipEvent(p.level, p.pos, px, pz));
-        broadcastStart(p, eventSeed(p, 0x4D534850), (int) (MothershipTimeline.END * 20.0));
+        broadcastStart(p, eventSeed(p), (int) (MothershipTimeline.END * 20.0));
     }
 
     private static void startDownfall(Pending p) {
         double px = p.playerX;
         double pz = p.playerZ;
         ACTIVE_DOWNFALLS.add(new DownfallEvent(p.level, p.pos, px, pz));
-        broadcastStart(p, eventSeed(p, 0x44464C), (int) ((DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + 1.0) * 20.0));
+        broadcastStart(p, eventSeed(p), (int) ((DownfallTimeline.BLACK_HOLE_OPEN + DownfallTimeline.BLACK_HOLE_LIFE + 1.0) * 20.0));
     }
 
     private static void startCrystalBloom(Pending p) {
-        int seed = p.pos.getX() * 31 ^ p.pos.getZ() * 17 ^ p.pos.getY();
+        int seed = eventSeed(p);
         ACTIVE_CRYSTAL_BLOOMS.add(new CrystalBloomEvent(p.level, p.pos, seed));
         broadcastStart(p, seed, 24 * 20);
     }

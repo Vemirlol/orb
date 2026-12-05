@@ -29,7 +29,6 @@ public final class OrbitalEvents {
         EventSounds.SOUNDS.register(modBus);
         modBus.addListener(this::addCreative);
         StrikeController.register(modBus);
-        modBus.addListener(dev.vemir.orbital.network.EventNetwork::register);
     }
     private void addCreative(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
