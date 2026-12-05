@@ -6,7 +6,7 @@ import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomOrbiters;
 import dev.vemir.orbital.client.geometry.CrystalBloomMotes;
 import dev.vemir.orbital.client.geometry.CrystalBloomGlitter;
-import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
+import dev.vemir.orbital.client.geometry.CrystalBloomStumps;\nimport dev.vemir.orbital.client.geometry.CrystalBloomShockwave;
 import dev.vemir.orbital.client.geometry.MothershipMesh;
 
 /** Dependency-free regression checks for the source-derived event geometry. */
@@ -24,7 +24,7 @@ public final class EventGeometrySelfTest {
         crystalBloomDebrisMatchesSourceChunkPlan();
         crystalBloomOrbitersMatchSourceTimingAndGeometry();
         crystalBloomMotesAreDeterministicFiveLayerModels();
-        crystalBloomGlitterUsesFiveExpandingSourceShells();
+        crystalBloomGlitterUsesFiveExpandingSourceShells();\n        crystalBloomShockwaveMatchesSourceCurves();
         crystalBloomStumpsFollowOriginalBreakPlanes();
         mothershipSdfProducesFullScaleSolidHull();
         mothershipAndDownfallReferencePoints();
@@ -335,6 +335,27 @@ public final class EventGeometrySelfTest {
         check(minX < -540.0 && maxX > 540.0, "Mothership hull retains its full 1120-block length");
         check(minY <= 0.0 && maxY >= 150.0, "Mothership hull retains the source tier heights");
         check(minZ < -300.0 && maxZ > 300.0, "Mothership hull includes both sponsons");
+    }
+
+    private static void crystalBloomShockwaveMatchesSourceCurves() {
+        checkClose(0.0, CrystalBloomShockwave.groundRadius(22.0), 1.0e-9,
+            "ground shock front begins at detonation");
+        checkClose(157.76, CrystalBloomShockwave.groundRadius(23.0), 1.0e-6,
+            "ground shock front follows the original one-second radius");
+        checkClose(348.5, CrystalBloomShockwave.groundRadius(24.5), 1.0e-6,
+            "ground shock front applies the original late speed falloff");
+        double peak = CrystalBloomShockwave.groundIntensity(23.0,
+            CrystalBloomShockwave.groundRadius(23.0));
+        double shoulder = CrystalBloomShockwave.groundIntensity(23.0,
+            CrystalBloomShockwave.groundRadius(23.0) + 5.0);
+        check(peak > shoulder * 2.7,
+            "ground shock front retains its five-block Gaussian half-width");
+        checkClose(40.0, CrystalBloomShockwave.domeRadius(22.0), 1.0e-9,
+            "shock dome starts at the original 40-block radius");
+        check(CrystalBloomShockwave.domeRadius(28.0) > 299.0,
+            "shock dome expands toward the original 300-block radius");
+        checkClose(16.0, CrystalBloomShockwave.domeWidth(23.0, 1.0), 1.0e-9,
+            "shock dome screen-space limb width follows the source");
     }
 
     private static void check(boolean ok, String label) {
