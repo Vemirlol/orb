@@ -304,8 +304,11 @@ final class CrystalBloomPostShader {
         put4(frame, fog[0], fog[1], fog[2], fog[3]);
         double renderDistance = minecraft.gameRenderer.getRenderDistance();
         double far = Math.max(128.0, minecraft.gameRenderer.getDepthFar());
-        put4(frame, 0.05, far, renderDistance,
-            Math.toRadians(minecraft.options.fov().get()));
+        double projectionY = Math.abs(projection.m11());
+        double fovRadians = projectionY > 1.0e-6
+            ? 2.0 * Math.atan(1.0 / projectionY)
+            : Math.toRadians(minecraft.options.fov().get());
+        put4(frame, 0.05, far, renderDistance, fovRadians);
         put4(frame, state.targetX(), state.targetY(), state.targetZ(), age);
         put4(frame, state.targetX(), state.targetZ(), 0.0, 7.0);
         put4(frame, state.shaderSeed(), 1.0, 0.0, state.y());
