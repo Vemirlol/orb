@@ -176,46 +176,42 @@ public final class CrystalBloomRenderer {
     private static void renderShockwave(Minecraft minecraft, VertexConsumer out,
                                         EventSyncPayload state, double age,
                                         double cameraX, double cameraY, double cameraZ) {
-        // crystalbloom.wgsl: the shock shell expands around the heart, which is
-        // 150 blocks above the target. Its visible ground front is the sphere's
-        // intersection with the terrain, not a ring moving at a guessed constant speed.
+        // Ground front from crystalbloom.wgsl:
+        // rs = CB_SHOCK_V * dt * (1 - 0.18 * saturate(dt / 2.5))
+        // fr = exp(-((r-rs)/5)^2) * exp(-dt*1.4) * on_ground
         double dt = age - 22.0;
-        if (dt <= 0.0 || dt >= 6.0) return;
-        double sphereRadius = 40.0 + 260.0 * (1.0 - Math.exp(-dt * 1.4));
-        double nominalVertical = 150.0;
-        if (sphereRadius <= nominalVertical) return;
-        double radius = Math.sqrt(sphereRadius * sphereRadius
-            - nominalVertical * nominalVertical);
-        double halfWidth = 3.5 + dt * 1.8;
-        double strength = Math.exp(-dt * 2.5) * 0.18;
+        if (dt <= 0.0 || dt >= 4.0) return;
+        double t = Math.min(1.0, Math.max(0.0, dt / 2.5));
+        double frontRadius = 170.0 * dt * (1.0 - 0.18 * t);
+        double width = 5.0;
+        double strength = Math.exp(-dt * 1.4) * 1.3;
         int segments = 192;
         for (int i = 0; i < segments; i++) {
             double a0 = i * Math.PI * 2.0 / segments;
             double a1 = (i + 1) * Math.PI * 2.0 / segments;
             double mid = (a0 + a1) * 0.5;
-            double wobble = 1.0 + 0.012 * Math.sin(mid * 9.0 + state.shaderSeed())
-                + 0.006 * Math.sin(mid * 17.0 - dt * 4.0);
-            double r0 = Math.max(0.0, radius - halfWidth) * wobble;
-            double r1 = (radius + halfWidth) * wobble;
-            double x0 = state.targetX() + Math.cos(a0) * r0;
-            double z0 = state.targetZ() + Math.sin(a0) * r0;
-            double x1 = state.targetX() + Math.cos(a1) * r0;
-            double z1 = state.targetZ() + Math.sin(a1) * r0;
-            double x2 = state.targetX() + Math.cos(a1) * r1;
-            double z2 = state.targetZ() + Math.sin(a1) * r1;
-            double x3 = state.targetX() + Math.cos(a0) * r1;
-            double z3 = state.targetZ() + Math.sin(a0) * r1;
+            double wobble = 1.0 + 0.006 * Math.sin(mid * 9.0 + state.shaderSeed())
+                + 0.003 * Math.sin(mid * 17.0 - dt * 4.0);
+            double radius = frontRadius * wobble;
+            double x0 = state.targetX() + Math.cos(a0) * (radius - width);
+            double z0 = state.targetZ() + Math.sin(a0) * (radius - width);
+            double x1 = state.targetX() + Math.cos(a1) * (radius - width);
+            double z1 = state.targetZ() + Math.sin(a1) * (radius - width);
+            double x2 = state.targetX() + Math.cos(a1) * (radius + width);
+            double z2 = state.targetZ() + Math.sin(a1) * (radius + width);
+            double x3 = state.targetX() + Math.cos(a0) * (radius + width);
+            double z3 = state.targetZ() + Math.sin(a0) * (radius + width);
             int y0 = shockGroundY(minecraft, x0, z0, state.targetY());
             int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
             int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
             int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
             float[] spectral = spectrum((float)(i / (double)segments * 6.0 + dt * 0.8));
-            float pulse = (float)(strength
-                * (0.72 + 0.28 * Math.sin(mid * 13.0 - dt * 9.0)));
-            // The source mixes a mostly white front with only a small prismatic tint.
-            int red = channel((float)((0.8 * 0.85 + spectral[0] * 0.15) * pulse));
-            int green = channel((float)((0.85 * 0.85 + spectral[1] * 0.15) * pulse));
-            int blue = channel((float)((1.0 * 0.85 + spectral[2] * 0.15) * pulse));
+            double gaussian = Math.exp(-Math.pow((radius - frontRadius) / width, 2.0));
+            float pulse = (float)(strength * gaussian);
+            // Source: mix((0.95, 0.9, 1.05), spectrum(...), 0.18) * front * 1.3
+            int red = channel((float)((0.95 * 0.82 + spectral[0] * 0.18) * pulse));
+            int green = channel((float)((0.90 * 0.82 + spectral[1] * 0.18) * pulse));
+            int blue = channel((float)((1.05 * 0.82 + spectral[2] * 0.18) * pulse));
             shockVertex(out, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
             shockVertex(out, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
             shockVertex(out, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
