@@ -60,7 +60,7 @@ public final class MothershipEvent {
                 double x = cx + px * w + axis[0] * j * 2.0;
                 double z = cz + pz * w + axis[1] * j * 2.0;
                 if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
-                level.sendParticles(ParticleTypes.END_ROD, x, y + Math.abs(i) * 0.22, z, 1, .15, .08, .15, 0);
+                EventParticles.send(level, ParticleTypes.END_ROD, x, y + Math.abs(i) * 0.22, z, 1, .15, .08, .15, 0);
             }
         }
         for (int side : new int[]{-1, 1}) {
@@ -69,7 +69,7 @@ public final class MothershipEvent {
                 double x = cx + px * w;
                 double z = cz + pz * w;
                 if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
-                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y - 1.5, z, 2, .3, .1, .3, .005);
+                EventParticles.send(level, ParticleTypes.SOUL_FIRE_FLAME, x, y - 1.5, z, 2, .3, .1, .3, .005);
             }
         }
     }
@@ -85,15 +85,15 @@ public final class MothershipEvent {
             double x = targetPointX + (endX - targetPointX) * f;
             double z = targetPointZ + (endZ - targetPointZ) * f;
             if (!level.hasChunkAt(new BlockPos((int)Math.floor(x), target.getY(), (int)Math.floor(z)))) continue;
-            level.sendParticles(ParticleTypes.FLAME, x, target.getY() + .3, z, 2, .8, .15, .8, .01);
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 1.0, z, 1, .4, .2, .4, .02);
+            EventParticles.send(level, ParticleTypes.FLAME, x, target.getY() + .3, z, 2, .8, .15, .8, .01);
+            EventParticles.send(level, ParticleTypes.ELECTRIC_SPARK, x, target.getY() + 1.0, z, 1, .4, .2, .4, .02);
         }
     }
 
     private void renderSweep(double t) {
         double[] point = MothershipTimeline.beamPoint(targetPointX, targetPointZ, playerX, playerZ, t);
         for (int y = 0; y < 9; y += 2) {
-            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, point[0], target.getY() + y, point[1],
+            EventParticles.send(level, ParticleTypes.SOUL_FIRE_FLAME, point[0], target.getY() + y, point[1],
                 5, 1.4, .7, 1.4, .025);
         }
     }
