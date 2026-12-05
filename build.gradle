@@ -15,3 +15,26 @@ neoForge {
     mods { orbital_events { sourceSet sourceSets.main } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+processResources {
+    inputs.properties([
+        mod_id: mod_id,
+        mod_name: mod_name,
+        mod_license: mod_license,
+        mod_version: mod_version,
+        neo_version_range: neo_version_range,
+        minecraft_version_range: minecraft_version_range,
+        loader_version_range: loader_version_range
+    ])
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand([
+            mod_id: mod_id,
+            mod_name: mod_name,
+            mod_license: mod_license,
+            mod_version: mod_version,
+            neo_version_range: neo_version_range,
+            minecraft_version_range: minecraft_version_range,
+            loader_version_range: loader_version_range
+        ])
+    }
+}
