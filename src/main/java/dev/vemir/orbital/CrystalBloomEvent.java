@@ -236,7 +236,7 @@ public final class CrystalBloomEvent {
             steps.add(new TerrainStep(digTime, cell.chunk(), -1, 0.0, -1, -1, -1, -1));
             steps.add(new TerrainStep(digTime + 0.05, cell.chunk(), -1, 0.0, -2, -1, -1, -1));
             if (cell.radius() <= CORE_RADIUS + 12.0) {
-                int top = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
+                int top = Math.min(level.getMaxBuildHeight() - 1, groundY() + BLAST_ABOVE);
                 int slices = (level.getMaxBuildHeight() - 1 - top + CORE_SKY_SLICE - 1) / CORE_SKY_SLICE;
                 for (int slice = 0; slice < slices; slice++) {
                     steps.add(new TerrainStep(digTime + 0.05 + slice * 0.02,
@@ -279,7 +279,7 @@ public final class CrystalBloomEvent {
     private void clearCoreSkyChunk(ChunkPos chunk, int slice) {
         if (!level.hasChunkAt(new BlockPos(chunk.getMinBlockX(), target.getY(), chunk.getMinBlockZ()))) return;
         int minY = Math.min(level.getMaxBuildHeight() - 1,
-            target.getY() + BLAST_ABOVE + 1 + slice * CORE_SKY_SLICE);
+            groundY() + BLAST_ABOVE + 1 + slice * CORE_SKY_SLICE);
         int maxY = Math.min(level.getMaxBuildHeight() - 1, minY + CORE_SKY_SLICE - 1);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int z = chunk.getMinBlockZ(); z < chunk.getMinBlockZ() + 16; z++) {
@@ -320,7 +320,7 @@ public final class CrystalBloomEvent {
                 double distance = Math.hypot(x + 0.5 - centerX, z + 0.5 - centerZ);
                 double noise = CrystalBloomGeometry.terrainNoise(x, z, 3.0, shaderSeed ^ 0x511);
                 if (distance < holeRadius) {
-                    for (int y = target.getY() - depth; y < target.getY(); y++) {
+                    for (int y = groundY() - depth; y < target.getY(); y++) {
                         pos.set(x, y, z);
                         BlockState old = level.getBlockState(pos);
                         if (!old.isAir() && !old.hasBlockEntity()) {
@@ -332,7 +332,7 @@ public final class CrystalBloomEvent {
                         : noise > 0.4 ? Blocks.COARSE_DIRT.defaultBlockState()
                         : Blocks.ROOTED_DIRT.defaultBlockState();
                     int top = distance < holeRadius + 1.0 ? 1 : 0;
-                    for (int y = target.getY(); y <= target.getY() + top; y++) {
+                    for (int y = target.getY(); y <= groundY() + top; y++) {
                         pos.set(x, y, z);
                         BlockState old = level.getBlockState(pos);
                         if (!old.hasBlockEntity() && (old.isAir() || old.isSolid())) {
@@ -372,11 +372,11 @@ public final class CrystalBloomEvent {
 
                 double noise = CrystalBloomGeometry.terrainNoise(x, z, 5.0, shaderSeed ^ 0x50b);
                 if (lateral < halfWidth) {
-                    pos.set(x, target.getY() - depth - 1, z);
+                    pos.set(x, groundY() - depth - 1, z);
                     BlockState floor = noise > 0.72 ? Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState()
                         : Blocks.AMETHYST_BLOCK.defaultBlockState();
                     if (!level.getBlockState(pos).hasBlockEntity()) level.setBlock(pos, floor, 3);
-                    for (int y = target.getY() - depth; y <= target.getY() - 1; y++) {
+                    for (int y = groundY() - depth; y <= groundY() - 1; y++) {
                         pos.set(x, y, z);
                         BlockState old = level.getBlockState(pos);
                         if (!old.isAir() && !old.hasBlockEntity()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
@@ -384,7 +384,7 @@ public final class CrystalBloomEvent {
                 } else if (lateral < halfWidth + 1.5) {
                     BlockState wall = noise > 0.5 ? Blocks.AMETHYST_BLOCK.defaultBlockState()
                         : Blocks.CALCITE.defaultBlockState();
-                    placeTerrainLayer(pos, x, z, target.getY() - depth, target.getY() - 1, wall);
+                    placeTerrainLayer(pos, x, z, groundY() - depth, groundY() - 1, wall);
                 }
             }
         }
@@ -396,7 +396,7 @@ public final class CrystalBloomEvent {
         if (!level.hasChunkAt(new BlockPos(minX, target.getY(), minZ))) return;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int bottom = Math.max(0, target.getY() - bedrockTop());
-        int top = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
+        int top = Math.min(level.getMaxBuildHeight() - 1, groundY() + BLAST_ABOVE);
 
         for (int z = minZ; z < minZ + 16; z++) {
             for (int x = minX; x < minX + 16; x++) {
@@ -411,8 +411,8 @@ public final class CrystalBloomEvent {
                 boolean blasted = radius < blast || depth > 0;
                 if (!blasted) continue;
 
-                int floorY = depth >= bottom ? bedrockTop() : target.getY() - depth;
-                int clearFrom = depth > 0 ? floorY + 1 : target.getY() + 1;
+                int floorY = depth >= bottom ? bedrockTop() : groundY() - depth;
+                int clearFrom = depth > 0 ? floorY + 1 : groundY() + 1;
                 int clearTo = top;
                 for (int y = clearFrom; y <= clearTo; y++) {
                     pos.set(x, y, z);
@@ -434,7 +434,7 @@ public final class CrystalBloomEvent {
 
                 if (depth <= 0) {
                     if (dmax > 0) {
-                        placeTerrainLayer(pos, x, z, target.getY() - dmax + 1, target.getY(), inner);
+                        placeTerrainLayer(pos, x, z, groundY() - dmax + 1, target.getY(), inner);
                     }
                     continue;
                 }
@@ -469,7 +469,7 @@ public final class CrystalBloomEvent {
 
                 // Exposed faces where adjacent terrain was originally lower.
                 if (dmax > depth) {
-                    placeTerrainLayer(pos, x, z, target.getY() - dmax + 1, floorY - 1, inner);
+                    placeTerrainLayer(pos, x, z, groundY() - dmax + 1, floorY - 1, inner);
                 }
 
                 // The central well is lined concentrically in the same geode materials.
@@ -503,10 +503,10 @@ public final class CrystalBloomEvent {
      * of chunk-ring scheduling and uses the clicked block's resolved surface Y. */
     private void digCentralWell() {
         int floorY = bedrockTop();
-        int topY = Math.min(level.getMaxBuildHeight() - 1, target.getY() + BLAST_ABOVE);
+        int topY = Math.min(level.getMaxBuildHeight() - 1, groundY() + BLAST_ABOVE);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int extent = 14;
-        int bottom = Math.max(0, target.getY() - floorY);
+        int bottom = Math.max(0, groundY() - floorY);
         for (int z = (int)Math.floor(targetZ) - extent; z <= (int)Math.floor(targetZ) + extent; z++) {
             for (int x = (int)Math.floor(targetX) - extent; x <= (int)Math.floor(targetX) + extent; x++) {
                 double dx = x + 0.5 - targetX;
@@ -516,7 +516,7 @@ public final class CrystalBloomEvent {
                     dx / Math.max(radius, 1.0e-6), dz / Math.max(radius, 1.0e-6), shaderSeed);
                 if (radius >= well + 3.0 || !level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
                 int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                int clearTo = Math.min(topY, Math.max(surface + 1, target.getY() + 1));
+                int clearTo = Math.min(topY, Math.max(surface + 1, groundY() + 1));
                 for (int y = floorY + 1; y <= clearTo; y++) {
                     pos.set(x, y, z);
                     BlockState old = level.getBlockState(pos);
@@ -540,6 +540,8 @@ public final class CrystalBloomEvent {
         }
     }
 
+    private int groundY() { return (int)Math.floor(targetY); }
+
     private int bedrockTop() {
         return switch (level.dimension().location().toString()) {
             case "minecraft:overworld" -> -59;
@@ -558,7 +560,7 @@ public final class CrystalBloomEvent {
             + 0.14 * CrystalBloomGeometry.terrainNoise(dx, dz, 50.0, shaderSeed ^ 0x505));
         int depth = CrystalBloomGeometry.depth(dx, dz, shaderSeed, bottom);
         if (radius < blast || depth > 0) {
-            int top = depth >= bottom ? floorY + 1 : target.getY() - depth + 1;
+            int top = depth >= bottom ? floorY + 1 : groundY() - depth + 1;
             ground = Math.min(ground, top);
         }
         return ground;
@@ -573,7 +575,7 @@ public final class CrystalBloomEvent {
         int minX = chunk.getMinBlockX(), minZ = chunk.getMinBlockZ();
         int maxX = minX + 15, maxZ = minZ + 15;
         int floorY = bedrockTop();
-        int bottom = Math.max(0, target.getY() - floorY);
+        int bottom = Math.max(0, groundY() - floorY);
         int sky = level.getMaxBuildHeight() - 1;
 
         for (CrystalBloomStumps.Solid solid : stumpSolids) {
@@ -879,12 +881,12 @@ public final class CrystalBloomEvent {
             || 22.1 + radius / 70.0 + 0.06 > landingTime) return ground;
 
         int floorY = bedrockTop();
-        int bottom = target.getY() - floorY;
+        int bottom = groundY() - floorY;
         int depth = CrystalBloomGeometry.depth(dx, dz, shaderSeed, bottom);
         double blast = BLAST_RADIUS * (0.93
             + 0.14 * CrystalBloomGeometry.terrainNoise(dx, dz, 50.0, shaderSeed ^ 0x505));
         if (radius < blast || depth > 0) {
-            int top = depth >= bottom ? floorY + 1 : target.getY() - depth + 1;
+            int top = depth >= bottom ? floorY + 1 : groundY() - depth + 1;
             ground = Math.min(ground, top);
         }
         return ground;
