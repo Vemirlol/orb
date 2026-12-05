@@ -29,7 +29,7 @@ public final class StrikeController {
     public static boolean queue(ServerLevel level, BlockPos pos, StrikeType type, ServerPlayer player) {
         CampaignData data = CampaignData.get(level.getServer());
         if (isBusy(data)) return false;
-        data.queue(level, pos.immutable(), type, player.getUUID(), 20 * 180);
+        data.queue(level, pos.immutable(), type, player, 20 * 180);
         return true;
     }
 
@@ -51,7 +51,7 @@ public final class StrikeController {
                 CampaignData.PendingEvent saved = campaign.takePending();
                 if (level != null && saved != null) {
                     execute(new Pending(level, new BlockPos(saved.x(), saved.y(), saved.z()),
-                        saved.type(), saved.starter()));
+                        saved.type(), saved.starter(), saved.playerX(), saved.playerZ()));
                 }
             }
         }
@@ -83,9 +83,8 @@ public final class StrikeController {
     }
 
     private static void startTsunami(Pending p) {
-        ServerPlayer player = p.level.getServer().getPlayerList().getPlayer(p.starter);
-        double px = player == null ? p.pos.getX() + 400.0 : player.getX();
-        double pz = player == null ? p.pos.getZ() : player.getZ();
+        double px = p.playerX;
+        double pz = p.playerZ;
         int seed = p.pos.getX() * 73_856_093 ^ p.pos.getZ() * 19_349_663 ^ p.pos.getY();
         float shaderSeed = Math.floorMod(seed, 100_000) / 1000.0f;
         ACTIVE_TSUNAMIS.add(new TsunamiWaveEvent(p.level, p.pos, px, pz, shaderSeed));
@@ -140,12 +139,15 @@ public final class StrikeController {
         final BlockPos pos;
         final StrikeType type;
         final UUID starter;
+        final double playerX, playerZ;
 
-        Pending(ServerLevel level, BlockPos pos, StrikeType type, UUID starter) {
+        Pending(ServerLevel level, BlockPos pos, StrikeType type, UUID starter, double playerX, double playerZ) {
             this.level = level;
             this.pos = pos;
             this.type = type;
             this.starter = starter;
+            this.playerX = playerX;
+            this.playerZ = playerZ;
         }
     }
 }
