@@ -232,6 +232,77 @@ public final class CrystalBloomDebris {
         return value.multiply(cosine).add(cross.multiply(sine)).add(axis.multiply(projection));
     }
 
+    @FunctionalInterface
+    public interface GroundSampler {
+        /** First air block above the ground, or Integer.MIN_VALUE if unavailable. */
+        int firstAirY(int x, int z);
+    }
+
+    /**
+     * Source cb_rest_on: samples the ground under the convex fragment, rests it
+     * on the low quarter of its contact area, and enforces the source's minimum
+     * exposed height on slopes and ledges.
+     */
+    public static double restOffset(Piece piece, double targetX, double targetY,
+                                    double targetZ, GroundSampler groundSampler) {
+        RestPose base = piece.restPose(0.0);
+        double levelAtLanding = piece.y() + piece.vy() * piece.flightTime()
+            - 0.5 * GRAVITY * piece.flightTime() * piece.flightTime()
+            - Math.min(piece.y(), 0.0);
+        double reach = (0.62 * piece.length() + 1.1 * piece.width() + 2.0) * LAND_SCALE + 1.0;
+        int x0 = (int)Math.floor(targetX + base.x() - reach);
+        int x1 = (int)Math.ceil(targetX + base.x() + reach);
+        int z0 = (int)Math.floor(targetZ + base.z() - reach);
+        int z1 = (int)Math.ceil(targetZ + base.z() + reach);
+
+        record Column(double low, double high, double ground) {}
+        List<Column> columns = new ArrayList<>();
+        int all = 0;
+        for (int z = z0; z <= z1; z++) {
+            for (int x = x0; x <= x1; x++) {
+                double fx = x + 0.5 - targetX;
+                double fz = z + 0.5 - targetZ;
+                double[] span = verticalSpan(base.planes(), fx, fz);
+                if (span == null) continue;
+                all++;
+                int firstAir = groundSampler.firstAirY(x, z);
+                if (firstAir == Integer.MIN_VALUE) continue;
+                columns.add(new Column(span[0], span[1], firstAir - targetY));
+            }
+        }
+        if (columns.isEmpty() || columns.size() * 10 < all * 7) return 0.0;
+
+        List<Column> contact = columns.stream()
+            .filter(column -> column.low() - levelAtLanding <= 0.5).toList();
+        if (contact.isEmpty()) contact = columns;
+        List<Double> heights = contact.stream().map(Column::ground).sorted().toList();
+        double dy = heights.get(heights.size() / 4) - levelAtLanding;
+        for (Column column : contact) {
+            dy = Math.min(dy, column.ground() + 0.5 - column.low());
+        }
+        double out = columns.stream().mapToDouble(column -> column.high() - levelAtLanding)
+            .max().orElse(0.0);
+        double over = columns.stream().mapToDouble(column -> column.high() - column.ground())
+            .max().orElse(0.0);
+        if (out > 0.0) dy = Math.max(dy, 0.5 * out - over);
+        return clamp(dy, -60.0, 60.0);
+    }
+
+    private static double[] verticalSpan(List<CrystalSpireMesh.PlaneSpec> planes, double x, double z) {
+        double low = -1.0e9, high = 1.0e9;
+        for (CrystalSpireMesh.PlaneSpec plane : planes) {
+            double numerator = plane.distance() - plane.nx() * x - plane.nz() * z;
+            if (Math.abs(plane.ny()) < 1.0e-9) {
+                if (numerator < 0.0) return null;
+                continue;
+            }
+            double y = numerator / plane.ny();
+            if (plane.ny() < 0.0) low = Math.max(low, y);
+            else high = Math.min(high, y);
+        }
+        return low <= high ? new double[]{low, high} : null;
+    }
+
     private static List<CrystalSpireMesh.PlaneSpec> sourceFaces(int i, int seed,
             CrystalBloomGeometry.Spire place, CrystalBloomGeometry.SpireForm form) {
         double radius = form.radius();
