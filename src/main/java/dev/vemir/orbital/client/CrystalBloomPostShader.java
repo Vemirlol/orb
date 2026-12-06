@@ -382,7 +382,9 @@ final class CrystalBloomPostShader {
         double wholeTickAge = (minecraft.level.getGameTime() - state.startGameTime()) / 20.0;
         put4(frame, state.targetX(), state.targetY(), state.targetZ(), wholeTickAge);
         // Original lib.rs sends the hit block centre here, not the precise ray-hit point.
-        put4(frame, state.x() + 0.5, state.z() + 0.5, 0.0, 7.0);
+        // Original strike::wing_angle(target, player-at-fire), retained in the synced event state.
+        double wingAngle = Math.atan2(state.playerZ() - state.targetZ(), state.playerX() - state.targetX());
+        put4(frame, state.x() + 0.5, state.z() + 0.5, wingAngle, 7.0);
         put4(frame, state.shaderSeed(), 1.0, 0.0, state.y());
         // Original render.set-params[14]: 0 while terrain is enabled; this is
         // the time of the latest landed piece, not the strike clock. The native
