@@ -321,12 +321,15 @@ public final class CrystalBloomRenderer {
          */
         // Keep the leading ground crest synchronized with the shader/fissure front (170 blocks/s);
         // the two slower bands are trailing luminous echoes, not the physical shock front.
-        final double[] speeds = {CrystalBloomShockwave.GROUND_SPEED, 85.0, 42.0};
-        final double[] widths = {5.6, 4.2, 3.4};
-        final double[] amplitudes = {1.15, 0.88, 0.58};
-        final double[] strengths = {1.9, 1.45, 1.08};
+        // A heavy, readable pressure front: broad leading crest, followed by
+        // three progressively slower shock echoes. The raised ground displacement
+        // is deliberately several blocks at the centre of the crest.
+        final double[] speeds = {CrystalBloomShockwave.GROUND_SPEED, 112.0, 68.0, 38.0};
+        final double[] widths = {10.5, 7.8, 5.4, 3.8};
+        final double[] amplitudes = {4.6, 3.1, 1.9, 1.0};
+        final double[] strengths = {3.4, 2.5, 1.75, 1.2};
         final int angularSegments = 192;
-        final int radialSegments = 16;
+        final int radialSegments = 20;
         double cameraRadius = Math.hypot(cameraX - state.targetX(), cameraZ - state.targetZ());
         double dt = age - CrystalBloomShockwave.START_TIME;
 
@@ -385,12 +388,12 @@ public final class CrystalBloomRenderer {
                                           double envelope, double travelTime, EventSyncPayload state,
                                           double cameraX, double cameraY, double cameraZ) {
         double q = (radius - frontRadius) / width;
-        double crest = Math.exp(-Math.pow(q / 0.22, 2.0));
-        double trough = Math.exp(-Math.pow((Math.abs(q) - 0.58) / 0.17, 2.0));
+        double crest = Math.exp(-Math.pow(q / 0.30, 2.0));
+        double trough = Math.exp(-Math.pow((Math.abs(q) - 0.62) / 0.22, 2.0));
         double wakeDistance = Math.max(0.0, -q * width);
         double wake = Math.sin(wakeDistance * 1.55 - frontRadius * 0.035)
-            * Math.exp(-wakeDistance * 0.22) * 0.12;
-        double displacement = amplitude * (crest - 0.22 * trough + wake) * envelope;
+            * Math.exp(-wakeDistance * 0.16) * 0.22;
+        double displacement = amplitude * (crest - 0.34 * trough + wake) * envelope;
         int groundY = shockGroundY(minecraft, worldX, worldZ, state.targetY());
 
         // Pale cyan source palette; the leading crest approaches white.
@@ -401,7 +404,7 @@ public final class CrystalBloomRenderer {
         double railgunBand = 28.0 / (primaryError + 0.28)
             + 9.0 / (secondaryError + 0.28);
         double railgunGlow = Mth.clamp((float)(railgunBand * 0.42 * envelope), 0.0f, 1.0f);
-        double glow = Math.min(1.0, envelope * (0.24 + 0.68 * crest + 0.20 * Math.abs(wake))
+        double glow = Math.min(1.0, envelope * (0.38 + 0.88 * crest + 0.30 * Math.abs(wake))
             + railgunGlow);
         int red = channel((float)(0.62 * glow + 0.28 * glow * crest));
         int green = channel((float)(0.93 * glow + 0.07 * glow * crest));
