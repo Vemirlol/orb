@@ -939,8 +939,8 @@ public final class CrystalBloomRenderer {
         double dx = x + 0.5 - state.targetX();
         double dz = z + 0.5 - state.targetZ();
         double radius = Math.hypot(dx, dz);
-        double landingTime = 22.0 + piece.restTime();
-        if (radius > 130.0 * 1.07 + 1.0 || 22.1 + radius / 70.0 + 0.06 > landingTime) {
+        double landingTime = 40.0 + piece.restTime();
+        if (radius > 130.0 * 1.07 + 1.0 || 40.1 + radius / 70.0 + 0.06 > landingTime) {
             return ground;
         }
 
