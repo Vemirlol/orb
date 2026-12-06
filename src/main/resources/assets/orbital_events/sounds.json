@@ -156,7 +156,7 @@
     "subtitle": "subtitles.orbital_events.crystal_punch1",
     "sounds": [
       {
-        "name": "orbital_events:crystalbloom/wake",
+        "name": "orbital_events:crystalbloom/punch1",
         "attenuation_distance": 256
       }
     ]
@@ -165,7 +165,7 @@
     "subtitle": "subtitles.orbital_events.crystal_punch2",
     "sounds": [
       {
-        "name": "orbital_events:crystalbloom/bloom",
+        "name": "orbital_events:crystalbloom/punch2",
         "attenuation_distance": 256
       }
     ]
@@ -174,7 +174,7 @@
     "subtitle": "subtitles.orbital_events.crystal_punch3",
     "sounds": [
       {
-        "name": "orbital_events:crystalbloom/resonance",
+        "name": "orbital_events:crystalbloom/punch3",
         "attenuation_distance": 256
       }
     ]
