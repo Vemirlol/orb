@@ -142,8 +142,11 @@ public final class CrystalBloomEvent {
             if (dx * dx + dz * dz > PLAYER_FIELD_RADIUS * PLAYER_FIELD_RADIUS
                 || Math.abs(player.getY() - targetY) > 180.0) continue;
             if (time < PLAYER_FLOAT_END) {
-                player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 30, 0,
-                    false, false, true));
+                MobEffectInstance levitation = player.getEffect(MobEffects.LEVITATION);
+                if (levitation == null || levitation.getDuration() < 10) {
+                    player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 30, 0,
+                        false, false, true));
+                }
                 player.removeEffect(MobEffects.SLOW_FALLING);
             } else if (time < PLAYER_FLOAT_END + 0.1) {
                 player.removeEffect(MobEffects.LEVITATION);
