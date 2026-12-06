@@ -190,24 +190,18 @@ public final class CrystalBloomRenderer {
         renderGlitter(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(crystalRenderType);
 
-        // A separate soft-textured pass adds low-density mist around the rising spires.
-        // It uses ordinary translucent geometry so it remains compatible with GL 3.2.
+        // Fog and ground effects share NeoForge's translucent particles target.
+        // The latter use the fog texture's centre texel as a neutral tint sample;
+        // this keeps every alpha-bearing world effect in the same Fabulous pass.
         RenderType fogRenderType = NeoForgeRenderTypes.getTranslucentParticlesTarget(CRYSTAL_FOG_TEXTURE);
         VertexConsumer fogConsumer = buffers.getBuffer(fogRenderType);
         renderCrystalFog(minecraft, poseStack, fogConsumer, state, age,
             camera.x, camera.y, camera.z);
+        renderShockwave(minecraft, fogConsumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
+        renderFissures(minecraft, fogConsumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
+        renderCraterLining(minecraft, fogConsumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
+        renderLateWellGlow(minecraft, fogConsumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
         buffers.endBatch(fogRenderType);
-
-        // Acquire the next RenderType only after flushing the crystal batch.
-        // BufferSource may recycle/finish the previous builder when switching types;
-        // keeping its VertexConsumer across that switch causes "Not building!".
-        RenderType renderType = RenderType.debugQuads();
-        VertexConsumer consumer = buffers.getBuffer(renderType);
-        renderShockwave(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
-        renderFissures(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
-        renderCraterLining(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
-        renderLateWellGlow(minecraft, consumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
-        buffers.endBatch(renderType);
             }
         } finally {
             poseStack.popPose();
@@ -536,7 +530,11 @@ public final class CrystalBloomRenderer {
 
     private static void shockVertex(VertexConsumer out, PoseStack.Pose pose, double x, double y, double z,
                                     int red, int green, int blue) {
-        out.addVertex(pose, (float)x, (float)y, (float)z).setColor(red, green, blue, 255);
+        out.addVertex(pose, (float)x, (float)y, (float)z)
+            .setColor(red, green, blue, 255)
+            .setUv(0.5f, 0.5f)
+            .setLight(LightTexture.FULL_BRIGHT)
+            .setNormal(pose, 0.0f, 1.0f, 0.0f);
     }
 
     private static float[] spectrum(float hue) {
