@@ -117,7 +117,10 @@ public final class CrystalBloomRenderer {
         EventSyncPayload state = current != null && current.active() ? current : lastCrystalState;
         if (state == null || !minecraft.level.dimension().location().toString().equals(state.dimension())) return;
 
-        double age = (minecraft.level.getGameTime() - state.startGameTime()) / 20.0;
+        // Include the current frame's partial tick so moving meshes and the shock front
+        // advance smoothly between 20 TPS world updates instead of visibly stepping.
+        double partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double age = (minecraft.level.getGameTime() - state.startGameTime() + partialTick) / 20.0;
         if (age < 0.0) return;
 
         // The post-process ray marcher is temporarily bypassed. Its reconstructed
