@@ -197,7 +197,7 @@ public final class CrystalSpireMesh {
         }
         int[] indexArray = new int[indices.size()];
         for (int i = 0; i < indexArray.length; i++) indexArray[i] = indices.get(i);
-        return subdivideOnce(vertices, indexArray);
+        return new Mesh(vertices, indexArray);
     }
 
     /** Four triangles per source triangle, retaining the silhouette and planar facets. */
