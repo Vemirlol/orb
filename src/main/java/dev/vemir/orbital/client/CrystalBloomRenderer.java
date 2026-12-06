@@ -258,11 +258,17 @@ public final class CrystalBloomRenderer {
             // Only a low pool remains around the foot. The travelling light is
             // rendered inside the crystal mesh itself, not as a full-height shaft.
             double radius = Math.max(4.0, Math.min(18.0, form.radius() * 0.82));
-            int groundAlpha = channel((float)(0.34 * strength));
+            // Two soft radial pools make the crystal visibly illuminate the terrain
+            // at its actual emergence point. They stay flat on the sampled ground surface.
+            int groundAlpha = channel((float)(0.46 * strength));
+            int coreAlpha = channel((float)(0.34 * strength));
             poseStack.pushPose();
             poseStack.translate(dx, groundY + 0.18 - cameraY, dz);
             fogQuad(out, poseStack.last(), radius, radius, 0.0, true,
                 red, green, blue, groundAlpha);
+            poseStack.translate(0.0, 0.025, 0.0);
+            fogQuad(out, poseStack.last(), radius * 0.52, radius * 0.52, 0.0, true,
+                Math.min(255, red + 28), Math.min(255, green + 28), Math.min(255, blue + 28), coreAlpha);
             poseStack.popPose();
         }
     }
@@ -497,8 +503,11 @@ public final class CrystalBloomRenderer {
         int green = channel((float)(0.93 * glow + 0.07 * glow * crest));
         int blue = channel((float)(0.93 * glow + 0.07 * glow * crest));
 
+        // Keep the same crest geometry and travel profile, but let the terrain
+        // and scenery show through the shock front instead of making it opaque.
+        int alpha = channel((float)(0.46 * glow));
         shockVertex(out, pose, worldX - cameraX, groundY + 0.10 + displacement - cameraY,
-            worldZ - cameraZ, red, green, blue);
+            worldZ - cameraZ, red, green, blue, alpha);
     }
 
     /**
@@ -701,8 +710,13 @@ public final class CrystalBloomRenderer {
 
     private static void shockVertex(VertexConsumer out, PoseStack.Pose pose, double x, double y, double z,
                                     int red, int green, int blue) {
+        shockVertex(out, pose, x, y, z, red, green, blue, 255);
+    }
+
+    private static void shockVertex(VertexConsumer out, PoseStack.Pose pose, double x, double y, double z,
+                                    int red, int green, int blue, int alpha) {
         out.addVertex(pose, (float)x, (float)y, (float)z)
-            .setColor(red, green, blue, 255)
+            .setColor(red, green, blue, Mth.clamp(alpha, 0, 255))
             .setUv(0.5f, 0.5f)
             .setOverlay(OverlayTexture.NO_OVERLAY)
             .setLight(LightTexture.FULL_BRIGHT)
