@@ -378,7 +378,7 @@ public final class CrystalBloomRenderer {
                     double z3 = state.targetZ() + Math.sin(a0) * r1;
 
                     orbitalWaveVertex(minecraft, out, pose, x0, z0, r0, frontRadius, width,
-                        amplitudes[wave], envelope, state, cameraX, cameraY, cameraZ);
+                        amplitudes[wave], envelope, travelTime, state, cameraX, cameraY, cameraZ);
                     orbitalWaveVertex(minecraft, out, pose, x1, z1, r0, frontRadius, width,
                         amplitudes[wave], envelope, state, cameraX, cameraY, cameraZ);
                     orbitalWaveVertex(minecraft, out, pose, x2, z2, r1, frontRadius, width,
@@ -398,7 +398,7 @@ public final class CrystalBloomRenderer {
     private static void orbitalWaveVertex(Minecraft minecraft, VertexConsumer out, PoseStack.Pose pose,
                                           double worldX, double worldZ, double radius,
                                           double frontRadius, double width, double amplitude,
-                                          double envelope, EventSyncPayload state,
+                                          double envelope, double travelTime, EventSyncPayload state,
                                           double cameraX, double cameraY, double cameraZ) {
         double q = (radius - frontRadius) / width;
         double crest = Math.exp(-Math.pow(q / 0.22, 2.0));
@@ -412,7 +412,6 @@ public final class CrystalBloomRenderer {
         // Pale cyan source palette; the leading crest approaches white.
         // Port the Orbital Railgun shockwave's inverse-distance light bands:
         // 20 / |r - 50(t-.5)| and 5 / |r - 25(t-.5)|, with its source fade.
-        double travelTime = Math.max(0.0, age - CrystalBloomShockwave.START_TIME - 0.5);
         double primaryError = Math.abs(radius - 50.0 * travelTime);
         double secondaryError = Math.abs(radius - 25.0 * travelTime);
         double railgunBand = 20.0 / (primaryError + 0.35)
