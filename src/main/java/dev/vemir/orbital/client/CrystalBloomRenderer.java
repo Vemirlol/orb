@@ -210,8 +210,6 @@ public final class CrystalBloomRenderer {
             camera.x, camera.y, camera.z);
         renderCrystalGroundBursts(minecraft, fogConsumer, poseStack.last(), state, age,
             camera.x, camera.y, camera.z);
-        renderDebrisAuras(fogConsumer, poseStack.last(), state, effectAge,
-            camera.x, camera.y, camera.z);
         renderCrystalAura(poseStack, fogConsumer, state, age, camera.x, camera.y, camera.z);
         renderPreBurstGroundLight(minecraft, fogConsumer, poseStack.last(), state, effectAge,
             camera.x, camera.y, camera.z);
@@ -356,50 +354,6 @@ public final class CrystalBloomRenderer {
      * A soft halo follows each actual 3D shard during flight. It grows slightly
      * after the break, then dims continuously as the shard approaches its landing.
      */
-    private static void renderDebrisAuras(VertexConsumer out, PoseStack.Pose pose,
-                                          EventSyncPayload state, double age,
-                                          double cameraX, double cameraY, double cameraZ) {
-        List<CrystalBloomDebris.Piece> pieces = debrisForState(state);
-        double elapsed = age - 22.0;
-        if (elapsed < 0.0 || age >= DEBRIS_VISUAL_END) return;
-        for (CrystalBloomDebris.Piece piece : pieces) {
-            if (elapsed < 0.0 || elapsed >= piece.flightTime()) continue;
-            double t = elapsed;
-            double px = state.targetX() + piece.x() + piece.vx() * t - cameraX;
-            double py = state.targetY() + piece.y() + piece.vy() * t - 11.0 * t * t - cameraY;
-            double pz = state.targetZ() + piece.z() + piece.vz() * t - cameraZ;
-            double dx = px, dy = py, dz = pz;
-            if (dx * dx + dy * dy + dz * dz > 185.0 * 185.0) continue;
-            double progress = Math.max(0.0, Math.min(1.0, t / piece.flightTime()));
-            double fadeIn = smoothstep(0.0, 0.10, progress);
-            double fadeOut = 1.0 - smoothstep(0.48, 1.0, progress);
-            double alpha = fadeIn * fadeOut * 0.42;
-            if (alpha < 0.008) continue;
-            double radius = Math.max(0.7, Math.min(3.2, piece.width() * 0.12))
-                * (0.8 + 0.35 * progress);
-            float[] rgb = familyColor(piece.family());
-            int red = channel(rgb[0]), green = channel(rgb[1]), blue = channel(rgb[2]);
-            int a = channel((float)alpha);
-            // Two crossed, translucent ellipses give the moving shard a 3D aura.
-            for (int plane = 0; plane < 2; plane++) {
-                for (int seg = 0; seg < 8; seg++) {
-                    double a0 = seg * Math.PI * 2.0 / 8.0;
-                    double a1 = (seg + 1) * Math.PI * 2.0 / 8.0;
-                    double x0 = Math.cos(a0) * radius, z0 = Math.sin(a0) * radius;
-                    double x1 = Math.cos(a1) * radius, z1 = Math.sin(a1) * radius;
-                    double y0 = plane == 0 ? 0.0 : Math.sin(a0) * radius * 0.72;
-                    double y1 = plane == 0 ? 0.0 : Math.sin(a1) * radius * 0.72;
-                    if (plane == 1) { x0 *= 0.35; x1 *= 0.35; }
-                    shockVertex(out, pose, px + x0, py + y0, pz + z0, red, green, blue, a);
-                    shockVertex(out, pose, px + x1, py + y1, pz + z1, red, green, blue, a);
-                    shockVertex(out, pose, px, py, pz, 255, 250, 255, channel((float)(alpha * 0.7)));
-                    // Complete a quad with a repeated centre corner.
-                    shockVertex(out, pose, px, py, pz, 255, 250, 255, channel((float)(alpha * 0.7)));
-                }
-            }
-        }
-    }
-
     /**
      * Pre-detonation ground illumination from the original shader: a widening
      * coloured wake, nine wandering fissure lines and a low luminous haze.
