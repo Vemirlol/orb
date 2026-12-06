@@ -132,7 +132,7 @@ public final class CrystalSpireMesh {
 
         int[] indexArray = new int[indices.size()];
         for (int i = 0; i < indexArray.length; i++) indexArray[i] = indices.get(i);
-        return new Mesh(vertices, indexArray);
+        return subdivideOnce(vertices, indexArray);
     }
 
     public record PlaneSpec(double nx, double ny, double nz, double distance) {}
@@ -197,7 +197,32 @@ public final class CrystalSpireMesh {
         }
         int[] indexArray = new int[indices.size()];
         for (int i = 0; i < indexArray.length; i++) indexArray[i] = indices.get(i);
-        return new Mesh(vertices, indexArray);
+        return subdivideOnce(vertices, indexArray);
+    }
+
+    /** Four triangles per source triangle, retaining the silhouette and planar facets. */
+    private static Mesh subdivideOnce(List<Vertex> source, int[] sourceIndices) {
+        List<Vertex> vertices = new ArrayList<>(sourceIndices.length * 2);
+        List<Integer> indices = new ArrayList<>(sourceIndices.length * 4);
+        for (int i = 0; i < sourceIndices.length; i += 3) {
+            Vertex a=source.get(sourceIndices[i]), b=source.get(sourceIndices[i+1]), c=source.get(sourceIndices[i+2]);
+            Vertex ab=midpoint(a,b), bc=midpoint(b,c), ca=midpoint(c,a);
+            int n=vertices.size();
+            vertices.add(a); vertices.add(b); vertices.add(c); vertices.add(ab); vertices.add(bc); vertices.add(ca);
+            int[][] tris={{n,n+3,n+5},{n+3,n+1,n+4},{n+5,n+4,n+2},{n+3,n+4,n+5}};
+            for(int[] tri:tris) for(int index:tri) indices.add(index);
+        }
+        int[] result=new int[indices.size()];
+        for(int i=0;i<result.length;i++) result[i]=indices.get(i);
+        return new Mesh(vertices,result);
+    }
+
+    private static Vertex midpoint(Vertex a, Vertex b) {
+        float nx=a.nx()+b.nx(), ny=a.ny()+b.ny(), nz=a.nz()+b.nz();
+        float len=(float)Math.sqrt(nx*nx+ny*ny+nz*nz);
+        if(len>1.0e-6f){nx/=len;ny/=len;nz/=len;}
+        return new Vertex((a.x()+b.x())*.5f,(a.y()+b.y())*.5f,(a.z()+b.z())*.5f,nx,ny,nz,
+            (a.r()+b.r())*.5f,(a.g()+b.g())*.5f,(a.b()+b.b())*.5f,(a.a()+b.a())*.5f);
     }
 
     private static List<V> intersectHalfSpaces(List<Plane> planes) {
