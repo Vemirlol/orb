@@ -1352,6 +1352,31 @@ public final class CrystalBloomRenderer {
             poseStack.mulPose(new Quaternionf().rotationAxis((float)rotation,
                 new Vector3f((float)piece.spinX(), (float)piece.spinY(), (float)piece.spinZ())));
             poseStack.scale((float)scale, (float)scale, (float)scale);
+            // The aura is an offset shell of the shard's own clipped convex mesh,
+            // so every broken face, taper and jagged edge follows the fragment exactly.
+            double auraFadeIn = smoothstep(0.0, 0.12, scaleU);
+            double auraFadeOut = 1.0 - smoothstep(0.62, 1.0, scaleU);
+            if (elapsed > piece.flightTime()) {
+                auraFadeOut *= 1.0 - smoothstep(0.0, 0.15, elapsed - piece.flightTime());
+            }
+            int auraAlpha = channel((float)(0.48 * auraFadeIn * auraFadeOut));
+            if (auraAlpha > 1) {
+                int[] auraColor = auraRgb(piece.family());
+                CrystalSpireMesh.Mesh shardMesh = piece.mesh();
+                List<CrystalSpireMesh.Vertex> auraVertices = shardMesh.vertices();
+                int[] auraIndices = shardMesh.indices();
+                PoseStack.Pose auraPose = poseStack.last();
+                double auraWidth = Math.max(0.035, Math.min(0.18, piece.width() * 0.012));
+                for (int tri = 0; tri + 2 < auraIndices.length; tri += 3) {
+                    CrystalSpireMesh.Vertex va = auraVertices.get(auraIndices[tri]);
+                    CrystalSpireMesh.Vertex vb = auraVertices.get(auraIndices[tri + 1]);
+                    CrystalSpireMesh.Vertex vc = auraVertices.get(auraIndices[tri + 2]);
+                    fogAuraVertex(consumer, auraPose, va, auraWidth, auraColor[0], auraColor[1], auraColor[2], auraAlpha);
+                    fogAuraVertex(consumer, auraPose, vb, auraWidth, auraColor[0], auraColor[1], auraColor[2], auraAlpha);
+                    fogAuraVertex(consumer, auraPose, vc, auraWidth, auraColor[0], auraColor[1], auraColor[2], auraAlpha);
+                    fogAuraVertex(consumer, auraPose, vc, auraWidth, auraColor[0], auraColor[1], auraColor[2], auraAlpha);
+                }
+            }
             writeMesh(consumer, poseStack.last(), piece.mesh(), familyColor(piece.family()), 1.65f);
             poseStack.popPose();
         }
@@ -1453,6 +1478,15 @@ public final class CrystalBloomRenderer {
         double cosine = Math.cos(angle), sine = Math.sin(angle);
         double dot = sx * ax + sy * ay + sz * az;
         return ay * cosine + (sz * ax - sx * az) * sine + sy * dot * (1.0 - cosine);
+    }
+
+    private static int[] auraRgb(int family) {
+        float[] c = familyColor(family);
+        return new int[] {
+            channel(Math.min(1.0f, c[0] * 1.22f)),
+            channel(Math.min(1.0f, c[1] * 1.22f)),
+            channel(Math.min(1.0f, c[2] * 1.28f))
+        };
     }
 
     private static float[] familyColor(int family) {
