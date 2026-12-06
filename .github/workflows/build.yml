@@ -15,11 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Generate event-timed Crystal Bloom audio
+      - name: Install ffmpeg for event-timed Crystal Bloom audio
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-          bash scripts/build_crystal_audio.sh
       - name: Validate original composed WGSL shaders with Naga
         run: |
           cargo run --manifest-path tools/wgslcheck/Cargo.toml -- \
