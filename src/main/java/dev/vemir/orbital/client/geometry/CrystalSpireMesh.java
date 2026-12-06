@@ -56,10 +56,11 @@ public final class CrystalSpireMesh {
                                    double dynamicLean) {
         if (!(height > 0.0) || !(growth > 0.0)) throw new IllegalArgumentException("height and growth must be positive");
 
-        // A dense, smoothly shaded shell: the source crystal keeps its taper and pointed
-        // silhouette, while axial/radial subdivisions remove the coarse triangular bands.
-        final int segments = 64;
-        final int bodyRings = 16;
+        // Match the original's hard crystalline silhouette: twelve broad planar
+        // facets, a small number of axial breaks and a pointed crown. Normals are
+        // quantized to each facet instead of being smoothly wrapped around a cylinder.
+        final int segments = 12;
+        final int bodyRings = 3;
         double radius = form.radius() * (0.38 + 0.62 * clamp(growth * 1.15, 0.0, 1.0));
         double topRadius = radius * 0.8;
         double tip = Math.min(topRadius * (1.3 + 1.5 * form.tipVariation()), height + SINK * 0.5);
@@ -85,8 +86,12 @@ public final class CrystalSpireMesh {
             for (int i = 0; i < segments; i++) {
                 double angle = TAU * i / segments;
                 double nx = Math.cos(angle), nz = Math.sin(angle);
-                V point = new V(nx * ringRadius, y, nz * ringRadius);
-                V normal = new V(nx, slope, nz).normalized();
+                // A subtle deterministic per-facet radius variation avoids a
+                // mechanically perfect column while keeping the source silhouette.
+                double facet = 1.0 + 0.045 * Math.sin(i * 2.399963229728653 + form.rotation() * 3.0);
+                V point = new V(nx * ringRadius * facet, y, nz * ringRadius * facet);
+                double faceAngle = TAU * (i + 0.5) / segments;
+                V normal = new V(Math.cos(faceAngle), slope, Math.sin(faceAngle)).normalized();
                 V world = transform(point, e1, axis, e2);
                 V worldNormal = transform(normal, e1, axis, e2).normalized();
                 vertices.add(new Vertex((float)world.x(), (float)world.y(), (float)world.z(),
