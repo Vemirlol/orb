@@ -81,7 +81,9 @@ public final class CrystalSpireMesh {
         for (int i = 0; i < segments; i++) {
             double angle = TAU * i / segments;
             double nx = Math.cos(angle), nz = Math.sin(angle);
-            double facet = 0.965 + 0.035 * Math.cos(angle * 6.0 + form.hue() * 4.0);
+            // Do not bake alternating brightness into the ring: it reads as hard facets.
+            // Smooth normals and the renderer's continuous lighting provide the shading.
+            double facet = 1.0;
             V bottom = new V(nx * radius, -SINK, nz * radius);
             V top = new V(nx * topRadius, bodyHeight, nz * topRadius);
             V bottomNormal = new V(nx, 0.08, nz).normalized();
