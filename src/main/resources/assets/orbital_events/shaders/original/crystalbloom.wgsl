@@ -1971,17 +1971,17 @@ fn crystal_bloom(in: StageIn) -> vec4<f32> {
         let tcs = dot(heart, rd);
         let ps = rd * max(tcs, 0.0) - heart;
         let dcs = length(ps);
-        let wpx = max(7.0 + 12.0 * dt, max(tcs, 1.0) * 0.0025);
+        let wpx = max(12.0 + 18.0 * dt, max(tcs, 1.0) * 0.0035);
         let limb = exp(-pow((dcs - Rs) / wpx, 2.0));
         let spectral = cb_spectrum(saturate((dcs - Rs) / (wpx * 2.4) + 0.5));
-        let shockEnvelope = exp(-dt * 1.85) * cb_occ(tcs, scene_len, sky, cloud) * k;
+        let shockEnvelope = exp(-dt * 1.15) * cb_occ(tcs, scene_len, sky, cloud) * k;
         // A sharp white core with a saturated spectral fringe, followed by a broad luminous pressure shell.
-        let hotCore = exp(-pow((dcs - Rs) / (wpx * 0.42), 2.0));
-        let softHalo = exp(-pow((dcs - Rs) / (wpx * 2.8), 2.0));
-        add = add + vec3<f32>(1.0, 0.97, 1.0) * hotCore * shockEnvelope * 0.78;
-        add = add + mix(vec3<f32>(0.72, 0.82, 1.0), spectral, 0.72) * (limb * 0.42 + softHalo * 0.34) * shockEnvelope;
+        let hotCore = exp(-pow((dcs - Rs) / (wpx * 0.52), 2.0));
+        let softHalo = exp(-pow((dcs - Rs) / (wpx * 3.8), 2.0));
+        add = add + vec3<f32>(1.0, 0.97, 1.0) * hotCore * shockEnvelope * 1.35;
+        add = add + mix(vec3<f32>(0.72, 0.82, 1.0), spectral, 0.72) * (limb * 0.72 + softHalo * 0.68) * shockEnvelope * 1.25;
         // First-frame flash: briefly washes the centre almost white, then gives way to the moving ring.
-        let flashCore = exp(-dcs / (24.0 + 34.0 * dt)) * (exp(-dt * 3.2) * 4.8 + exp(-dt * 0.95) * 0.7);
+        let flashCore = exp(-dcs / (24.0 + 34.0 * dt)) * (exp(-dt * 2.6) * 7.5 + exp(-dt * 0.72) * 1.25);
         let flashHue = mix(vec3<f32>(1.0), cb_hue(hue_t + dcs * 0.006 + dt * 0.4), 0.22 + 0.48 * saturate(dcs / (40.0 + 60.0 * dt)));
         add = add + flashHue * flashCore * cb_occ(tcs - 30.0, scene_len, sky, cloud) * k;
     }
