@@ -16,12 +16,12 @@ public final class EventNetwork {
         registrar.playToClient(
             CrystalBloomSoundPayload.TYPE,
             CrystalBloomSoundPayload.STREAM_CODEC,
-            (payload, context) -> {
+            (payload, context) -> context.enqueueWork(() -> {
                 if (net.neoforged.fml.loading.FMLEnvironment.dist
                     == net.neoforged.api.distmarker.Dist.CLIENT) {
                     dev.vemir.orbital.client.CrystalBloomSoundClient.play(payload);
                 }
-            }
+            })
         );
     }
 }
