@@ -60,6 +60,7 @@ final class CrystalBloomPostShader {
     private static int frameNumber;
     private static boolean failed;
     private static boolean unsupportedLogged;
+    private static boolean activeLogged;
 
     private CrystalBloomPostShader() {}
 
@@ -76,7 +77,13 @@ final class CrystalBloomPostShader {
             RenderTarget main = minecraft.getMainRenderTarget();
             int width = main.width;
             int height = main.height;
-            if (width <= 0 || height <= 0 || main.getDepthTextureId() <= 0) return false;
+            if (width <= 0 || height <= 0 || main.getDepthTextureId() <= 0) {
+                if (!unsupportedLogged) {
+                    unsupportedLogged = true;
+                    System.err.println("[Orbital Events] Crystal Bloom post pass skipped: main render target has no usable depth texture (" + width + "x" + height + ").");
+                }
+                return false;
+            }
             ensureSceneCopy(width, height);
 
             // Snapshot the already-rendered world colour. The source shader uses
@@ -167,6 +174,10 @@ final class CrystalBloomPostShader {
             if (scissorEnabled) GL11.glEnable(GL11.GL_SCISSOR_TEST); else GL11.glDisable(GL11.GL_SCISSOR_TEST);
             GL13.glActiveTexture(oldActiveTexture);
             frameNumber++;
+            if (!activeLogged) {
+                activeLogged = true;
+                System.out.println("[Orbital Events] Original Crystal Bloom post pass is active (" + width + "x" + height + ", OpenGL 4.3=" + !compatibility + ").");
+            }
             return true;
         } catch (Throwable error) {
             failed = true;
@@ -369,7 +380,10 @@ final class CrystalBloomPostShader {
         put4(frame, state.targetX(), state.targetY(), state.targetZ(), age);
         put4(frame, state.targetX(), state.targetZ(), 0.0, 7.0);
         put4(frame, state.shaderSeed(), 1.0, 0.0, state.y());
-        put4(frame, 0.0, 0.0, age, 0.0);
+        // Original render.set-params[14]: 0 while terrain is enabled; this is
+        // the time of the latest landed piece, not the strike clock. The native
+        // event keeps terrain enabled, so leave it at zero.
+        put4(frame, 0.0, 0.0, 0.0, 0.0);
         put4(frame, camera.x - (double)(float)camera.x,
             camera.y - (double)(float)camera.y, camera.z - (double)(float)camera.z, 0.0);
         putMatrix(frame, view);
