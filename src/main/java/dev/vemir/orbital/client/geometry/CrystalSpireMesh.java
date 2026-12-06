@@ -56,31 +56,14 @@ public final class CrystalSpireMesh {
                                    double dynamicLean) {
         if (!(height > 0.0) || !(growth > 0.0)) throw new IllegalArgumentException("height and growth must be positive");
 
+        // A high-resolution radial shell replaces the old 12-sided convex silhouette.
+        // The source shape remains tapered and pointed, but 48 perimeter segments make
+        // the outline read as polished crystal instead of a visibly polygonal prism.
+        final int segments = 48;
         double radius = form.radius() * (0.38 + 0.62 * clamp(growth * 1.15, 0.0, 1.0));
         double topRadius = radius * 0.8;
         double tip = Math.min(topRadius * (1.3 + 1.5 * form.tipVariation()), height + SINK * 0.5);
-        double bodyHeight = height - tip;
-        double sideSlope = (radius - topRadius) / Math.max(bodyHeight + SINK, 1.0);
-
-        List<Plane> planes = new ArrayList<>(25);
-        for (int k = 0; k < 12; k++) {
-            double angle = k * TAU / 12.0;
-            double nx = Math.cos(angle);
-            double nz = Math.sin(angle);
-            double skew = 1.0 + 0.11 * Math.sin(k * 2.3999632297 + form.hue() * 91.7);
-            planes.add(new Plane(new V(nx, sideSlope, nz), (radius - sideSlope * SINK) * skew));
-        }
-        for (int k = 0; k < 12; k++) {
-            double angle = k * TAU / 12.0;
-            double nx = Math.cos(angle);
-            double nz = Math.sin(angle);
-            double m = (topRadius - (nx * form.apexX() + nz * form.apexZ()) * topRadius) / Math.max(tip, 0.5);
-            planes.add(new Plane(new V(nx, m, nz), topRadius + m * bodyHeight));
-        }
-        planes.add(new Plane(new V(0.0, -1.0, 0.0), SINK));
-
-        List<V> localVertices = intersectHalfSpaces(planes);
-        if (localVertices.size() < 6) throw new IllegalStateException("Crystal plane intersection produced no solid");
+        double bodyHeight = Math.max(-SINK + 0.25, height - tip);
 
         V axis = new V(Math.sin(dynamicLean) * Math.cos(form.heading()),
             Math.cos(dynamicLean), Math.sin(dynamicLean) * Math.sin(form.heading())).normalized();
@@ -90,49 +73,50 @@ public final class CrystalSpireMesh {
         double sine = Math.sin(form.rotation());
         V e1 = u.multiply(cosine).add(w.multiply(sine));
         V e2 = u.multiply(-sine).add(w.multiply(cosine));
+        V apex = new V(form.apexX() * topRadius, height, form.apexZ() * topRadius);
 
-        List<Vertex> vertices = new ArrayList<>();
-        List<Integer> indices = new ArrayList<>();
-        for (int face = 0; face < planes.size(); face++) {
-            Plane plane = planes.get(face);
-            List<V> polygon = new ArrayList<>();
-            for (V point : localVertices) {
-                if (Math.abs(plane.normal().dot(point) - plane.distance()) < 2.0e-4) polygon.add(point);
-            }
-            if (polygon.size() < 3) continue;
-
-            V center = new V(0, 0, 0);
-            for (V point : polygon) center = center.add(point);
-            center = center.multiply(1.0 / polygon.size());
-            V normal = plane.normal().normalized();
-            V helper = Math.abs(normal.y()) > 0.9 ? new V(1, 0, 0) : new V(0, 1, 0);
-            V faceU = normal.cross(helper).normalized();
-            V faceV = normal.cross(faceU);
-            V finalCenter = center;
-            polygon.sort(Comparator.comparingDouble(point -> {
-                V delta = point.subtract(finalCenter);
-                return Math.atan2(delta.dot(faceV), delta.dot(faceU));
-            }));
-
-            V worldNormal = transform(normal, e1, axis, e2).normalized();
-            float faceValue = (float)(0.88 + 0.025 * (face % 5));
-            int first = vertices.size();
-            for (V point : polygon) {
-                V world = transform(point, e1, axis, e2);
-                vertices.add(new Vertex((float)world.x(), (float)world.y(), (float)world.z(),
-                    (float)worldNormal.x(), (float)worldNormal.y(), (float)worldNormal.z(),
-                    faceValue, faceValue, faceValue, 1.0f));
-            }
-            for (int j = 1; j < polygon.size() - 1; j++) {
-                indices.add(first);
-                indices.add(first + j);
-                indices.add(first + j + 1);
-            }
+        List<Vertex> vertices = new ArrayList<>(segments * 3 + 1);
+        List<Integer> indices = new ArrayList<>(segments * 12);
+        int bottomStart = 0;
+        int topStart = segments;
+        int apexIndex = segments * 2;
+        for (int i = 0; i < segments; i++) {
+            double angle = TAU * i / segments;
+            double nx = Math.cos(angle), nz = Math.sin(angle);
+            double facet = 0.965 + 0.035 * Math.cos(angle * 6.0 + form.hue() * 4.0);
+            V bottom = new V(nx * radius, -SINK, nz * radius);
+            V top = new V(nx * topRadius, bodyHeight, nz * topRadius);
+            V bottomNormal = new V(nx, 0.08, nz).normalized();
+            V tipNormal = new V(nx, topRadius / Math.max(0.5, tip), nz).normalized();
+            V wb = transform(bottom, e1, axis, e2);
+            V wt = transform(top, e1, axis, e2);
+            V wnb = transform(bottomNormal, e1, axis, e2).normalized();
+            V wnt = transform(tipNormal, e1, axis, e2).normalized();
+            vertices.add(new Vertex((float)wb.x(), (float)wb.y(), (float)wb.z(),
+                (float)wnb.x(), (float)wnb.y(), (float)wnb.z(),
+                (float)facet, (float)facet, (float)facet, 1.0f));
+            vertices.add(new Vertex((float)wt.x(), (float)wt.y(), (float)wt.z(),
+                (float)wnt.x(), (float)wnt.y(), (float)wnt.z(),
+                (float)facet, (float)facet, (float)facet, 1.0f));
         }
+        V worldApex = transform(apex, e1, axis, e2);
+        vertices.add(new Vertex((float)worldApex.x(), (float)worldApex.y(), (float)worldApex.z(),
+            (float)axis.x(), (float)axis.y(), (float)axis.z(), 1.0f, 1.0f, 1.0f, 1.0f));
 
+        for (int i = 0; i < segments; i++) {
+            int next = (i + 1) % segments;
+            int b0 = bottomStart + i * 2;
+            int t0 = topStart + i * 2;
+            int b1 = bottomStart + next * 2;
+            int t1 = topStart + next * 2;
+            // Two smooth body triangles and one narrow tip triangle per segment.
+            indices.add(b0); indices.add(b1); indices.add(t1);
+            indices.add(b0); indices.add(t1); indices.add(t0);
+            indices.add(t0); indices.add(t1); indices.add(apexIndex);
+        }
         int[] indexArray = new int[indices.size()];
         for (int i = 0; i < indexArray.length; i++) indexArray[i] = indices.get(i);
-        return subdivideOnce(vertices, indexArray);
+        return new Mesh(vertices, indexArray);
     }
 
     public record PlaneSpec(double nx, double ny, double nz, double distance) {}
