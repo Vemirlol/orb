@@ -1218,7 +1218,9 @@ public final class CrystalBloomRenderer {
                 px += velocityX * driven;
                 py += velocityY * driven;
                 pz += velocityZ * driven;
-                rotation = piece.spinRate() * piece.flightTime();
+                // Let the shard finish its last fraction of a turn during impact,
+                // instead of freezing rotation on the exact flight/impact boundary.
+                rotation = piece.spinRate() * (piece.flightTime() + 0.15 * impactU);
             }
 
             poseStack.pushPose();
