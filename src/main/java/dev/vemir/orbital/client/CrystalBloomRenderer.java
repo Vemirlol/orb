@@ -623,13 +623,49 @@ public final class CrystalBloomRenderer {
             if (height < 2.0) continue;
             CrystalBloomGeometry.SpireForm form =
                 CrystalBloomGeometry.form(spire.index(), state.shaderSeed());
+
+            // Anchor each ray to the actual rendered mesh, not an estimated
+            // idealized crystal axis. This includes the same lean, growth
+            // quantization and per-frame shudder used by the visible spire.
             double lean = form.lean();
+            if (spire.index() < 6) {
+                lean = lean * (1.0 + 0.6 * (1.0 - smoothstep(0.9, 1.7, elapsed)))
+                    + 0.003 * growth.shudder();
+            }
+            CrystalSpireMesh.Mesh crystalMesh =
+                spireMesh(spire, growth.heightFraction(), form, lean);
+            List<CrystalSpireMesh.Vertex> crystalVertices = crystalMesh.vertices();
+            double meshTop = Double.NEGATIVE_INFINITY;
+            for (CrystalSpireMesh.Vertex vertex : crystalVertices) {
+                meshTop = Math.max(meshTop, vertex.y());
+            }
+            double topX = 0.0, topY = 0.0, topZ = 0.0;
+            int topCount = 0;
+            for (CrystalSpireMesh.Vertex vertex : crystalVertices) {
+                if (vertex.y() < meshTop - 0.06) continue;
+                topX += vertex.x();
+                topY += vertex.y();
+                topZ += vertex.z();
+                topCount++;
+            }
+            if (topCount == 0) continue;
+            topX /= topCount;
+            topY /= topCount;
+            topZ /= topCount;
+
+            double eventAge = shaderAge + 48.0;
+            double shudder = growth.shudder();
+            double crystalJitterX = (Math.sin(eventAge * 41.0 + spire.index() * 1.3)
+                + 0.5 * Math.sin(eventAge * 73.0 + spire.index())) * shudder * 0.35;
+            double crystalJitterZ = (Math.sin(eventAge * 37.0 + spire.index() * 2.1)
+                + 0.5 * Math.sin(eventAge * 67.0 + spire.index() * 0.7)) * shudder * 0.35;
+
             double ax = Math.sin(lean) * Math.cos(form.heading());
             double ay = Math.cos(lean);
             double az = Math.sin(lean) * Math.sin(form.heading());
-            double tipX = state.targetX() + spire.x() + ax * height;
-            double tipY = state.targetY() + ay * height;
-            double tipZ = state.targetZ() + spire.z() + az * height;
+            double tipX = state.targetX() + spire.x() + crystalJitterX + topX;
+            double tipY = state.targetY() + topY;
+            double tipZ = state.targetZ() + spire.z() + crystalJitterZ + topZ;
 
             // Stable orthonormal frame around the beam axis. Unlike two crossed
             // paper-thin quads, this creates a real translucent 3D light volume.
@@ -671,12 +707,17 @@ public final class CrystalBloomRenderer {
                     double t0 = segment / 10.0;
                     double t1 = (segment + 1) / 10.0;
                     double d0 = length * t0, d1 = length * t1;
-                    double x0 = tipX + dx * d0 + sx * wobble * t0;
-                    double y0 = tipY + dy * d0 + sy * wobble * t0;
-                    double z0 = tipZ + dz * d0 + sz * wobble * t0;
-                    double x1 = tipX + dx * d1 + sx * wobble * t1;
-                    double y1 = tipY + dy * d1 + sy * wobble * t1;
-                    double z1 = tipZ + dz * d1 + sz * wobble * t1;
+                    // Sink the first few centimetres into the crystal tip so
+                    // there can be no visible air gap at the beam attachment.
+                    double originX = tipX - dx * 0.16;
+                    double originY = tipY - dy * 0.16;
+                    double originZ = tipZ - dz * 0.16;
+                    double x0 = originX + dx * d0 + sx * wobble * t0;
+                    double y0 = originY + dy * d0 + sy * wobble * t0;
+                    double z0 = originZ + dz * d0 + sz * wobble * t0;
+                    double x1 = originX + dx * d1 + sx * wobble * t1;
+                    double y1 = originY + dy * d1 + sy * wobble * t1;
+                    double z1 = originZ + dz * d1 + sz * wobble * t1;
                     double taper0 = 1.0 - 0.38 * t0;
                     double taper1 = 1.0 - 0.38 * t1;
                     double halo0 = (1.15 + 0.25 * resonance) * taper0;
