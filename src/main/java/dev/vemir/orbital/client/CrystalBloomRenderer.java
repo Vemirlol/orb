@@ -1176,13 +1176,13 @@ public final class CrystalBloomRenderer {
                 worldX, worldY, worldZ, height, crystalRadius, age, resonance, wake, burst, baseHue,
                 elapsed), uvRadius, uvMinY, uvMaxY);
             putTextured(out, pose, b, crystalVertexColor(b, base, cameraX, cameraY, cameraZ,
-                worldX, worldY, worldZ, height, age, resonance, wake, burst, baseHue,
+                worldX, worldY, worldZ, height, crystalRadius, age, resonance, wake, burst, baseHue,
                 elapsed), uvRadius, uvMinY, uvMaxY);
             putTextured(out, pose, c, crystalVertexColor(c, base, cameraX, cameraY, cameraZ,
-                worldX, worldY, worldZ, height, age, resonance, wake, burst, baseHue,
+                worldX, worldY, worldZ, height, crystalRadius, age, resonance, wake, burst, baseHue,
                 elapsed), uvRadius, uvMinY, uvMaxY);
             putTextured(out, pose, c, crystalVertexColor(c, base, cameraX, cameraY, cameraZ,
-                worldX, worldY, worldZ, height, age, resonance, wake, burst, baseHue,
+                worldX, worldY, worldZ, height, crystalRadius, age, resonance, wake, burst, baseHue,
                 elapsed), uvRadius, uvMinY, uvMaxY);
         }
     }
