@@ -56,10 +56,10 @@ public final class CrystalSpireMesh {
                                    double dynamicLean) {
         if (!(height > 0.0) || !(growth > 0.0)) throw new IllegalArgumentException("height and growth must be positive");
 
-        // A high-resolution radial shell replaces the old 12-sided convex silhouette.
-        // The source shape remains tapered and pointed, but 48 perimeter segments make
-        // the outline read as polished crystal instead of a visibly polygonal prism.
-        final int segments = 48;
+        // A dense, smoothly shaded shell: the source crystal keeps its taper and pointed
+        // silhouette, while axial/radial subdivisions remove the coarse triangular bands.
+        final int segments = 96;
+        final int bodyRings = 12;
         double radius = form.radius() * (0.38 + 0.62 * clamp(growth * 1.15, 0.0, 1.0));
         double topRadius = radius * 0.8;
         double tip = Math.min(topRadius * (1.3 + 1.5 * form.tipVariation()), height + SINK * 0.5);
@@ -75,44 +75,47 @@ public final class CrystalSpireMesh {
         V e2 = u.multiply(-sine).add(w.multiply(cosine));
         V apex = new V(form.apexX() * topRadius, height, form.apexZ() * topRadius);
 
-        List<Vertex> vertices = new ArrayList<>(segments * 3 + 1);
-        List<Integer> indices = new ArrayList<>(segments * 12);
-        int apexIndex = segments * 2;
-        for (int i = 0; i < segments; i++) {
-            double angle = TAU * i / segments;
-            double nx = Math.cos(angle), nz = Math.sin(angle);
-            // Do not bake alternating brightness into the ring: it reads as hard facets.
-            // Smooth normals and the renderer's continuous lighting provide the shading.
-            double facet = 1.0;
-            V bottom = new V(nx * radius, -SINK, nz * radius);
-            V top = new V(nx * topRadius, bodyHeight, nz * topRadius);
-            V bottomNormal = new V(nx, 0.08, nz).normalized();
-            V tipNormal = new V(nx, topRadius / Math.max(0.5, tip), nz).normalized();
-            V wb = transform(bottom, e1, axis, e2);
-            V wt = transform(top, e1, axis, e2);
-            V wnb = transform(bottomNormal, e1, axis, e2).normalized();
-            V wnt = transform(tipNormal, e1, axis, e2).normalized();
-            vertices.add(new Vertex((float)wb.x(), (float)wb.y(), (float)wb.z(),
-                (float)wnb.x(), (float)wnb.y(), (float)wnb.z(),
-                (float)facet, (float)facet, (float)facet, 1.0f));
-            vertices.add(new Vertex((float)wt.x(), (float)wt.y(), (float)wt.z(),
-                (float)wnt.x(), (float)wnt.y(), (float)wnt.z(),
-                (float)facet, (float)facet, (float)facet, 1.0f));
+        List<Vertex> vertices = new ArrayList<>(segments * bodyRings + segments + 1);
+        List<Integer> indices = new ArrayList<>(segments * (bodyRings - 1) * 6 + segments * 3);
+        for (int ring = 0; ring < bodyRings; ring++) {
+            double t = ring / (double)(bodyRings - 1);
+            double y = -SINK + (bodyHeight + SINK) * t;
+            double ringRadius = radius + (topRadius - radius) * t;
+            double slope = (radius - topRadius) / Math.max(1.0, bodyHeight + SINK);
+            for (int i = 0; i < segments; i++) {
+                double angle = TAU * i / segments;
+                double nx = Math.cos(angle), nz = Math.sin(angle);
+                V point = new V(nx * ringRadius, y, nz * ringRadius);
+                V normal = new V(nx, slope, nz).normalized();
+                V world = transform(point, e1, axis, e2);
+                V worldNormal = transform(normal, e1, axis, e2).normalized();
+                vertices.add(new Vertex((float)world.x(), (float)world.y(), (float)world.z(),
+                    (float)worldNormal.x(), (float)worldNormal.y(), (float)worldNormal.z(),
+                    1.0f, 1.0f, 1.0f, 1.0f));
+            }
         }
         V worldApex = transform(apex, e1, axis, e2);
         vertices.add(new Vertex((float)worldApex.x(), (float)worldApex.y(), (float)worldApex.z(),
             (float)axis.x(), (float)axis.y(), (float)axis.z(), 1.0f, 1.0f, 1.0f, 1.0f));
+        int apexIndex = vertices.size() - 1;
 
+        for (int ring = 0; ring < bodyRings - 1; ring++) {
+            int lower = ring * segments;
+            int upper = (ring + 1) * segments;
+            for (int i = 0; i < segments; i++) {
+                int next = (i + 1) % segments;
+                int b0 = lower + i, b1 = lower + next;
+                int t0 = upper + i, t1 = upper + next;
+                indices.add(b0); indices.add(t1); indices.add(b1);
+                indices.add(b0); indices.add(t0); indices.add(t1);
+            }
+        }
+        int topRing = (bodyRings - 1) * segments;
         for (int i = 0; i < segments; i++) {
             int next = (i + 1) % segments;
-            int b0 = i * 2;
-            int t0 = i * 2 + 1;
-            int b1 = next * 2;
-            int t1 = next * 2 + 1;
-            // Two smooth body triangles and one narrow tip triangle per segment.
-            indices.add(b0); indices.add(t1); indices.add(b1);
-            indices.add(b0); indices.add(t0); indices.add(t1);
-            indices.add(t0); indices.add(apexIndex); indices.add(t1);
+            indices.add(topRing + i);
+            indices.add(apexIndex);
+            indices.add(topRing + next);
         }
         int[] indexArray = new int[indices.size()];
         for (int i = 0; i < indexArray.length; i++) indexArray[i] = indices.get(i);
