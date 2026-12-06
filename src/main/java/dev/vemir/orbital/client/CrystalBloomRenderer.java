@@ -344,16 +344,15 @@ public final class CrystalBloomRenderer {
                 fogVertex(out, pose, dx - nx * 0.22, topY, dz - nz * 0.22, 0.5f, 0.5f,
                     255, 252, 255, 0, 0.0f, 1.0f, 0.0f);
                 // A narrow inner streak keeps the initial flash bright at a distance.
-                double innerWidth = width * 0.22;
                 fogVertex(out, pose, dx - nx * 0.22, baseY, dz - nz * 0.22, 0.5f, 0.5f,
                     255, 255, 255, midAlpha, 0.0f, 1.0f, 0.0f);
                 fogVertex(out, pose, dx + nx * 0.22, baseY, dz + nz * 0.22, 0.5f, 0.5f,
                     255, 255, 255, midAlpha, 0.0f, 1.0f, 0.0f);
-                fogVertex(out, pose, dx + innerWidth * 0.18, topY * 0.72 + baseY * 0.28,
-                    dz + innerWidth * 0.18, 0.5f, 0.5f, red, green, blue, 0,
+                fogVertex(out, pose, dx + nx * 0.04, baseY + columnHeight * 0.72,
+                    dz + nz * 0.04, 0.5f, 0.5f, red, green, blue, 0,
                     0.0f, 1.0f, 0.0f);
-                fogVertex(out, pose, dx - innerWidth * 0.18, topY * 0.72 + baseY * 0.28,
-                    dz - innerWidth * 0.18, 0.5f, 0.5f, red, green, blue, 0,
+                fogVertex(out, pose, dx - nx * 0.04, baseY + columnHeight * 0.72,
+                    dz - nz * 0.04, 0.5f, 0.5f, red, green, blue, 0,
                     0.0f, 1.0f, 0.0f);
             }
         }
