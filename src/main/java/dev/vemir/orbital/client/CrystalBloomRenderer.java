@@ -318,6 +318,8 @@ public final class CrystalBloomRenderer {
                     cz + Math.sin(a0) * inner, red, green, blue, coreAlpha);
                 shockVertex(out, pose, cx + Math.cos(a1) * inner, gy + 0.24 - cameraY,
                     cz + Math.sin(a1) * inner, red, green, blue, coreAlpha);
+                // RenderType is quad-based; duplicate the last corner to submit a triangle.
+                shockVertex(out, pose, cx, gy + 0.24 - cameraY, cz, red, green, blue, coreAlpha);
             }
             // Expanding ring and short radial tongues form the mini-explosion.
             double ringRadius = 2.0 + 12.0 * smoothstep(0.0, 1.1, dt);
@@ -390,6 +392,8 @@ public final class CrystalBloomRenderer {
                     if (plane == 1) { x0 *= 0.35; x1 *= 0.35; }
                     shockVertex(out, pose, px + x0, py + y0, pz + z0, red, green, blue, a);
                     shockVertex(out, pose, px + x1, py + y1, pz + z1, red, green, blue, a);
+                    shockVertex(out, pose, px, py, pz, 255, 250, 255, channel((float)(alpha * 0.7)));
+                    // Complete a quad with a repeated centre corner.
                     shockVertex(out, pose, px, py, pz, 255, 250, 255, channel((float)(alpha * 0.7)));
                 }
             }
