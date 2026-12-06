@@ -306,7 +306,11 @@ public final class CrystalBloomRenderer {
 
             float[] hue = hueColor(form.hue() + age * 0.012);
             double strength = smoothstep(0.25, 1.6, elapsed) * eventFade;
-            double pulse = 0.82 + 0.18 * Math.sin(age * 2.2 + spire.index());
+            // Gentle layered flicker: keep the aura steady overall, with a small living shimmer.
+            double flickerSlow = Math.sin(age * 3.1 + spire.index() * 1.73);
+            double flickerFast = Math.sin(age * 8.7 + spire.index() * 2.41);
+            double pulse = 0.91 + 0.055 * flickerSlow + 0.025 * flickerFast;
+            pulse = Mth.clamp((float)pulse, 0.82f, 1.0f);
             int alpha = channel((float)((0.12 + 0.10 * resonance) * strength * pulse));
             if (alpha < 2) continue;
 
