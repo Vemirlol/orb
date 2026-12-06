@@ -379,7 +379,7 @@ final class CrystalBloomPostShader {
         put4(frame, 0.05, far, renderDistance, fovRadians);
         // The original pass receives whole elapsed ticks here and adds frame.time.w * 0.05 itself.
         // `age` already includes the partial tick for the mesh fallback, so passing it here double-counts it.
-        double wholeTickAge = (minecraft.level.getGameTime() - state.startGameTime()) / 20.0;
+        double wholeTickAge = age - partial;
         put4(frame, state.targetX(), state.targetY(), state.targetZ(), wholeTickAge);
         // Original lib.rs sends the hit block centre here, not the precise ray-hit point.
         // Original strike::wing_angle(target, player-at-fire), retained in the synced event state.
