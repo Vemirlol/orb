@@ -208,6 +208,10 @@ public final class CrystalBloomRenderer {
         VertexConsumer fogConsumer = buffers.getBuffer(fogRenderType);
         renderCrystalFog(minecraft, poseStack, fogConsumer, state, age,
             camera.x, camera.y, camera.z);
+        renderCrystalGroundBursts(minecraft, fogConsumer, poseStack.last(), state, age,
+            camera.x, camera.y, camera.z);
+        renderDebrisAuras(fogConsumer, poseStack.last(), state, effectAge,
+            camera.x, camera.y, camera.z);
         renderCrystalAura(poseStack, fogConsumer, state, age, camera.x, camera.y, camera.z);
         renderPreBurstGroundLight(minecraft, fogConsumer, poseStack.last(), state, effectAge,
             camera.x, camera.y, camera.z);
@@ -275,6 +279,120 @@ public final class CrystalBloomRenderer {
             fogQuad(out, poseStack.last(), radius * 0.52, radius * 0.52, 0.0, true,
                 Math.min(255, red + 28), Math.min(255, green + 28), Math.min(255, blue + 28), coreAlpha);
             poseStack.popPose();
+        }
+    }
+
+    /**
+     * Bright, short-lived ground blooms at every crystal spawn point. Each bloom
+     * has a hot centre, an expanding translucent ring and several radial mini-bursts.
+     */
+    private static void renderCrystalGroundBursts(Minecraft minecraft, VertexConsumer out,
+                                                   PoseStack.Pose pose, EventSyncPayload state,
+                                                   double age, double cameraX, double cameraY,
+                                                   double cameraZ) {
+        if (age < 0.0 || age >= 70.0) return;
+        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
+            double dt = age - spire.startsAt();
+            if (dt < 0.0 || dt > 3.1) continue;
+            double fade = 1.0 - smoothstep(1.9, 3.1, dt);
+            double pulse = 0.72 + 0.28 * Math.sin(dt * 17.0 + spire.index() * 1.7);
+            double flash = Math.exp(-dt * 2.8);
+            double radius = 2.8 + 8.5 * smoothstep(0.0, 1.25, dt);
+            double wx = state.targetX() + spire.x();
+            double wz = state.targetZ() + spire.z();
+            double cx = wx - cameraX, cz = wz - cameraZ;
+            if (cx * cx + cz * cz > 190.0 * 190.0) continue;
+            int gy = shockGroundY(minecraft, wx, wz, state.targetY());
+            float[] hue = hueColor(CrystalBloomGeometry.form(spire.index(), state.shaderSeed()).hue());
+            int red = channel(Math.min(1.0f, hue[0] * 0.72f + 0.28f));
+            int green = channel(Math.min(1.0f, hue[1] * 0.72f + 0.28f));
+            int blue = channel(Math.min(1.0f, hue[2] * 0.72f + 0.28f));
+            int coreAlpha = channel((float)(Math.min(0.82, 0.48 * flash + 0.22) * fade * pulse));
+            // Bright central ground flash, kept flat against the terrain.
+            double inner = 1.7 + 1.5 * flash;
+            for (int seg = 0; seg < 16; seg++) {
+                double a0 = seg * Math.PI * 2.0 / 16.0;
+                double a1 = (seg + 1) * Math.PI * 2.0 / 16.0;
+                shockVertex(out, pose, cx, gy + 0.24 - cameraY, cz, red, green, blue, coreAlpha);
+                shockVertex(out, pose, cx + Math.cos(a0) * inner, gy + 0.24 - cameraY,
+                    cz + Math.sin(a0) * inner, red, green, blue, coreAlpha);
+                shockVertex(out, pose, cx + Math.cos(a1) * inner, gy + 0.24 - cameraY,
+                    cz + Math.sin(a1) * inner, red, green, blue, coreAlpha);
+            }
+            // Expanding ring and short radial tongues form the mini-explosion.
+            double ringRadius = 2.0 + 12.0 * smoothstep(0.0, 1.1, dt);
+            int ringAlpha = channel((float)(0.42 * fade * (0.35 + 0.65 * flash) * pulse));
+            for (int seg = 0; seg < 20; seg++) {
+                double a0 = seg * Math.PI * 2.0 / 20.0;
+                double a1 = (seg + 1) * Math.PI * 2.0 / 20.0;
+                double r0 = ringRadius, r1 = ringRadius + 1.0 + 1.4 * flash;
+                shockVertex(out, pose, cx + Math.cos(a0) * r0, gy + 0.19 - cameraY,
+                    cz + Math.sin(a0) * r0, red, green, blue, ringAlpha);
+                shockVertex(out, pose, cx + Math.cos(a1) * r0, gy + 0.19 - cameraY,
+                    cz + Math.sin(a1) * r0, red, green, blue, ringAlpha);
+                shockVertex(out, pose, cx + Math.cos(a1) * r1, gy + 0.19 - cameraY,
+                    cz + Math.sin(a1) * r1, red, green, blue, 0);
+                shockVertex(out, pose, cx + Math.cos(a0) * r1, gy + 0.19 - cameraY,
+                    cz + Math.sin(a0) * r1, red, green, blue, 0);
+            }
+            for (int ray = 0; ray < 8; ray++) {
+                double a = ray * Math.PI / 4.0 + spire.index() * 0.37;
+                double len = (4.0 + 7.0 * flash) * fade;
+                double side = 0.35 + 0.35 * flash;
+                double nx = -Math.sin(a) * side, nz = Math.cos(a) * side;
+                double ex = cx + Math.cos(a) * len, ez = cz + Math.sin(a) * len;
+                int alpha = channel((float)(0.55 * flash * fade));
+                shockVertex(out, pose, cx + nx, gy + 0.21 - cameraY, cz + nz, 255, 245, 255, alpha);
+                shockVertex(out, pose, cx - nx, gy + 0.21 - cameraY, cz - nz, red, green, blue, alpha);
+                shockVertex(out, pose, ex, gy + 0.21 - cameraY, ez, red, green, blue, 0);
+                shockVertex(out, pose, ex, gy + 0.21 - cameraY, ez, red, green, blue, 0);
+            }
+        }
+    }
+
+    /**
+     * A soft halo follows each actual 3D shard during flight. It grows slightly
+     * after the break, then dims continuously as the shard approaches its landing.
+     */
+    private static void renderDebrisAuras(VertexConsumer out, PoseStack.Pose pose,
+                                          EventSyncPayload state, double age,
+                                          double cameraX, double cameraY, double cameraZ) {
+        List<CrystalBloomDebris.Piece> pieces = debrisForState(state);
+        double elapsed = age - 22.0;
+        if (elapsed < 0.0 || age >= DEBRIS_VISUAL_END) return;
+        for (CrystalBloomDebris.Piece piece : pieces) {
+            if (elapsed < 0.0 || elapsed >= piece.flightTime()) continue;
+            double t = elapsed;
+            double px = state.targetX() + piece.x() + piece.vx() * t - cameraX;
+            double py = state.targetY() + piece.y() + piece.vy() * t - 11.0 * t * t - cameraY;
+            double pz = state.targetZ() + piece.z() + piece.vz() * t - cameraZ;
+            double dx = px, dy = py, dz = pz;
+            if (dx * dx + dy * dy + dz * dz > 185.0 * 185.0) continue;
+            double progress = Math.max(0.0, Math.min(1.0, t / piece.flightTime()));
+            double fadeIn = smoothstep(0.0, 0.10, progress);
+            double fadeOut = 1.0 - smoothstep(0.48, 1.0, progress);
+            double alpha = fadeIn * fadeOut * 0.42;
+            if (alpha < 0.008) continue;
+            double radius = Math.max(0.7, Math.min(3.2, piece.width() * 0.12))
+                * (0.8 + 0.35 * progress);
+            float[] rgb = familyColor(piece.family());
+            int red = channel(rgb[0]), green = channel(rgb[1]), blue = channel(rgb[2]);
+            int a = channel((float)alpha);
+            // Two crossed, translucent ellipses give the moving shard a 3D aura.
+            for (int plane = 0; plane < 2; plane++) {
+                for (int seg = 0; seg < 8; seg++) {
+                    double a0 = seg * Math.PI * 2.0 / 8.0;
+                    double a1 = (seg + 1) * Math.PI * 2.0 / 8.0;
+                    double x0 = Math.cos(a0) * radius, z0 = Math.sin(a0) * radius;
+                    double x1 = Math.cos(a1) * radius, z1 = Math.sin(a1) * radius;
+                    double y0 = plane == 0 ? 0.0 : Math.sin(a0) * radius * 0.72;
+                    double y1 = plane == 0 ? 0.0 : Math.sin(a1) * radius * 0.72;
+                    if (plane == 1) { x0 *= 0.35; x1 *= 0.35; }
+                    shockVertex(out, pose, px + x0, py + y0, pz + z0, red, green, blue, a);
+                    shockVertex(out, pose, px + x1, py + y1, pz + z1, red, green, blue, a);
+                    shockVertex(out, pose, px, py, pz, 255, 250, 255, channel((float)(alpha * 0.7)));
+                }
+            }
         }
     }
 
