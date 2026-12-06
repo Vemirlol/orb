@@ -56,9 +56,9 @@ public final class CrystalSpireMesh {
                                    double dynamicLean) {
         if (!(height > 0.0) || !(growth > 0.0)) throw new IllegalArgumentException("height and growth must be positive");
 
-        // Match the original's hard crystalline silhouette: twelve broad planar
-        // facets, a small number of axial breaks and a pointed crown. Normals are
-        // quantized to each facet instead of being smoothly wrapped around a cylinder.
+        // Twelve broad, genuinely flat faces reproduce the original mineral-like
+        // crystal. Vertices are duplicated per face so lighting cannot interpolate
+        // across an edge and turn the facets back into a smooth cylinder.
         final int segments = 12;
         final int bodyRings = 3;
         double radius = form.radius() * (0.38 + 0.62 * clamp(growth * 1.15, 0.0, 1.0));
@@ -76,52 +76,56 @@ public final class CrystalSpireMesh {
         V e2 = u.multiply(-sine).add(w.multiply(cosine));
         V apex = new V(form.apexX() * topRadius, height, form.apexZ() * topRadius);
 
-        List<Vertex> vertices = new ArrayList<>(segments * bodyRings + segments + 1);
-        List<Integer> indices = new ArrayList<>(segments * (bodyRings - 1) * 6 + segments * 3);
-        for (int ring = 0; ring < bodyRings; ring++) {
-            double t = ring / (double)(bodyRings - 1);
-            double y = -SINK + (bodyHeight + SINK) * t;
-            double ringRadius = radius + (topRadius - radius) * t;
+        List<Vertex> vertices = new ArrayList<>(segments * (bodyRings * 2 + 1));
+        List<Integer> indices = new ArrayList<>(segments * ((bodyRings - 1) * 6 + 3));
+        for (int face = 0; face < segments; face++) {
+            double angle0 = TAU * face / segments;
+            double angle1 = TAU * (face + 1) / segments;
+            double faceAngle = (angle0 + angle1) * 0.5;
             double slope = (radius - topRadius) / Math.max(1.0, bodyHeight + SINK);
-            for (int i = 0; i < segments; i++) {
-                double angle = TAU * i / segments;
-                double nx = Math.cos(angle), nz = Math.sin(angle);
-                // A subtle deterministic per-facet radius variation avoids a
-                // mechanically perfect column while keeping the source silhouette.
-                double facet = 1.0 + 0.045 * Math.sin(i * 2.399963229728653 + form.rotation() * 3.0);
-                V point = new V(nx * ringRadius * facet, y, nz * ringRadius * facet);
-                double faceAngle = TAU * (i + 0.5) / segments;
-                V normal = new V(Math.cos(faceAngle), slope, Math.sin(faceAngle)).normalized();
-                V world = transform(point, e1, axis, e2);
-                V worldNormal = transform(normal, e1, axis, e2).normalized();
-                vertices.add(new Vertex((float)world.x(), (float)world.y(), (float)world.z(),
-                    (float)worldNormal.x(), (float)worldNormal.y(), (float)worldNormal.z(),
-                    1.0f, 1.0f, 1.0f, 1.0f));
-            }
-        }
-        V worldApex = transform(apex, e1, axis, e2);
-        vertices.add(new Vertex((float)worldApex.x(), (float)worldApex.y(), (float)worldApex.z(),
-            (float)axis.x(), (float)axis.y(), (float)axis.z(), 1.0f, 1.0f, 1.0f, 1.0f));
-        int apexIndex = vertices.size() - 1;
+            V faceNormal = new V(Math.cos(faceAngle), slope, Math.sin(faceAngle)).normalized();
+            int faceBase = vertices.size();
 
-        for (int ring = 0; ring < bodyRings - 1; ring++) {
-            int lower = ring * segments;
-            int upper = (ring + 1) * segments;
-            for (int i = 0; i < segments; i++) {
-                int next = (i + 1) % segments;
-                int b0 = lower + i, b1 = lower + next;
-                int t0 = upper + i, t1 = upper + next;
-                indices.add(b0); indices.add(t1); indices.add(b1);
-                indices.add(b0); indices.add(t0); indices.add(t1);
+            for (int ring = 0; ring < bodyRings; ring++) {
+                double t = ring / (double)(bodyRings - 1);
+                double y = -SINK + (bodyHeight + SINK) * t;
+                double ringRadius = radius + (topRadius - radius) * t;
+                for (int side = 0; side < 2; side++) {
+                    int boundary = side == 0 ? face : (face + 1) % segments;
+                    double angle = side == 0 ? angle0 : angle1;
+                    // Adjacent faces share the same boundary radius, but keep
+                    // separate vertices/normals to preserve a crisp hard edge.
+                    double facet = 1.0 + 0.045 * Math.sin(boundary * 2.399963229728653
+                        + form.rotation() * 3.0);
+                    V point = new V(Math.cos(angle) * ringRadius * facet, y,
+                        Math.sin(angle) * ringRadius * facet);
+                    V world = transform(point, e1, axis, e2);
+                    V worldNormal = transform(faceNormal, e1, axis, e2).normalized();
+                    vertices.add(new Vertex((float)world.x(), (float)world.y(), (float)world.z(),
+                        (float)worldNormal.x(), (float)worldNormal.y(), (float)worldNormal.z(),
+                        1.0f, 1.0f, 1.0f, 1.0f));
+                }
             }
-        }
-        int topRing = (bodyRings - 1) * segments;
-        for (int i = 0; i < segments; i++) {
-            int next = (i + 1) % segments;
-            indices.add(topRing + i);
+
+            for (int ring = 0; ring < bodyRings - 1; ring++) {
+                int lower = faceBase + ring * 2;
+                int upper = faceBase + (ring + 1) * 2;
+                indices.add(lower); indices.add(upper + 1); indices.add(lower + 1);
+                indices.add(lower); indices.add(upper); indices.add(upper + 1);
+            }
+
+            V worldApex = transform(apex, e1, axis, e2);
+            V worldNormal = transform(axis, e1, axis, e2).normalized();
+            int apexIndex = vertices.size();
+            vertices.add(new Vertex((float)worldApex.x(), (float)worldApex.y(), (float)worldApex.z(),
+                (float)worldNormal.x(), (float)worldNormal.y(), (float)worldNormal.z(),
+                1.0f, 1.0f, 1.0f, 1.0f));
+            int topRing = faceBase + (bodyRings - 1) * 2;
+            indices.add(topRing);
             indices.add(apexIndex);
-            indices.add(topRing + next);
+            indices.add(topRing + 1);
         }
+
         int[] indexArray = new int[indices.size()];
         for (int i = 0; i < indexArray.length; i++) indexArray[i] = indices.get(i);
         return new Mesh(vertices, indexArray);
