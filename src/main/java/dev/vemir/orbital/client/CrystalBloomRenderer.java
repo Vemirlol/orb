@@ -271,6 +271,21 @@ public final class CrystalBloomRenderer {
                 red, green, blue, channel((float)(0.54 * strength)));
             poseStack.popPose();
 
+            // Tall, narrow full-bright shafts rise through each crystal. Two crossed
+            // planes keep the beam visible from different camera angles; the existing
+            // radial fog texture softens their edges instead of making hard rectangles.
+            double beamHeight = Math.max(24.0, spire.height() * 0.88);
+            double beamWidth = Math.max(1.4, radius * 0.105);
+            for (int beam = 0; beam < 2; beam++) {
+                poseStack.pushPose();
+                poseStack.translate(dx, groundY + beamHeight * 0.5 - cameraY, dz);
+                poseStack.mulPose(new Quaternionf().rotationY(
+                    (float)(form.heading() + beam * Math.PI * 0.5)));
+                fogQuad(out, poseStack.last(), beamWidth, beamHeight * 0.5, 0.0, false,
+                    red, green, blue, channel((float)(0.48 * strength)));
+                poseStack.popPose();
+            }
+
             double veilHeight = Math.max(12.0, Math.min(48.0, spire.height() * 0.12));
             for (int veil = 0; veil < 2; veil++) {
                 poseStack.pushPose();
@@ -349,9 +364,9 @@ public final class CrystalBloomRenderer {
          * represented by continuous terrain-conforming 3D mesh ribbons, not sprites.
          */
         final double[] speeds = {50.0, 25.0};
-        final double[] widths = {3.6, 2.8};
-        final double[] amplitudes = {0.82, 0.52};
-        final double[] strengths = {1.0, 0.72};
+        final double[] widths = {4.8, 3.7};
+        final double[] amplitudes = {1.0, 0.72};
+        final double[] strengths = {1.28, 0.98};
         final int angularSegments = 192;
         final int radialSegments = 16;
         double cameraRadius = Math.hypot(cameraX - state.targetX(), cameraZ - state.targetZ());
@@ -364,7 +379,9 @@ public final class CrystalBloomRenderer {
             double width = widths[wave];
             if (frontRadius < 0.5 || Math.abs(cameraRadius - frontRadius) > 180.0 + width) continue;
 
-            double sourceFade = Mth.clamp((float)(3.0 / travelTime - 0.375), 0.0f, 1.0f);
+            // Keep the ground ribbons visibly luminous for longer instead of
+            // letting the source inverse-distance envelope collapse almost instantly.
+            double sourceFade = Mth.clamp((float)(4.2 / travelTime - 0.24), 0.0f, 1.0f);
             double envelope = sourceFade * strengths[wave];
             for (int segment = 0; segment < angularSegments; segment++) {
                 double a0 = segment * Math.PI * 2.0 / angularSegments;
@@ -425,8 +442,8 @@ public final class CrystalBloomRenderer {
         double secondaryError = Math.abs(radius - 25.0 * travelTime);
         double railgunBand = 20.0 / (primaryError + 0.35)
             + 5.0 / (secondaryError + 0.35);
-        double railgunGlow = Mth.clamp((float)(railgunBand * 0.20 * envelope), 0.0f, 1.0f);
-        double glow = Math.min(1.0, envelope * (0.12 + 0.42 * crest + 0.12 * Math.abs(wake))
+        double railgunGlow = Mth.clamp((float)(railgunBand * 0.34 * envelope), 0.0f, 1.0f);
+        double glow = Math.min(1.0, envelope * (0.24 + 0.68 * crest + 0.20 * Math.abs(wake))
             + railgunGlow);
         int red = channel((float)(0.62 * glow + 0.28 * glow * crest));
         int green = channel((float)(0.93 * glow + 0.07 * glow * crest));
@@ -630,15 +647,17 @@ public final class CrystalBloomRenderer {
         double fade = 1.0 - smoothstep(31.0, 59.0, age);
         for (CrystalBloomMotes.Mote mote : cachedMotes) {
             double brightness = CrystalBloomMotes.brightness(mote, age);
-            if (brightness < 0.035) continue;
+            if (brightness < 0.022) continue;
             double x = state.targetX() + CrystalBloomMotes.x(mote, age);
             double y = state.targetY() + CrystalBloomMotes.height(mote, age);
             double z = state.targetZ() + CrystalBloomMotes.z(mote, age);
             double dx = x - cameraX, dy = y - cameraY, dz = z - cameraZ;
             if (dx*dx + dy*dy + dz*dz > 155.0*155.0) continue;
-            float intensity = (float)Math.min(1.0, brightness * 2.7);
+            float intensity = (float)Math.min(1.0, brightness * 3.4);
             float[] color = hueColor(mote.hue());
-            for (int i = 0; i < 3; i++) color[i] *= intensity;
+            // Brighter, glass-like shard cores with a pale highlight.
+            for (int i = 0; i < 3; i++)
+                color[i] = Math.min(1.0f, color[i] * intensity * 1.22f + 0.16f * intensity);
             poseStack.pushPose();
             poseStack.translate(dx, dy, dz);
             float ax = (float)(0.25 + mote.randomX());
@@ -646,8 +665,9 @@ public final class CrystalBloomRenderer {
             float az = (float)(0.25 + mote.randomY());
             poseStack.mulPose(new Quaternionf().rotationAxis((float)(age * 1.8 + mote.layer()),
                 new Vector3f(ax, ay, az).normalize()));
-            float scale = (float)(mote.size() * (0.85 + 0.15 * Math.sin(age * 2.0 + mote.randomY() * 20.0)));
-            poseStack.scale(scale, scale * 1.35f, scale);
+            float scale = (float)(mote.size() * (1.05 + 0.22 * Math.sin(age * 2.0 + mote.randomY() * 20.0)));
+            // Turn the tiny octahedra into recognizable elongated crystal splinters.
+            poseStack.scale(scale * 0.78f, scale * (1.75f + 0.55f * (float)mote.randomZ()), scale * 0.78f);
             writeMesh(out, poseStack.last(), mesh, color);
             poseStack.popPose();
         }
@@ -1039,9 +1059,9 @@ public final class CrystalBloomRenderer {
             // The previous core-only term left most side facets dark until the
             // destruction flash, because the outer faces have almost no core value.
             double wakeGlow = (0.78 + 0.22 * smoothstep(0.0, 1.6, elapsed)) * wake;
-            double lit = (0.72 + 1.05 * core * core
-                + verticalPulse * (0.75 + core * 2.0))
-                * wakeGlow * (1.0 + 1.25 * resonance) + burst * 2.0;
+            double lit = (1.02 + 1.35 * core * core
+                + verticalPulse * (0.95 + core * 2.35))
+                * wakeGlow * (1.0 + 1.45 * resonance) + burst * 2.2;
             double pathAbsorb = Math.exp(-Math.max(0.0, height - cy) / Math.max(1.0, height * 2.2) * 0.45);
             double skyReflection = 0.08 + 0.18 * smoothstep(-0.12, 0.6, ny);
             double groundReflection = 0.06 * (1.0 - smoothstep(-0.12, 0.02, ny));
@@ -1053,9 +1073,11 @@ public final class CrystalBloomRenderer {
             float[] color = new float[3];
             for (int channel = 0; channel < 3; channel++) {
                 double env = skyReflection + groundReflection + sunCatch;
-                double crystal = base[channel] * lit * 2.05 * pathAbsorb;
-                double edgeLight = base[channel] * edge * 1.15;
-                color[channel] = (float)Math.min(1.0, (env * 0.55 + crystal + edgeLight) * facet);
+                double crystal = base[channel] * lit * 2.45 * pathAbsorb;
+                double edgeLight = base[channel] * edge * 1.42;
+                double whiteCore = (0.12 + 0.22 * core + 0.18 * verticalPulse) * wakeGlow;
+                color[channel] = (float)Math.min(1.0,
+                    (env * 0.72 + crystal + edgeLight + whiteCore) * facet);
             }
             putTextured(out, pose, a, color, uvRadius, uvMinY, uvMaxY);
             putTextured(out, pose, b, color, uvRadius, uvMinY, uvMaxY);
