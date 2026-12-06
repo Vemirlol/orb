@@ -181,7 +181,7 @@ public final class CrystalBloomRenderer {
             writeCrystalMesh(minecraft, crystalConsumer, poseStack.last(), mesh, form.hue(), elapsed,
                 spire.x(), spire.z(), grownHeight, state.targetX() + spire.x(),
                 state.targetY(), state.targetZ() + spire.z(),
-                camera.x, camera.y, camera.z, Math.min(age, 22.0));
+                camera.x, camera.y, camera.z, elapsed);
             poseStack.popPose();
         }
             renderOrbiters(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
