@@ -75,7 +75,7 @@
     "subtitle": "subtitles.orbital_events.crystal_wake",
     "sounds": [
       {
-        "name": "orbital_events:crystalbloom/wake",
+        "name": "orbital_events:crystalbloom/wake_event",
         "attenuation_distance": 256
       }
     ]
@@ -84,7 +84,7 @@
     "subtitle": "subtitles.orbital_events.crystal_bloom",
     "sounds": [
       {
-        "name": "orbital_events:crystalbloom/bloom",
+        "name": "orbital_events:crystalbloom/bloom_event",
         "attenuation_distance": 256
       }
     ]
@@ -93,7 +93,7 @@
     "subtitle": "subtitles.orbital_events.crystal_resonance",
     "sounds": [
       {
-        "name": "orbital_events:crystalbloom/resonance",
+        "name": "orbital_events:crystalbloom/resonance_event",
         "attenuation_distance": 256
       }
     ]
@@ -102,7 +102,7 @@
     "subtitle": "subtitles.orbital_events.crystal_shatter",
     "sounds": [
       {
-        "name": "orbital_events:crystalbloom/shatter",
+        "name": "orbital_events:crystalbloom/shatter_event",
         "attenuation_distance": 256
       }
     ]
