@@ -83,7 +83,7 @@ public final class CrystalBloomEvent {
         playDueSounds();
         maintainPlayerFloatField(time);
         if (!startImpulseApplied) {
-            pushPlayersFromCenter(2.6, 0.68, PLAYER_FIELD_RADIUS, 0.0);
+            pushPlayersFromCenter(7.0, 0.68, PLAYER_FIELD_RADIUS, 0.0);
             startImpulseApplied = true;
         }
         pushPlayersFromEmergingSpires(time);
