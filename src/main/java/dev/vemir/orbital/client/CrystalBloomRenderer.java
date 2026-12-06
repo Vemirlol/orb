@@ -1416,7 +1416,9 @@ public final class CrystalBloomRenderer {
 
     private static void prepareDebrisOffsets(Minecraft minecraft, EventSyncPayload state) {
         List<CrystalBloomDebris.Piece> pieces = debrisForState(state);
-        int budget = 96;
+        // Ground sampling performs many heightmap reads per shard. Spread it over
+        // the full 70-second charge instead of doing 96 expensive samples in one frame.
+        int budget = 4;
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (REST_OFFSETS.containsKey(piece.id())) continue;
             double offset = CrystalBloomDebris.restOffset(piece, state.targetX(), state.targetY(),
