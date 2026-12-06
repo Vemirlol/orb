@@ -185,7 +185,7 @@ public final class StrikeController {
             roundTargetPoint(targetX), roundTargetPoint(targetY), roundTargetPoint(targetZ), shaderSeed));
         broadcastStart(new Pending(p.level, p.pos, p.type, p.starter,
             targetX, targetY, targetZ, p.playerX, p.playerY, p.playerZ),
-            shaderSeed, planSeed, 60 * 20);
+            shaderSeed, planSeed, 108 * 20);
     }
 
     private static void crater(ServerLevel level, BlockPos center, int radius, int depth, BlockState floor) {
