@@ -13,8 +13,6 @@ import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 import dev.vemir.orbital.client.geometry.CrystalBloomShockwave;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Quaternionf;
-import org.joml.Matrix4f;
-import org.joml.Matrix3f;
 import org.joml.Vector3f;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
