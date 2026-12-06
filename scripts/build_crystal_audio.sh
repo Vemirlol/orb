@@ -33,9 +33,13 @@ ffmpeg -hide_banner -loglevel error -y -i "$ROOT/resonance.ogg" \
   -af "atrim=start=0.2:duration=2.75,asetpts=PTS-STARTPTS,asetrate=44100*1.055,aresample=44100,atempo=0.94787,highpass=f=90,lowpass=f=8500,aecho=0.78:0.7:50|100:0.18|0.08,volume=3.0,afade=t=out:st=1.95:d=0.8" \
   -t 2.75 -c:a libvorbis -q:a 5 "$TMP/punch3.ogg"
 
-ffmpeg -hide_banner -loglevel error -y -i "$ROOT/resonance.ogg" \
-  -af "aloop=loop=7:size=352800,highpass=f=32,lowpass=f=7600,aecho=0.82:0.72:125|250:0.16|0.08,afade=t=out:st=51:d=4" \
-  -t 55 -c:a libvorbis -q:a 5 "$TMP/resonance.ogg"
+ffmpeg -hide_banner -loglevel error -y \
+  -i "$ROOT/resonance.ogg" -i "$ROOT/resonance.ogg" \
+  -i "$ROOT/resonance.ogg" -i "$ROOT/resonance.ogg" \
+  -i "$ROOT/resonance.ogg" -i "$ROOT/resonance.ogg" \
+  -i "$ROOT/resonance.ogg" -i "$ROOT/resonance.ogg" \
+  -filter_complex "[0:a][1:a]acrossfade=d=1.1:c1=tri:c2=tri[x1];[x1][2:a]acrossfade=d=1.1:c1=tri:c2=tri[x2];[x2][3:a]acrossfade=d=1.1:c1=tri:c2=tri[x3];[x3][4:a]acrossfade=d=1.1:c1=tri:c2=tri[x4];[x4][5:a]acrossfade=d=1.1:c1=tri:c2=tri[x5];[x5][6:a]acrossfade=d=1.1:c1=tri:c2=tri[x6];[x6][7:a]acrossfade=d=1.1:c1=tri:c2=tri[x7];[x7]highpass=f=32,lowpass=f=7600,aecho=0.82:0.72:125|250:0.16|0.08,afade=t=out:st=51:d=4[bed]" \
+  -map "[bed]" -t 55 -c:a libvorbis -q:a 5 "$TMP/resonance.ogg"
 
 # One final, weightier shatter. No additional tinkle/after cues follow it.
 ffmpeg -hide_banner -loglevel error -y -i "$ROOT/shatter.ogg" \
