@@ -143,7 +143,7 @@ public final class CrystalBloomRenderer {
                 MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(bufferBuilder);
         RenderType crystalRenderType = NeoForgeRenderTypes.getTranslucentParticlesTarget(CRYSTAL_TEXTURE);
         VertexConsumer crystalConsumer = buffers.getBuffer(crystalRenderType);
-        double effectAge = age >= 40.0 ? age - 18.0 : age;
+        double effectAge = age - 18.0;
         if (age < 40.0) {
         for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
             double elapsed = age - spire.startsAt();
@@ -859,8 +859,9 @@ public final class CrystalBloomRenderer {
                     + 2.0 * piece.width() * Math.sqrt(Math.max(0.0, 1.0 - axisY * axisY)));
                 double wedge = Math.min(0.5 + 0.003 * Math.pow(piece.length() + piece.width(), 2.0),
                     0.4 * halfExtent / Math.max(Math.abs(velocityY), 0.3));
+                double impactDuration = Math.max(0.15, piece.restTime() - piece.flightTime());
                 double impactU = Math.max(0.0, Math.min(1.0,
-                    (elapsed - piece.flightTime()) / 0.15));
+                    (elapsed - piece.flightTime()) / impactDuration));
                 double driven = wedge * (1.0 - Math.pow(1.0 - impactU, 3.0));
                 px += velocityX * driven;
                 py += velocityY * driven;
