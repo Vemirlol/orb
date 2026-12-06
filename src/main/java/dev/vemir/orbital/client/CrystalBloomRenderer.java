@@ -123,7 +123,9 @@ public final class CrystalBloomRenderer {
         // is now built from a rotation-only view matrix and world-space camera
         // position. If shader compilation or framebuffer setup fails, the pass
         // returns false and the 3D mesh renderer below remains available as fallback.
-        if (CrystalBloomPostShader.render(event, minecraft, state, age)) return;
+        // Keep world-space meshes active even when the post pass succeeds: it only
+        // composites scene refraction and does not draw the solid spires or debris.
+        CrystalBloomPostShader.render(event, minecraft, state, age);
 
         // Spread terrain-footprint calculations across the growth phase. Doing
         // every fragment's ground survey on the first burst frame stalls rendering.
