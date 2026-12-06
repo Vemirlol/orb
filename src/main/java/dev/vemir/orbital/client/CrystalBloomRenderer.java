@@ -33,11 +33,9 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 
 /**
- * Client-side geometry renderer for Crystal Bloom.
- *
- * The active path submits textured 3D meshes and translucent fog through vanilla
- * RenderTypes. The original WGSL ray-marched post pass is intentionally not invoked:
- * its direct framebuffer/OpenGL management is not safe across shader-pack pipelines.
+ * Client-side Crystal Bloom renderer. It prefers the original ray-marched WGSL pass;
+ * the vanilla 3D mesh path is a fallback for render pipelines where the post pass
+ * cannot safely access the world's colour/depth targets.
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
@@ -126,6 +124,10 @@ public final class CrystalBloomRenderer {
         // position. If shader compilation or framebuffer setup fails, the pass
         // returns false and the 3D mesh renderer below remains available as fallback.
         if (CrystalBloomPostShader.render(event, minecraft, state, age)) return;
+
+        // Spread terrain-footprint calculations across the growth phase. Doing
+        // every fragment's ground survey on the first burst frame stalls rendering.
+        prepareDebrisOffsets(minecraft, state);
 
         // Fallback geometry is rendered through vanilla RenderTypes with explicit
         // camera-relative world vertices. The active level shader applies rotation.
@@ -243,66 +245,14 @@ public final class CrystalBloomRenderer {
             int green = channel(hue[1] * 0.88f);
             int blue = channel(Math.min(1.0f, hue[2] * 1.08f));
 
-            double radius = Math.max(5.5, Math.min(25.0, form.radius() * 1.15));
-            int groundAlpha = channel((float)(0.88 * strength));
-            int upperAlpha = channel((float)(0.72 * strength));
-            int veilAlpha = channel((float)(0.58 * strength));
-
+            // Only a low pool remains around the foot. The travelling light is
+            // rendered inside the crystal mesh itself, not as a full-height shaft.
+            double radius = Math.max(4.0, Math.min(18.0, form.radius() * 0.82));
+            int groundAlpha = channel((float)(0.34 * strength));
             poseStack.pushPose();
-            poseStack.translate(dx, groundY + 0.22 - cameraY, dz);
+            poseStack.translate(dx, groundY + 0.18 - cameraY, dz);
             fogQuad(out, poseStack.last(), radius, radius, 0.0, true,
                 red, green, blue, groundAlpha);
-            poseStack.popPose();
-
-            poseStack.pushPose();
-            poseStack.translate(dx, groundY + 0.78 - cameraY, dz);
-            poseStack.mulPose(new Quaternionf().rotationY((float)(form.heading() + 0.7)));
-            fogQuad(out, poseStack.last(), radius * 0.72, radius * 0.72, 0.0, true,
-                red, green, blue, upperAlpha);
-            poseStack.popPose();
-
-            // A soft, full-bright halo partway up the growing spire gives the
-            // crystal a visible light pool before the late resonance/destruction.
-            poseStack.pushPose();
-            poseStack.translate(dx, groundY + Math.min(24.0, spire.height() * 0.28) - cameraY, dz);
-            fogQuad(out, poseStack.last(), radius * 0.62, radius * 0.62, 0.0, true,
-                red, green, blue, channel((float)(0.54 * strength)));
-            poseStack.popPose();
-
-            // Tall, narrow full-bright shafts rise through each crystal. Two crossed
-            // planes keep the beam visible from different camera angles; the existing
-            // radial fog texture softens their edges instead of making hard rectangles.
-            double beamHeight = Math.max(24.0, spire.height() * 0.88);
-            double beamWidth = Math.max(1.4, radius * 0.105);
-            for (int beam = 0; beam < 2; beam++) {
-                poseStack.pushPose();
-                poseStack.translate(dx, groundY + beamHeight * 0.5 - cameraY, dz);
-                poseStack.mulPose(new Quaternionf().rotationY(
-                    (float)(form.heading() + beam * Math.PI * 0.5)));
-                fogQuad(out, poseStack.last(), beamWidth, beamHeight * 0.5, 0.0, false,
-                    red, green, blue, channel((float)(0.48 * strength)));
-                poseStack.popPose();
-            }
-
-            double veilHeight = Math.max(12.0, Math.min(48.0, spire.height() * 0.12));
-            for (int veil = 0; veil < 2; veil++) {
-                poseStack.pushPose();
-                poseStack.translate(dx, groundY + 0.3 - cameraY, dz);
-                poseStack.mulPose(new Quaternionf().rotationY(
-                    (float)(form.heading() + veil * Math.PI * 0.5)));
-                fogQuad(out, poseStack.last(), radius * 0.58, veilHeight, 0.0, false,
-                    red, green, blue, veilAlpha);
-                poseStack.popPose();
-            }
-
-            // A camera-facing luminous veil makes the crystal aura readable
-            // from every viewing direction instead of relying on two random planes.
-            poseStack.pushPose();
-            poseStack.translate(dx, groundY + 0.45 - cameraY, dz);
-            float cameraFacing = (float)Math.atan2(cameraX - worldX, cameraZ - worldZ);
-            poseStack.mulPose(new Quaternionf().rotationY(cameraFacing));
-            fogQuad(out, poseStack.last(), radius * 0.82, veilHeight * 1.55, 0.0, false,
-                red, green, blue, channel((float)(0.76 * strength)));
             poseStack.popPose();
         }
     }
@@ -877,9 +827,10 @@ public final class CrystalBloomRenderer {
                     + 2.0 * piece.width() * Math.sqrt(Math.max(0.0, 1.0 - axisY * axisY)));
                 double wedge = Math.min(0.5 + 0.003 * Math.pow(piece.length() + piece.width(), 2.0),
                     0.4 * halfExtent / Math.max(Math.abs(velocityY), 0.3));
-                double impactDuration = Math.max(0.15, piece.restTime() - piece.flightTime());
+                // Match the original shader's fixed CB_IMPACT = 0.15 seconds.
+                // Spreading this over restTime-flightTime made pieces crawl and snap.
                 double impactU = Math.max(0.0, Math.min(1.0,
-                    (elapsed - piece.flightTime()) / impactDuration));
+                    (elapsed - piece.flightTime()) / 0.15));
                 double driven = wedge * (1.0 - Math.pow(1.0 - impactU, 3.0));
                 px += velocityX * driven;
                 py += velocityY * driven;
@@ -896,6 +847,18 @@ public final class CrystalBloomRenderer {
             poseStack.scale((float)scale, (float)scale, (float)scale);
             writeMesh(consumer, poseStack.last(), piece.mesh(), familyColor(piece.family()));
             poseStack.popPose();
+        }
+    }
+
+    private static void prepareDebrisOffsets(Minecraft minecraft, EventSyncPayload state) {
+        List<CrystalBloomDebris.Piece> pieces = debrisForState(state);
+        int budget = 2;
+        for (CrystalBloomDebris.Piece piece : pieces) {
+            if (REST_OFFSETS.containsKey(piece.id())) continue;
+            double offset = CrystalBloomDebris.restOffset(piece, state.targetX(), state.targetY(),
+                state.targetZ(), (x, z) -> landedGroundY(minecraft, state, piece, x, z));
+            REST_OFFSETS.putIfAbsent(piece.id(), offset);
+            if (--budget == 0) break;
         }
     }
 
@@ -1046,20 +1009,15 @@ public final class CrystalBloomRenderer {
             double cy = (a.y() + b.y() + d.y()) / 3.0;
             double cz = (a.z() + b.z() + d.z()) / 3.0;
             double core = Math.exp(-Math.hypot(cx, cz) / Math.max(1.0, crystalRadius));
-            // A narrow luminous front climbs from the crystal foot to its tip.
-            double riseProgress = clamp01((elapsed - 0.12) / 2.65);
-            double riseCenter = -40.0 + (height + 40.0) * riseProgress;
-            double riseWidth = Math.max(2.8, height * 0.055);
-            double risingBand = Math.exp(-Math.pow((cy - riseCenter) / riseWidth, 2.0))
-                * (1.0 - smoothstep(0.82, 1.0, riseProgress));
-            double verticalPulse = risingBand * (0.35 + 1.25 * resonance);
-            // Keep the crystal visibly self-emissive throughout its growth.
-            // The previous core-only term left most side facets dark until the
-            // destruction flash, because the outer faces have almost no core value.
-            double wakeGlow = (0.78 + 0.22 * smoothstep(0.0, 1.6, elapsed)) * wake;
-            double lit = (1.02 + 1.35 * core * core
-                + verticalPulse * (0.95 + core * 2.35))
-                * wakeGlow * (1.0 + 1.45 * resonance) + burst * 2.2;
+            // Original Crystal Bloom pulse: a narrow band travels upward through
+            // the crystal, accelerating during resonance (CB_RES = 14 s).
+            double verticalPulse = Math.pow(0.5 + 0.5
+                * Math.sin(cy * 0.045 - pulsePhase * Math.PI * 2.0), 10.0)
+                * resonance * 3.0;
+            double wakeGlow = (0.3 + 0.7 * smoothstep(0.0, 1.6, elapsed)) * wake;
+            double lit = (0.12 + 0.9 * core * core
+                + verticalPulse * (0.3 + core))
+                * wakeGlow * (1.0 + 1.5 * resonance) + burst * 2.0;
             double pathAbsorb = Math.exp(-Math.max(0.0, height - cy) / Math.max(1.0, height * 2.2) * 0.45);
             double skyReflection = 0.08 + 0.18 * smoothstep(-0.12, 0.6, ny);
             double groundReflection = 0.06 * (1.0 - smoothstep(-0.12, 0.02, ny));
@@ -1071,7 +1029,7 @@ public final class CrystalBloomRenderer {
             float[] color = new float[3];
             for (int channel = 0; channel < 3; channel++) {
                 double env = skyReflection + groundReflection + sunCatch;
-                double crystal = base[channel] * lit * 2.45 * pathAbsorb;
+                double crystal = base[channel] * lit * 1.6 * pathAbsorb;
                 double edgeLight = base[channel] * edge * 1.42;
                 double whiteCore = (0.12 + 0.22 * core + 0.18 * verticalPulse) * wakeGlow;
                 color[channel] = (float)Math.min(1.0,
