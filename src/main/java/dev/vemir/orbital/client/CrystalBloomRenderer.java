@@ -291,6 +291,8 @@ public final class CrystalBloomRenderer {
         double resonance = smoothstep(14.0, 21.8, shaderAge);
         double breath = smoothstep(21.68, 21.96, shaderAge);
         double reach = 190.0 * smoothstep(0.0, 3.6, shaderAge);
+        double cameraRadius = Math.hypot(cameraX - state.targetX(), cameraZ - state.targetZ());
+        if (cameraRadius > reach + 90.0) return;
         double throb = 0.70 + 0.30 * Math.sin(shaderAge * 2.2)
             + 0.75 * resonance * Math.pow(0.5 + 0.5 * Math.sin(shaderAge * 3.1), 5.0);
         double fade = (1.0 - breath) * (0.35 + 0.65 * smoothstep(7.6, 14.0, shaderAge));
@@ -725,6 +727,8 @@ public final class CrystalBloomRenderer {
                                            PoseStack.Pose pose, EventSyncPayload state, double age,
                                            double cameraX, double cameraY, double cameraZ) {
         if (age < 22.1 || age >= 31.0) return;
+        double cameraRadius = Math.hypot(cameraX - state.targetX(), cameraZ - state.targetZ());
+        if (cameraRadius > 150.0) return;
         double after = 1.0 - smoothstep(28.0, 31.0, age);
         int rings = 18;
         int segments = 48;
@@ -878,6 +882,8 @@ public final class CrystalBloomRenderer {
                 if (halfWidth < 0.08) continue;
                 double cx = state.targetX() + Math.cos(heading) * r;
                 double cz = state.targetZ() + Math.sin(heading) * r;
+                double cameraDx = cx - cameraX, cameraDz = cz - cameraZ;
+                if (cameraDx * cameraDx + cameraDz * cameraDz > 190.0 * 190.0) continue;
                 double nx = -Math.sin(heading), nz = Math.cos(heading);
                 double rNext = Math.min(length, r + 2.0);
                 double headingNext = CrystalBloomGeometry.fissureAngle(fissure, rNext, state.shaderSeed());
