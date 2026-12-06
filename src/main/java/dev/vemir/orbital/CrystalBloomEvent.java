@@ -217,10 +217,17 @@ public final class CrystalBloomEvent {
                 // Send every cue explicitly to this player's connection. Global
                 // cues are placed at the listener so distance attenuation cannot mute
                 // them; the six crystal punches retain their world-space positions.
-                ClientboundSoundPacket packet = new ClientboundSoundPacket(
-                    BuiltInRegistries.SOUND_EVENT.wrapAsHolder(cue.sound.get()),
-                    cue.source, sx, sy, sz, cue.volume, cue.pitch, level.random.nextLong());
-                player.connection.send(packet);
+                if (!cue.positional) {
+                    // Global cues are listener-local. Use the server player's notify
+                    // path instead of a manually positioned packet so the client
+                    // receives the sound at its own ear position in every dimension.
+                    player.playNotifySound(cue.sound.get(), cue.source, cue.volume, cue.pitch);
+                } else {
+                    ClientboundSoundPacket packet = new ClientboundSoundPacket(
+                        BuiltInRegistries.SOUND_EVENT.wrapAsHolder(cue.sound.get()),
+                        cue.source, sx, sy, sz, cue.volume, cue.pitch, level.random.nextLong());
+                    player.connection.send(packet);
+                }
                 cue.played.add(id);
             }
         }
