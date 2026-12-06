@@ -912,7 +912,7 @@ public final class CrystalBloomEvent {
         double radius = Math.hypot(dx, dz);
         double landingTime = DETONATION + piece.restTime();
         if (radius > BLAST_RADIUS * 1.07 + 1.0
-            || 22.1 + radius / 70.0 + 0.06 > landingTime) return ground;
+            || 40.1 + radius / 70.0 + 0.06 > landingTime) return ground;
 
         int floorY = bedrockTop();
         int bottom = groundY() - floorY;
