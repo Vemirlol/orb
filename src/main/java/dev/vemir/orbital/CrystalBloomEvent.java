@@ -137,7 +137,10 @@ public final class CrystalBloomEvent {
      */
     private void maintainPlayerFloatField(double time) {
         for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(targetX, targetY, targetZ) > PLAYER_FIELD_RADIUS * PLAYER_FIELD_RADIUS) continue;
+            double dx = player.getX() - targetX;
+            double dz = player.getZ() - targetZ;
+            if (dx * dx + dz * dz > PLAYER_FIELD_RADIUS * PLAYER_FIELD_RADIUS
+                || Math.abs(player.getY() - targetY) > 180.0) continue;
             if (time < PLAYER_FLOAT_END) {
                 player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 30, 0,
                     false, false, true));
