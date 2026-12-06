@@ -306,11 +306,13 @@ public final class CrystalBloomRenderer {
 
             float[] hue = hueColor(form.hue() + age * 0.012);
             double strength = smoothstep(0.25, 1.6, elapsed) * eventFade;
-            // Gentle layered flicker: keep the aura steady overall, with a small living shimmer.
-            double flickerSlow = Math.sin(age * 3.1 + spire.index() * 1.73);
-            double flickerFast = Math.sin(age * 8.7 + spire.index() * 2.41);
-            double pulse = 0.91 + 0.055 * flickerSlow + 0.025 * flickerFast;
-            pulse = Mth.clamp((float)pulse, 0.82f, 1.0f);
+            // Match the original Crystal Bloom shader's aura pulse:
+            // a clearly visible 22% oscillation, individually phase-shifted per spire.
+            // Use the shader's event-relative clock (the post pass starts at age 48s).
+            double shaderTime = age - 48.0;
+            double pulse = 0.78 + 0.22 * Math.sin(
+                shaderTime * (2.0 + spire.index() * 0.07) + spire.index() * 1.7);
+            pulse = Mth.clamp((float)pulse, 0.56f, 1.0f);
             int alpha = channel((float)((0.12 + 0.10 * resonance) * strength * pulse));
             if (alpha < 2) continue;
 
