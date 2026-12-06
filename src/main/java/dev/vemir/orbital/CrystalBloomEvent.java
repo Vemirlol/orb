@@ -15,7 +15,6 @@ import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -218,9 +217,12 @@ public final class CrystalBloomEvent {
                 double sx = cue.positional ? cue.x : player.getX();
                 double sy = cue.positional ? cue.y : player.getY() + 1.6;
                 double sz = cue.positional ? cue.z : player.getZ();
-                PacketDistributor.sendToPlayer(player, new dev.vemir.orbital.network.CrystalBloomSoundPayload(
-                    BuiltInRegistries.SOUND_EVENT.getKey(cue.sound.get()),
-                    sx, sy, sz, cue.volume, cue.pitch, cue.positional));
+                // Use Minecraft's native sound packet rather than a custom mod payload.
+                // This is the same playback path used by vanilla world sounds and is
+                // delivered directly to the player who owns this scheduled cue.
+                player.connection.send(new ClientboundSoundPacket(
+                    BuiltInRegistries.SOUND_EVENT.wrapAsHolder(cue.sound.get()),
+                    cue.source, sx, sy, sz, cue.volume, cue.pitch, level.random.nextLong()));
                 cue.played.add(id);
             }
         }
