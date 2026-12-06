@@ -209,6 +209,10 @@ public final class CrystalBloomRenderer {
         renderCrystalFog(minecraft, poseStack, fogConsumer, state, age,
             camera.x, camera.y, camera.z);
         renderCrystalAura(poseStack, fogConsumer, state, age, camera.x, camera.y, camera.z);
+        renderPreBurstGroundLight(minecraft, fogConsumer, poseStack.last(), state, effectAge,
+            camera.x, camera.y, camera.z);
+        renderPrismBeams(fogConsumer, poseStack.last(), state, effectAge,
+            camera.x, camera.y, camera.z);
         renderShockDome(fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
         renderShockwave(minecraft, fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
         renderFissures(minecraft, fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
@@ -257,11 +261,12 @@ public final class CrystalBloomRenderer {
 
             // Only a low pool remains around the foot. The travelling light is
             // rendered inside the crystal mesh itself, not as a full-height shaft.
-            double radius = Math.max(4.0, Math.min(18.0, form.radius() * 0.82));
-            // Two soft radial pools make the crystal visibly illuminate the terrain
-            // at its actual emergence point. They stay flat on the sampled ground surface.
-            int groundAlpha = channel((float)(0.46 * strength));
-            int coreAlpha = channel((float)(0.34 * strength));
+            double charge = smoothstep(14.0, 21.8, age - 48.0);
+            double groundPulse = 0.72 + 0.28 * Math.sin(age * 3.4 + spire.index() * 1.9);
+            double radius = Math.max(12.0, Math.min(34.0, form.radius() * 1.75));
+            // Broad, layered pools are deliberately stronger than the old barely visible foot glow.
+            int groundAlpha = channel((float)((0.58 + 0.24 * charge) * strength * groundPulse));
+            int coreAlpha = channel((float)((0.48 + 0.20 * charge) * strength * groundPulse));
             poseStack.pushPose();
             poseStack.translate(dx, groundY + 0.18 - cameraY, dz);
             fogQuad(out, poseStack.last(), radius, radius, 0.0, true,
@@ -270,6 +275,195 @@ public final class CrystalBloomRenderer {
             fogQuad(out, poseStack.last(), radius * 0.52, radius * 0.52, 0.0, true,
                 Math.min(255, red + 28), Math.min(255, green + 28), Math.min(255, blue + 28), coreAlpha);
             poseStack.popPose();
+        }
+    }
+
+    /**
+     * Pre-detonation ground illumination from the original shader: a widening
+     * coloured wake, nine wandering fissure lines and a low luminous haze.
+     * This is intentionally before age 22 on the shader clock, not part of the blast.
+     */
+    private static void renderPreBurstGroundLight(Minecraft minecraft, VertexConsumer out,
+                                                   PoseStack.Pose pose, EventSyncPayload state,
+                                                   double shaderAge, double cameraX, double cameraY,
+                                                   double cameraZ) {
+        if (shaderAge < 7.6 || shaderAge >= 22.0) return;
+        double resonance = smoothstep(14.0, 21.8, shaderAge);
+        double breath = smoothstep(21.68, 21.96, shaderAge);
+        double reach = 190.0 * smoothstep(0.0, 3.6, shaderAge);
+        double throb = 0.70 + 0.30 * Math.sin(shaderAge * 2.2)
+            + 0.75 * resonance * Math.pow(0.5 + 0.5 * Math.sin(shaderAge * 3.1), 5.0);
+        double fade = (1.0 - breath) * (0.35 + 0.65 * smoothstep(7.6, 14.0, shaderAge));
+        if (fade <= 0.005) return;
+
+        // Broad low haze: overlapping rings fade out instead of forming a hard disc.
+        final int rings = 18;
+        final int segments = 128;
+        for (int ring = 0; ring < rings; ring++) {
+            double r0 = reach * ring / rings;
+            double r1 = reach * (ring + 1) / rings;
+            double mid = (r0 + r1) * 0.5;
+            double radial = Math.exp(-mid / 88.0) * (0.55 + 0.45 * Math.sin(mid * 0.075 - shaderAge * 1.7));
+            double alphaValue = Math.min(0.34, (0.10 + 0.20 * resonance) * radial * fade * throb);
+            if (alphaValue < 0.003) continue;
+            for (int segment = 0; segment < segments; segment++) {
+                double a0 = segment * Math.PI * 2.0 / segments;
+                double a1 = (segment + 1) * Math.PI * 2.0 / segments;
+                double[][] v = {
+                    {Math.cos(a0) * r0, Math.sin(a0) * r0},
+                    {Math.cos(a1) * r0, Math.sin(a1) * r0},
+                    {Math.cos(a1) * r1, Math.sin(a1) * r1},
+                    {Math.cos(a0) * r1, Math.sin(a0) * r1}
+                };
+                float[] rgb = hueColor((a0 + a1) / (Math.PI * 4.0) + mid * 0.0015 + shaderAge * 0.012);
+                int cr = channel(rgb[0] * (0.55 + 0.45 * resonance));
+                int cg = channel(rgb[1] * (0.55 + 0.45 * resonance));
+                int cb = channel(rgb[2] * (0.55 + 0.45 * resonance));
+                for (double[] p : v) {
+                    double wx = state.targetX() + p[0];
+                    double wz = state.targetZ() + p[1];
+                    int gy = shockGroundY(minecraft, wx, wz, state.targetY());
+                    fogVertex(out, pose, wx - cameraX, gy + 0.16 - cameraY, wz - cameraZ,
+                        0.5f, 0.5f, cr, cg, cb, channel((float)alphaValue),
+                        0.0f, 1.0f, 0.0f);
+                }
+            }
+        }
+
+        // Nine source-shaped veins creep out from the centre and pulse brighter as resonance builds.
+        for (int fissure = 0; fissure < CrystalBloomGeometry.CRACK_COUNT; fissure++) {
+            CrystalBloomGeometry.Fissure crack = CrystalBloomGeometry.fissure(fissure, state.shaderSeed());
+            double end = Math.min(crack.length(), reach);
+            for (double radius = 5.0; radius < end; radius += 3.0) {
+                double heading = CrystalBloomGeometry.fissureAngle(fissure, radius, state.shaderSeed());
+                double nextRadius = Math.min(end, radius + 3.0);
+                double nextHeading = CrystalBloomGeometry.fissureAngle(fissure, nextRadius, state.shaderSeed());
+                double halfWidth = (0.48 + 0.58 * resonance)
+                    * (0.72 + 0.28 * Math.sin(radius * 0.17 + shaderAge * 3.0 + fissure));
+                double nx0 = -Math.sin(heading), nz0 = Math.cos(heading);
+                double nx1 = -Math.sin(nextHeading), nz1 = Math.cos(nextHeading);
+                double x0 = state.targetX() + Math.cos(heading) * radius;
+                double z0 = state.targetZ() + Math.sin(heading) * radius;
+                double x1 = state.targetX() + Math.cos(nextHeading) * nextRadius;
+                double z1 = state.targetZ() + Math.sin(nextHeading) * nextRadius;
+                float[] rgb = spectrum((float)(heading / (Math.PI * 2.0) + 0.3));
+                double flicker = 0.55 + 0.45 * Math.pow(0.5 + 0.5 *
+                    Math.sin(shaderAge * (4.0 + fissure * 0.13) - radius * 0.035), 3.0);
+                double vein = (0.20 + 0.55 * resonance) * fade * flicker;
+                int cr = channel((float)(rgb[0] * vein));
+                int cg = channel((float)(rgb[1] * vein));
+                int cb = channel((float)(rgb[2] * vein));
+                double[][] v = {
+                    {x0 - nx0 * halfWidth, z0 - nz0 * halfWidth},
+                    {x0 + nx0 * halfWidth, z0 + nz0 * halfWidth},
+                    {x1 + nx1 * halfWidth, z1 + nz1 * halfWidth},
+                    {x1 - nx1 * halfWidth, z1 - nz1 * halfWidth}
+                };
+                for (double[] p : v) {
+                    int gy = shockGroundY(minecraft, p[0], p[1], state.targetY());
+                    fogVertex(out, pose, p[0] - cameraX, gy + 0.22 - cameraY, p[1] - cameraZ,
+                        0.5f, 0.5f, cr, cg, cb, channel((float)Math.min(0.85, vein)),
+                        0.0f, 1.0f, 0.0f);
+                }
+            }
+        }
+    }
+
+    /**
+     * Two crossed, prismatic shafts leave every crystal tip and sweep slowly in
+     * the crystal's own frame. They fade with distance and strobe with resonance.
+     */
+    private static void renderPrismBeams(VertexConsumer out, PoseStack.Pose pose,
+                                          EventSyncPayload state, double shaderAge,
+                                          double cameraX, double cameraY, double cameraZ) {
+        if (shaderAge < 9.6 || shaderAge >= 22.0) return;
+        double resonance = smoothstep(14.0, 21.8, shaderAge);
+        double beamStrength = smoothstep(9.6, 17.0, shaderAge)
+            * (0.30 + 0.70 * resonance) * (1.0 - smoothstep(21.68, 21.98, shaderAge));
+        if (beamStrength < 0.008) return;
+
+        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
+            double elapsed = shaderAge + 48.0 - spire.startsAt();
+            if (elapsed <= 0.0) continue;
+            CrystalBloomGeometry.Growth growth =
+                CrystalBloomGeometry.growth(spire.index(), elapsed, spire.height());
+            double height = spire.height() * growth.heightFraction();
+            if (height < 2.0) continue;
+            CrystalBloomGeometry.SpireForm form =
+                CrystalBloomGeometry.form(spire.index(), state.shaderSeed());
+            double lean = form.lean();
+            double ax = Math.sin(lean) * Math.cos(form.heading());
+            double ay = Math.cos(lean);
+            double az = Math.sin(lean) * Math.sin(form.heading());
+            double tipX = state.targetX() + spire.x() + ax * height;
+            double tipY = state.targetY() + ay * height;
+            double tipZ = state.targetZ() + spire.z() + az * height;
+            double ux = Math.cos(form.heading() + Math.PI * 0.5);
+            double uz = Math.sin(form.heading() + Math.PI * 0.5);
+            double ex = ux * Math.cos(form.rotation()) - uz * Math.sin(form.rotation());
+            double ez = ux * Math.sin(form.rotation()) + uz * Math.cos(form.rotation());
+            double e2x = ay * ez;
+            double e2y = az * ex - ax * ez;
+            double e2z = -ay * ex;
+            double e2Length = Math.sqrt(e2x * e2x + e2y * e2y + e2z * e2z);
+            if (e2Length < 1.0e-5) continue;
+            e2x /= e2Length; e2y /= e2Length; e2z /= e2Length;
+            float[] rgb = hueColor(form.hue() + shaderAge * 0.018);
+            for (int beam = 0; beam < 2; beam++) {
+                double seed = CrystalBloomGeometry.terrainRandom(spire.index(), state.shaderSeed(), 701 + beam * 3);
+                double seed2 = CrystalBloomGeometry.terrainRandom(spire.index(), state.shaderSeed(), 702 + beam * 3);
+                double seed3 = CrystalBloomGeometry.terrainRandom(spire.index(), state.shaderSeed(), 703 + beam * 3);
+                double phi = seed * Math.PI * 2.0 + shaderAge * (0.04 + 0.06 * seed2) * (beam == 0 ? -1.0 : 1.0);
+                double tilt = 0.30 + 0.55 * seed3;
+                double radialX = ex * Math.cos(phi) + e2x * Math.sin(phi);
+                double radialY = e2y * Math.sin(phi);
+                double radialZ = ez * Math.cos(phi) + e2z * Math.sin(phi);
+                double dx = ax * Math.cos(tilt) + radialX * Math.sin(tilt);
+                double dy = ay * Math.cos(tilt) + radialY * Math.sin(tilt) + 0.25;
+                double dz = az * Math.cos(tilt) + radialZ * Math.sin(tilt);
+                double dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                dx /= dl; dy /= dl; dz /= dl;
+                double length = 145.0;
+                double pulse = 0.55 + 0.45 * Math.pow(0.5 + 0.5 *
+                    Math.sin(shaderAge * 3.2 - length * 0.008 + seed2 * 6.0), 3.0);
+                double fall = Math.exp(-length / 240.0) * (0.65 + 0.35 * seed2);
+                double strength = beamStrength * pulse * fall;
+                double sx = -dz, sz = dx;
+                double sl = Math.sqrt(sx * sx + sz * sz);
+                if (sl < 1.0e-5) { sx = 1.0; sz = 0.0; sl = 1.0; }
+                sx /= sl; sz /= sl;
+                double tx = dy * sz - dz * 0.0;
+                double ty = dz * sx - dx * sz;
+                double tz = dx * 0.0 - dy * sx;
+                double tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+                if (tl < 1.0e-5) { tx = 0.0; ty = 1.0; tz = 0.0; tl = 1.0; }
+                tx /= tl; ty /= tl; tz /= tl;
+                for (int segment = 0; segment < 8; segment++) {
+                    double t0 = segment / 8.0;
+                    double t1 = (segment + 1) / 8.0;
+                    double d0 = length * t0, d1 = length * t1;
+                    double w0 = 0.42 + d0 * 0.018, w1 = 0.42 + d1 * 0.018;
+                    double alpha = Math.min(0.34, strength * (0.27 + 0.20 * resonance)
+                        * Math.exp(-d0 / 330.0));
+                    for (int plane = 0; plane < 2; plane++) {
+                        double px = plane == 0 ? sx : tx;
+                        double py = plane == 0 ? 0.0 : ty;
+                        double pz = plane == 0 ? sz : tz;
+                        double[][] v = {
+                            {tipX + dx*d0 - px*w0, tipY + dy*d0 - py*w0, tipZ + dz*d0 - pz*w0},
+                            {tipX + dx*d0 + px*w0, tipY + dy*d0 + py*w0, tipZ + dz*d0 + pz*w0},
+                            {tipX + dx*d1 + px*w1, tipY + dy*d1 + py*w1, tipZ + dz*d1 + pz*w1},
+                            {tipX + dx*d1 - px*w1, tipY + dy*d1 - py*w1, tipZ + dz*d1 - pz*w1}
+                        };
+                        for (double[] p : v) {
+                            fogVertex(out, pose, p[0] - cameraX, p[1] - cameraY, p[2] - cameraZ,
+                                0.5f, 0.5f, channel(rgb[0] * 1.0f), channel(rgb[1] * 1.0f),
+                                channel(rgb[2] * 1.0f), channel((float)alpha),
+                                (float)-dx, (float)-dy, (float)-dz);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -310,10 +504,16 @@ public final class CrystalBloomRenderer {
             // a clearly visible 22% oscillation, individually phase-shifted per spire.
             // Use the shader's event-relative clock (the post pass starts at age 48s).
             double shaderTime = age - 48.0;
-            double pulse = 0.78 + 0.22 * Math.sin(
+            double charge = smoothstep(14.0, 21.85, shaderTime);
+            double nearBurst = smoothstep(19.0, 21.92, shaderTime);
+            double slowFlicker = 0.58 + 0.42 * Math.sin(
                 shaderTime * (2.0 + spire.index() * 0.07) + spire.index() * 1.7);
-            pulse = Mth.clamp((float)pulse, 0.56f, 1.0f);
-            int alpha = channel((float)((0.12 + 0.10 * resonance) * strength * pulse));
+            double fastFlicker = 0.72 + 0.28 * Math.sin(
+                shaderTime * (9.0 + spire.index() * 0.31) + spire.index() * 2.9);
+            double pulse = Mth.clamp((float)(slowFlicker * fastFlicker), 0.28f, 1.0f);
+            // The crystals visibly strain and strobe as detonation approaches.
+            double alphaStrength = 0.16 + 0.28 * resonance + 0.30 * nearBurst;
+            int alpha = channel((float)(alphaStrength * strength * pulse));
             if (alpha < 2) continue;
 
             // Aura vertices are offset along the crystal's own smooth normals.
@@ -1211,11 +1411,24 @@ public final class CrystalBloomRenderer {
         double waveDistance = Math.abs(normalizedY - waveFront);
         double verticalPulse = (1.0 - smoothstep(0.018, 0.105, waveDistance))
             * smoothstep(0.0, 0.22, elapsed) * (1.0 - smoothstep(2.4, 2.75, elapsed));
+        double travelPhase = age * 0.42 + baseHue * 0.31;
+        double travelFront = travelPhase - Math.floor(travelPhase);
+        double travelDistance = Math.abs(normalizedY - travelFront);
+        double risingBand = Math.exp(-Math.pow(travelDistance / 0.052, 2.0));
+        double secondFront = travelFront + 0.5;
+        if (secondFront >= 1.0) secondFront -= 1.0;
+        double secondDistance = Math.abs(normalizedY - secondFront);
+        double secondaryBand = Math.exp(-Math.pow(secondDistance / 0.034, 2.0));
+        double chargeWave = (risingBand * 0.85 + secondaryBand * 0.42)
+            * smoothstep(13.8, 15.2, age) * (0.62 + 0.38 * Math.sin(age * 4.2 + baseHue * 9.0));
+        verticalPulse = Math.max(verticalPulse, chargeWave);
         double trailingGlow = (1.0 - smoothstep(waveFront - 0.02, waveFront + 0.34, normalizedY))
             * smoothstep(0.0, 0.18, elapsed);
-        double wakeGlow = (0.12 + 0.38 * trailingGlow + 0.5 * verticalPulse) * wake;
-        double lit = (0.12 + 0.9 * core * core + verticalPulse * (0.3 + core))
-            * wakeGlow * (1.0 + 1.5 * resonance) + burst * 2.0;
+        double risingTrail = (1.0 - smoothstep(travelFront - 0.26, travelFront + 0.015, normalizedY))
+            * smoothstep(13.8, 15.2, age);
+        double wakeGlow = (0.12 + 0.34 * trailingGlow + 0.62 * verticalPulse + 0.22 * risingTrail) * wake;
+        double lit = (0.12 + 0.9 * core * core + verticalPulse * (0.55 + core))
+            * wakeGlow * (1.0 + 1.8 * resonance) + burst * 2.0;
         double pathAbsorb = Math.exp(-Math.max(0.0, height - vertex.y())
             / Math.max(1.0, height * 2.2) * 0.45);
         double skyReflection = 0.08 + 0.18 * smoothstep(-0.12, 0.6, ny);
