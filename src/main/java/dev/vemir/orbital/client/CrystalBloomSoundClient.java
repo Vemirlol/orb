@@ -14,23 +14,21 @@ public final class CrystalBloomSoundClient {
 
     public static void play(CrystalBloomSoundPayload payload) {
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.execute(() -> {
-            if (minecraft.level == null) {
-                System.err.println("[Orbital Events] Crystal Bloom sound arrived without a client level: " + payload.soundId());
-                return;
-            }
-            SoundEvent sound = BuiltInRegistries.SOUND_EVENT.get(payload.soundId());
-            if (sound == null) {
-                System.err.println("[Orbital Events] Unknown Crystal Bloom sound: " + payload.soundId());
-                return;
-            }
-            SimpleSoundInstance instance = new SimpleSoundInstance(
-                sound, SoundSource.MASTER, payload.volume(), payload.pitch(),
-                RandomSource.create(), payload.x(), payload.y(), payload.z()
-            );
-            minecraft.getSoundManager().play(instance);
-            System.out.println("[Orbital Events] Playing Crystal Bloom cue " + payload.soundId()
-                + " at " + payload.x() + ", " + payload.y() + ", " + payload.z());
-        });
+        if (minecraft.level == null) {
+            System.err.println("[Orbital Events] Crystal Bloom sound arrived without a client level: " + payload.soundId());
+            return;
+        }
+        SoundEvent sound = BuiltInRegistries.SOUND_EVENT.get(payload.soundId());
+        if (sound == null || sound == BuiltInRegistries.SOUND_EVENT.getDefaultKey()) {
+            System.err.println("[Orbital Events] Unknown Crystal Bloom sound: " + payload.soundId());
+            return;
+        }
+        SimpleSoundInstance instance = new SimpleSoundInstance(
+            sound, SoundSource.MASTER, payload.volume(), payload.pitch(),
+            RandomSource.create(), payload.x(), payload.y(), payload.z()
+        );
+        minecraft.getSoundManager().play(instance);
+        System.out.println("[Orbital Events] Playing Crystal Bloom cue " + payload.soundId()
+            + " at " + payload.x() + ", " + payload.y() + ", " + payload.z());
     }
 }
