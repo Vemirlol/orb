@@ -18,6 +18,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import dev.vemir.orbital.client.geometry.CrystalBloomDebris;
 import dev.vemir.orbital.client.geometry.CrystalBloomStumps;
 import dev.vemir.orbital.client.geometry.CrystalSpireMesh;
@@ -33,6 +35,9 @@ import java.util.HashSet;
 
 public final class CrystalBloomEvent {
     private static final double DETONATION = 70.0;
+    private static final double PLAYER_FIELD_RADIUS = 300.0;
+    private static final double PLAYER_FLOAT_END = 67.0;
+    private static final int SLOW_FALLING_TICKS = 240;
     private static final int BLAST_RADIUS = 130;
     private static final int BLAST_ABOVE = 24;
     private static final int CORE_RADIUS = 16;
@@ -55,6 +60,8 @@ public final class CrystalBloomEvent {
     private boolean shattered;
     private boolean coreWellDug;
     private final Set<Integer> pushedSpires = new HashSet<>();
+    private boolean startImpulseApplied;
+    private boolean detonationImpulseApplied;
 
     public CrystalBloomEvent(ServerLevel level, BlockPos target, double targetX, double targetY, double targetZ, int seed) {
         this.level = level;
@@ -74,7 +81,16 @@ public final class CrystalBloomEvent {
     public boolean tick() {
         double time = ageTicks / 20.0;
         playDueSounds();
+        maintainPlayerFloatField(time);
+        if (!startImpulseApplied) {
+            pushPlayersFromCenter(0.85, 0.22, PLAYER_FIELD_RADIUS, 0.0);
+            startImpulseApplied = true;
+        }
         pushPlayersFromEmergingSpires(time);
+        if (!detonationImpulseApplied && time >= DETONATION) {
+            pushPlayersFromCenter(0.48, 0.10, PLAYER_FIELD_RADIUS, 0.0);
+            detonationImpulseApplied = true;
+        }
 
         if (!coreWellDug && time >= DETONATION + 0.1) {
             digCentralWell();
@@ -112,6 +128,49 @@ public final class CrystalBloomEvent {
         ageTicks++;
         return ageTicks < 108 * 20 || nextTerrainStep < terrainSteps.size()
             || nextLandedPiece < landedPieces.size();
+    }
+
+    /**
+     * Shulker-like lift across the whole event field. The effect is refreshed
+     * server-side so every player within 300 blocks stays in the same safe
+     * low-gravity window. Near the end it transitions to Slow Falling.
+     */
+    private void maintainPlayerFloatField(double time) {
+        for (ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(targetX, targetY, targetZ) > PLAYER_FIELD_RADIUS * PLAYER_FIELD_RADIUS) continue;
+            if (time < PLAYER_FLOAT_END) {
+                player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 30, 0,
+                    false, false, true));
+                player.removeEffect(MobEffects.SLOW_FALLING);
+            } else if (time < PLAYER_FLOAT_END + 0.1) {
+                player.removeEffect(MobEffects.LEVITATION);
+                player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING,
+                    SLOW_FALLING_TICKS, 0, false, false, true));
+            }
+        }
+    }
+
+    /** One-shot radial impulse. Horizontal force tapers smoothly with distance. */
+    private void pushPlayersFromCenter(double strength, double lift, double radius, double innerDeadZone) {
+        for (ServerPlayer player : level.players()) {
+            double dx = player.getX() - targetX;
+            double dz = player.getZ() - targetZ;
+            double distance = Math.hypot(dx, dz);
+            if (distance >= radius || Math.abs(player.getY() - targetY) > 180.0) continue;
+            double falloff = 1.0 - distance / radius;
+            if (distance < innerDeadZone || distance < 1.0e-4) {
+                double angle = (player.getId() * 2.399963229728653);
+                dx = Math.cos(angle);
+                dz = Math.sin(angle);
+                distance = 1.0;
+            }
+            double impulse = strength * (0.35 + 0.65 * falloff);
+            var velocity = player.getDeltaMovement();
+            player.setDeltaMovement(velocity.x + dx / distance * impulse,
+                Math.max(velocity.y, lift * (0.35 + 0.65 * falloff)),
+                velocity.z + dz / distance * impulse);
+            player.hurtMarked = true;
+        }
     }
 
     private void pushPlayersFromEmergingSpires(double time) {
