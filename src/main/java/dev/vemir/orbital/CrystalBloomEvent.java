@@ -83,12 +83,12 @@ public final class CrystalBloomEvent {
         playDueSounds();
         maintainPlayerFloatField(time);
         if (!startImpulseApplied) {
-            pushPlayersFromCenter(0.85, 0.22, PLAYER_FIELD_RADIUS, 0.0);
+            pushPlayersFromCenter(2.6, 0.68, PLAYER_FIELD_RADIUS, 0.0);
             startImpulseApplied = true;
         }
         pushPlayersFromEmergingSpires(time);
         if (!detonationImpulseApplied && time >= DETONATION) {
-            pushPlayersFromCenter(0.48, 0.10, PLAYER_FIELD_RADIUS, 0.0);
+            pushPlayersFromCenter(1.55, 0.38, PLAYER_FIELD_RADIUS, 0.0);
             detonationImpulseApplied = true;
         }
 
@@ -197,7 +197,7 @@ public final class CrystalBloomEvent {
                     dz = Math.sin(angle);
                     distance = 1.0;
                 }
-                double strength = 0.55 + 1.15 * (1.0 - distance / radius);
+                double strength = 1.05 + 1.75 * (1.0 - distance / radius);
                 var velocity = player.getDeltaMovement();
                 player.setDeltaMovement(velocity.x + dx / distance * strength,
                     Math.max(velocity.y, 0.28 + 0.18 * (1.0 - distance / radius)),
@@ -248,11 +248,6 @@ public final class CrystalBloomEvent {
         }
         cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, SoundSource.MASTER, 10.0F, 1.0F, false));
         cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, SoundSource.MASTER, 10.0F, 1.0F, false));
-        // Distinct accents mark the three later bloom surges without turning
-        // the whole sequence into a repetitive metronome.
-        cues.add(new SoundCue(27.5, targetX, targetY, targetZ, EventSounds.CRYSTAL_PUNCH2, SoundSource.MASTER, 3.2F, 0.88F, false));
-        cues.add(new SoundCue(42.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_PUNCH3, SoundSource.MASTER, 3.6F, 0.76F, false));
-        cues.add(new SoundCue(56.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_PUNCH1, SoundSource.MASTER, 4.0F, 0.72F, false));
         // One decisive shatter cue ends the sequence; no trailing tinkle/after stingers.
         cues.add(new SoundCue(69.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.MASTER, 10.0F, 1.0F, false));
         cues.sort(Comparator.comparingDouble(cue -> cue.seconds));
