@@ -76,10 +76,6 @@ tasks.register('generateCrystalBloomAudio', Exec) {
     inputs.files(fileTree('src/main/resources/assets/orbital_events/sounds/crystalbloom') {
         include 'wake.ogg', 'bloom.ogg', 'resonance.ogg', 'shatter.ogg'
     })
-    outputs.files(['punch1.ogg', 'punch2.ogg', 'punch3.ogg'].collect {
-        new File(crystalBloomAudioDir.get().asFile,
-            "assets/orbital_events/sounds/crystalbloom/${it}")
-    })
     commandLine 'bash', 'scripts/build_crystal_audio.sh'
 }
 
