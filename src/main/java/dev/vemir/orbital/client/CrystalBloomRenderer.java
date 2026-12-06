@@ -801,9 +801,12 @@ public final class CrystalBloomRenderer {
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (elapsed < 0.0) continue;
             if (elapsed > piece.restTime() + 0.25) continue;
-            double dy = REST_OFFSETS.computeIfAbsent(piece.id(), ignored ->
-                CrystalBloomDebris.restOffset(piece, state.targetX(), state.targetY(),
-                    state.targetZ(), (x, z) -> landedGroundY(minecraft, state, piece, x, z)));
+            // Ground prediction is prepared incrementally during the long growth phase.
+            // Never calculate missing offsets inside the debris draw loop: doing so causes
+            // a large one-frame stall and makes late pieces pop into their settled positions.
+            Double preparedOffset = REST_OFFSETS.get(piece.id());
+            if (preparedOffset == null) continue;
+            double dy = preparedOffset;
 
             double t = Math.min(elapsed, piece.flightTime());
             double px = piece.x() + piece.vx() * t;
@@ -854,7 +857,7 @@ public final class CrystalBloomRenderer {
 
     private static void prepareDebrisOffsets(Minecraft minecraft, EventSyncPayload state) {
         List<CrystalBloomDebris.Piece> pieces = debrisForState(state);
-        int budget = 2;
+        int budget = 96;
         for (CrystalBloomDebris.Piece piece : pieces) {
             if (REST_OFFSETS.containsKey(piece.id())) continue;
             double offset = CrystalBloomDebris.restOffset(piece, state.targetX(), state.targetY(),
@@ -1013,10 +1016,16 @@ public final class CrystalBloomRenderer {
             double core = Math.exp(-Math.hypot(cx, cz) / Math.max(1.0, crystalRadius));
             // Original Crystal Bloom pulse: a narrow band travels upward through
             // the crystal, accelerating during resonance (CB_RES = 14 s).
-            double verticalPulse = Math.pow(0.5 + 0.5
-                * Math.sin(cy * 0.045 - pulsePhase * Math.PI * 2.0), 10.0)
-                * resonance * 3.0;
-            double wakeGlow = (0.3 + 0.7 * smoothstep(0.0, 1.6, elapsed)) * wake;
+            // A single narrow emissive front climbs from the foot to the tip.
+            // The old sinusoid painted repeated horizontal bands over the whole spire.
+            double normalizedY = Mth.clamp((float)(cy / Math.max(0.01, height)), 0.0f, 1.0f);
+            double waveFront = smoothstep(0.0, 2.4, elapsed);
+            double waveDistance = Math.abs(normalizedY - waveFront);
+            double verticalPulse = (1.0 - smoothstep(0.018, 0.105, waveDistance))
+                * smoothstep(0.0, 0.22, elapsed) * (1.0 - smoothstep(2.4, 2.75, elapsed));
+            double trailingGlow = (1.0 - smoothstep(waveFront - 0.02, waveFront + 0.34, normalizedY))
+                * smoothstep(0.0, 0.18, elapsed);
+            double wakeGlow = (0.12 + 0.38 * trailingGlow + 0.5 * verticalPulse) * wake;
             double lit = (0.12 + 0.9 * core * core
                 + verticalPulse * (0.3 + core))
                 * wakeGlow * (1.0 + 1.5 * resonance) + burst * 2.0;
