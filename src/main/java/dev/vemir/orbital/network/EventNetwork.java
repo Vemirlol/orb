@@ -7,10 +7,19 @@ public final class EventNetwork {
     private EventNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(
+        var registrar = event.registrar("1");
+        registrar.playToClient(
             EventSyncPayload.TYPE,
             EventSyncPayload.STREAM_CODEC,
             (payload, context) -> EventStateCache.accept(payload)
+        );
+        registrar.playToClient(
+            CrystalBloomSoundPayload.TYPE,
+            CrystalBloomSoundPayload.STREAM_CODEC,
+            (payload, context) -> net.neoforged.fml.DistExecutor.unsafeRunWhenOn(
+                net.neoforged.api.distmarker.Dist.CLIENT,
+                () -> () -> dev.vemir.orbital.client.CrystalBloomSoundClient.play(payload)
+            )
         );
     }
 }
