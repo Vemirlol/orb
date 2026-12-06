@@ -297,8 +297,8 @@ public final class CrystalBloomRenderer {
         if (fade <= 0.005) return;
 
         // Broad low haze: overlapping rings fade out instead of forming a hard disc.
-        final int rings = 18;
-        final int segments = 128;
+        final int rings = 10;
+        final int segments = 72;
         for (int ring = 0; ring < rings; ring++) {
             double r0 = reach * ring / rings;
             double r1 = reach * (ring + 1) / rings;
