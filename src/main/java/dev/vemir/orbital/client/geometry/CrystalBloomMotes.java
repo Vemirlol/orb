@@ -58,8 +58,11 @@ public final class CrystalBloomMotes {
         // in five synchronized sheets. A slow secondary bob breaks the conveyor-belt look.
         double speed = 0.021 + 0.019 * mote.randomZ();
         double phase = fract(time * speed + mote.layer() * 0.137 + mote.randomX() * 0.71);
-        double lift = -34.0 + phase * (78.0 + 18.0 * mote.randomY());
-        return lift + 0.65 * Math.sin(time * (0.55 + mote.randomX()) + mote.randomZ() * 19.0);
+        double lift = -28.0 + phase * 80.0;
+        double bob = 0.38 * Math.sin(time * (0.55 + mote.randomX()) + mote.randomZ() * 19.0);
+        // Preserve the source's eighty-block travel envelope while individual
+        // motes drift out of phase and bob independently inside that envelope.
+        return Math.max(-28.0, Math.min(52.0, lift + bob));
     }
 
     public static double x(Mote mote, double time) {
