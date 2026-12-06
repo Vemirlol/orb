@@ -184,10 +184,18 @@ public final class CrystalBloomEvent {
                 double sx = cue.positional ? cue.x : player.getX();
                 double sy = cue.positional ? cue.y : player.getY() + 1.6;
                 double sz = cue.positional ? cue.z : player.getZ();
-                ClientboundSoundPacket packet = new ClientboundSoundPacket(
-                    BuiltInRegistries.SOUND_EVENT.wrapAsHolder(cue.sound.get()),
-                    cue.source, sx, sy, sz, cue.volume, cue.pitch, level.random.nextLong());
-                player.connection.send(packet);
+                if (cue.positional) {
+                    // Spire punches must remain anchored to their world positions.
+                    ClientboundSoundPacket packet = new ClientboundSoundPacket(
+                        BuiltInRegistries.SOUND_EVENT.wrapAsHolder(cue.sound.get()),
+                        cue.source, sx, sy, sz, cue.volume, cue.pitch, level.random.nextLong());
+                    player.connection.send(packet);
+                } else {
+                    // Global event cues are listener-local. Use the server-player API
+                    // instead of manufacturing a positional packet at the listener's
+                    // coordinates; this also keeps them audible when the player moves.
+                    player.playNotifySound(cue.sound.get(), cue.source, cue.volume, cue.pitch);
+                }
                 cue.played.add(id);
             }
         }
