@@ -58,8 +58,8 @@ public final class CrystalSpireMesh {
 
         // A dense, smoothly shaded shell: the source crystal keeps its taper and pointed
         // silhouette, while axial/radial subdivisions remove the coarse triangular bands.
-        final int segments = 48;
-        final int bodyRings = 12;
+        final int segments = 64;
+        final int bodyRings = 16;
         double radius = form.radius() * (0.38 + 0.62 * clamp(growth * 1.15, 0.0, 1.0));
         double topRadius = radius * 0.8;
         double tip = Math.min(topRadius * (1.3 + 1.5 * form.tipVariation()), height + SINK * 0.5);
