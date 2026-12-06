@@ -300,13 +300,13 @@ public final class CrystalBloomRenderer {
                 double x0 = Math.cos(a0) * radius, z0 = Math.sin(a0) * radius;
                 double x1 = Math.cos(a1) * radius, z1 = Math.sin(a1) * radius;
                 float u0 = (float)i / segments, u1 = (float)(i + 1) / segments;
-                fogVertex(out, poseStack.last(), x0, 0.0, z0, u0, 1.0f,
+                fogVertex(out, poseStack.last(), x0, 0.0, z0, 0.5f, 0.5f,
                     channel(hue[0]), channel(hue[1]), channel(hue[2]), alpha, (float)Math.cos(a0), 0.0f, (float)Math.sin(a0));
-                fogVertex(out, poseStack.last(), x1, 0.0, z1, u1, 1.0f,
+                fogVertex(out, poseStack.last(), x1, 0.0, z1, 0.5f, 0.5f,
                     channel(hue[0]), channel(hue[1]), channel(hue[2]), alpha, (float)Math.cos(a1), 0.0f, (float)Math.sin(a1));
-                fogVertex(out, poseStack.last(), x1, height, z1, u1, 0.0f,
+                fogVertex(out, poseStack.last(), x1, height, z1, 0.5f, 0.5f,
                     255, 245, 255, alpha, (float)Math.cos(a1), 0.0f, (float)Math.sin(a1));
-                fogVertex(out, poseStack.last(), x0, height, z0, u0, 0.0f,
+                fogVertex(out, poseStack.last(), x0, height, z0, 0.5f, 0.5f,
                     255, 245, 255, alpha, (float)Math.cos(a0), 0.0f, (float)Math.sin(a0));
             }
             fogQuad(out, poseStack.last(), radius * 1.35, radius * 1.35, 0.0, true,
@@ -597,7 +597,7 @@ public final class CrystalBloomRenderer {
                             : new double[][]{{x01,y01,z01},{x11,y11,z11},{x10,y10,z10},{x00,y00,z00}};
                         for (double[] q : v) {
                             fogVertex(out, pose, cx + q[0] * radius, cy + q[1] * radius, cz + q[2] * radius,
-                                (float)(q[0] * 0.5 + 0.5), (float)(q[1] * 0.5 + 0.5),
+                                0.5f, 0.5f,
                                 r, g, b, alpha, (float)q[0], (float)q[1], (float)q[2]);
                         }
                     }
