@@ -245,9 +245,9 @@ public final class CrystalBloomRenderer {
             int blue = channel(Math.min(1.0f, hue[2] * 1.08f));
 
             double radius = Math.max(5.5, Math.min(25.0, form.radius() * 1.15));
-            int groundAlpha = channel((float)(0.62 * strength));
-            int upperAlpha = channel((float)(0.44 * strength));
-            int veilAlpha = channel((float)(0.34 * strength));
+            int groundAlpha = channel((float)(0.88 * strength));
+            int upperAlpha = channel((float)(0.72 * strength));
+            int veilAlpha = channel((float)(0.58 * strength));
 
             poseStack.pushPose();
             poseStack.translate(dx, groundY + 0.22 - cameraY, dz);
@@ -262,7 +262,15 @@ public final class CrystalBloomRenderer {
                 red, green, blue, upperAlpha);
             poseStack.popPose();
 
-            double veilHeight = Math.max(4.0, Math.min(13.0, spire.height() * 0.045));
+            // A soft, full-bright halo partway up the growing spire gives the
+            // crystal a visible light pool before the late resonance/destruction.
+            poseStack.pushPose();
+            poseStack.translate(dx, groundY + Math.min(24.0, spire.height() * 0.28) - cameraY, dz);
+            fogQuad(out, poseStack.last(), radius * 0.62, radius * 0.62, 0.0, true,
+                red, green, blue, channel((float)(0.54 * strength)));
+            poseStack.popPose();
+
+            double veilHeight = Math.max(12.0, Math.min(48.0, spire.height() * 0.12));
             for (int veil = 0; veil < 2; veil++) {
                 poseStack.pushPose();
                 poseStack.translate(dx, groundY + 0.3 - cameraY, dz);
@@ -280,7 +288,7 @@ public final class CrystalBloomRenderer {
             float cameraFacing = (float)Math.atan2(cameraX - worldX, cameraZ - worldZ);
             poseStack.mulPose(new Quaternionf().rotationY(cameraFacing));
             fogQuad(out, poseStack.last(), radius * 0.82, veilHeight * 1.55, 0.0, false,
-                red, green, blue, channel((float)(0.52 * strength)));
+                red, green, blue, channel((float)(0.76 * strength)));
             poseStack.popPose();
         }
     }
