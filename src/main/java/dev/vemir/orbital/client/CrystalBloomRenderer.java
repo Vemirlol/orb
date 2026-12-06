@@ -1167,7 +1167,7 @@ public final class CrystalBloomRenderer {
             // the old single colour per triangle, so light rolls continuously over
             // the crystal while its intentionally sharp silhouette and facets remain.
             putTextured(out, pose, a, crystalVertexColor(a, base, cameraX, cameraY, cameraZ,
-                worldX, worldY, worldZ, height, age, resonance, wake, burst, baseHue,
+                worldX, worldY, worldZ, height, crystalRadius, age, resonance, wake, burst, baseHue,
                 elapsed), uvRadius, uvMinY, uvMaxY);
             putTextured(out, pose, b, crystalVertexColor(b, base, cameraX, cameraY, cameraZ,
                 worldX, worldY, worldZ, height, age, resonance, wake, burst, baseHue,
@@ -1186,7 +1186,7 @@ public final class CrystalBloomRenderer {
     private static float[] crystalVertexColor(CrystalSpireMesh.Vertex vertex, float[] base,
                                                double cameraX, double cameraY, double cameraZ,
                                                double worldX, double worldY, double worldZ,
-                                               double height, double age, double resonance,
+                                               double height, double crystalRadius, double age, double resonance,
                                                double wake, double burst, double baseHue,
                                                double elapsed) {
         double nx = vertex.nx(), ny = vertex.ny(), nz = vertex.nz();
@@ -1199,7 +1199,7 @@ public final class CrystalBloomRenderer {
         double fresnel = 0.045 + 0.955 * Math.pow(1.0 - ndv, 5.0);
 
         double core = Math.exp(-Math.hypot(vertex.x(), vertex.z())
-            / Math.max(1.0, height * 0.42));
+            / Math.max(1.0, crystalRadius));
         double normalizedY = Mth.clamp((float)(vertex.y() / Math.max(0.01, height)), 0.0f, 1.0f);
         double waveFront = smoothstep(0.0, 2.4, elapsed);
         double waveDistance = Math.abs(normalizedY - waveFront);
