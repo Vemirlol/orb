@@ -267,7 +267,7 @@ public final class CrystalBloomRenderer {
         }
     }
 
-    /** Strong, shader-independent emissive aura around every growing spire. */
+    /** Crystal-hugging aura generated from the exact same spire mesh and growth frame. */
     private static void renderCrystalAura(PoseStack poseStack, VertexConsumer out,
                                           EventSyncPayload state, double age,
                                           double cameraX, double cameraY, double cameraZ) {
@@ -279,40 +279,77 @@ public final class CrystalBloomRenderer {
             if (elapsed <= 0.0) continue;
             CrystalBloomGeometry.Growth growth =
                 CrystalBloomGeometry.growth(spire.index(), elapsed, spire.height());
-            double height = spire.height() * growth.heightFraction();
+            double fraction = growth.heightFraction();
+            double height = spire.height() * fraction;
             if (height < 1.0) continue;
             CrystalBloomGeometry.SpireForm form =
                 CrystalBloomGeometry.form(spire.index(), state.shaderSeed());
+            double lean = form.lean();
+            if (spire.index() < 6) {
+                lean = lean * (1.0 + 0.6 * (1.0 - smoothstep(0.9, 1.7, elapsed)))
+                    + 0.003 * growth.shudder();
+            }
             double dx = state.targetX() + spire.x() - cameraX;
             double dz = state.targetZ() + spire.z() - cameraZ;
             if (dx * dx + dz * dz > 220.0 * 220.0) continue;
+
+            CrystalSpireMesh.Mesh mesh = spireMesh(spire, fraction, form, lean);
+            List<CrystalSpireMesh.Vertex> vertices = mesh.vertices();
+            int[] indices = mesh.indices();
+            if (vertices.isEmpty() || indices.length == 0) continue;
+
             float[] hue = hueColor(form.hue() + age * 0.012);
             double strength = smoothstep(0.25, 1.6, elapsed) * eventFade;
-            int alpha = channel((float)((0.30 + 0.24 * resonance) * strength));
-            if (alpha < 3) continue;
-            double radius = Math.max(1.8, form.radius() * 1.48);
+            double pulse = 0.82 + 0.18 * Math.sin(age * 2.2 + spire.index());
+            int alpha = channel((float)((0.12 + 0.10 * resonance) * strength * pulse));
+            if (alpha < 2) continue;
+
+            // Aura vertices are offset along the crystal's own smooth normals.
+            // This hugs every lean, taper and pointed tip instead of forming a cylinder.
+            double shell = Math.max(0.10, Math.min(0.42, form.radius() * 0.055));
             poseStack.pushPose();
             poseStack.translate(dx, state.targetY() - cameraY, dz);
-            final int segments = 48;
-            for (int i = 0; i < segments; i++) {
-                double a0 = i * Math.PI * 2.0 / segments;
-                double a1 = (i + 1) * Math.PI * 2.0 / segments;
-                double x0 = Math.cos(a0) * radius, z0 = Math.sin(a0) * radius;
-                double x1 = Math.cos(a1) * radius, z1 = Math.sin(a1) * radius;
-                float u0 = (float)i / segments, u1 = (float)(i + 1) / segments;
-                fogVertex(out, poseStack.last(), x0, 0.0, z0, 0.5f, 0.5f,
-                    channel(hue[0]), channel(hue[1]), channel(hue[2]), alpha, (float)Math.cos(a0), 0.0f, (float)Math.sin(a0));
-                fogVertex(out, poseStack.last(), x1, 0.0, z1, 0.5f, 0.5f,
-                    channel(hue[0]), channel(hue[1]), channel(hue[2]), alpha, (float)Math.cos(a1), 0.0f, (float)Math.sin(a1));
-                fogVertex(out, poseStack.last(), x1, height, z1, 0.5f, 0.5f,
-                    255, 245, 255, alpha, (float)Math.cos(a1), 0.0f, (float)Math.sin(a1));
-                fogVertex(out, poseStack.last(), x0, height, z0, 0.5f, 0.5f,
-                    255, 245, 255, alpha, (float)Math.cos(a0), 0.0f, (float)Math.sin(a0));
+            PoseStack.Pose pose = poseStack.last();
+            int red = channel(Math.min(1.0f, hue[0] * 1.18f));
+            int green = channel(Math.min(1.0f, hue[1] * 1.18f));
+            int blue = channel(Math.min(1.0f, hue[2] * 1.24f));
+            for (int tri = 0; tri < indices.length; tri += 3) {
+                CrystalSpireMesh.Vertex a = vertices.get(indices[tri]);
+                CrystalSpireMesh.Vertex b = vertices.get(indices[tri + 1]);
+                CrystalSpireMesh.Vertex d = vertices.get(indices[tri + 2]);
+                fogAuraVertex(out, pose, a, shell, red, green, blue, alpha);
+                fogAuraVertex(out, pose, b, shell, red, green, blue, alpha);
+                fogAuraVertex(out, pose, d, shell, red, green, blue, alpha);
+                fogAuraVertex(out, pose, d, shell, red, green, blue, alpha);
+                // Reverse winding as well so the thin glow remains visible from inside.
+                fogAuraVertex(out, pose, d, shell, red, green, blue, alpha);
+                fogAuraVertex(out, pose, b, shell, red, green, blue, alpha);
+                fogAuraVertex(out, pose, a, shell, red, green, blue, alpha);
+                fogAuraVertex(out, pose, a, shell, red, green, blue, alpha);
             }
-            fogQuad(out, poseStack.last(), radius * 1.35, radius * 1.35, 0.0, true,
-                channel(hue[0]), channel(hue[1]), channel(hue[2]), Math.min(150, alpha + 55));
+            // A softer, slightly wider outer halo follows the same mesh silhouette.
+            int outerAlpha = Math.max(1, alpha / 3);
+            for (int tri = 0; tri < indices.length; tri += 3) {
+                CrystalSpireMesh.Vertex a = vertices.get(indices[tri]);
+                CrystalSpireMesh.Vertex b = vertices.get(indices[tri + 1]);
+                CrystalSpireMesh.Vertex d = vertices.get(indices[tri + 2]);
+                fogAuraVertex(out, pose, a, shell * 2.2, red, green, blue, outerAlpha);
+                fogAuraVertex(out, pose, b, shell * 2.2, red, green, blue, outerAlpha);
+                fogAuraVertex(out, pose, d, shell * 2.2, red, green, blue, outerAlpha);
+                fogAuraVertex(out, pose, d, shell * 2.2, red, green, blue, outerAlpha);
+            }
             poseStack.popPose();
         }
+    }
+
+    private static void fogAuraVertex(VertexConsumer out, PoseStack.Pose pose,
+                                      CrystalSpireMesh.Vertex vertex, double offset,
+                                      int red, int green, int blue, int alpha) {
+        double x = vertex.x() + vertex.nx() * offset;
+        double y = vertex.y() + vertex.ny() * offset;
+        double z = vertex.z() + vertex.nz() * offset;
+        fogVertex(out, pose, x, y, z, 0.5f, 0.5f, red, green, blue, alpha,
+            vertex.nx(), vertex.ny(), vertex.nz());
     }
 
     /** Draws one radial fog sheet in the current local pose. */
@@ -1147,13 +1184,14 @@ public final class CrystalBloomRenderer {
             double pathAbsorb = Math.exp(-Math.max(0.0, height - cy) / Math.max(1.0, height * 2.2) * 0.45);
             double skyReflection = 0.08 + 0.18 * smoothstep(-0.12, 0.6, ny);
             double groundReflection = 0.06 * (1.0 - smoothstep(-0.12, 0.02, ny));
-            double sunCatch = Math.pow(Math.max(0.0, nx * -0.42 + ny * 0.78 + nz * -0.46), 18.0) * 0.48;
+            double sunCatch = Math.pow(Math.max(0.0, nx * -0.42 + ny * 0.78 + nz * -0.46), 18.0) * 0.10;
             double edge = fresnel * (0.92 + 2.15 * resonance);
             double innerPulse = 0.5 + 0.5 * Math.sin(age * 2.1 - normalizedY * 8.0 + baseHue * 12.0);
             double emissiveCore = core * core * (0.22 + 0.34 * innerPulse)
                 + verticalPulse * (0.55 + 0.45 * innerPulse);
-            double facet = 0.54 + 0.30 * Math.max(0.0, nx * -0.38 + ny * 0.82 + nz * -0.42)
-                + 0.045 * ((tri / 3 * 7) % 4);
+            // Keep illumination continuous across adjacent triangles; the mesh normals
+            // define the smooth silhouette, not artificial per-face brightness bands.
+            double facet = 1.0;
 
             float[] color = new float[3];
             for (int channel = 0; channel < 3; channel++) {
