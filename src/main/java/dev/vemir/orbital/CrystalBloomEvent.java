@@ -248,6 +248,11 @@ public final class CrystalBloomEvent {
         }
         cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, SoundSource.MASTER, 10.0F, 1.0F, false));
         cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, SoundSource.MASTER, 10.0F, 1.0F, false));
+        // Distinct accents mark the three later bloom surges without turning
+        // the whole sequence into a repetitive metronome.
+        cues.add(new SoundCue(27.5, targetX, targetY, targetZ, EventSounds.CRYSTAL_PUNCH2, SoundSource.MASTER, 3.2F, 0.88F, false));
+        cues.add(new SoundCue(42.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_PUNCH3, SoundSource.MASTER, 3.6F, 0.76F, false));
+        cues.add(new SoundCue(56.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_PUNCH1, SoundSource.MASTER, 4.0F, 0.72F, false));
         // One decisive shatter cue ends the sequence; no trailing tinkle/after stingers.
         cues.add(new SoundCue(69.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.MASTER, 10.0F, 1.0F, false));
         cues.sort(Comparator.comparingDouble(cue -> cue.seconds));
