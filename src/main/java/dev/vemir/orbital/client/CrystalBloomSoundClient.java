@@ -18,8 +18,8 @@ public final class CrystalBloomSoundClient {
             System.err.println("[Orbital Events] Crystal Bloom sound arrived without a client level: " + payload.soundId());
             return;
         }
-        SoundEvent sound = BuiltInRegistries.SOUND_EVENT.get(payload.soundId());
-        if (sound == null || sound == BuiltInRegistries.SOUND_EVENT.getDefaultKey()) {
+        SoundEvent sound = BuiltInRegistries.SOUND_EVENT.getOptional(payload.soundId()).orElse(null);
+        if (sound == null) {
             System.err.println("[Orbital Events] Unknown Crystal Bloom sound: " + payload.soundId());
             return;
         }
