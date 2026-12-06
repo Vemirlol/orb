@@ -210,6 +210,8 @@ public final class CrystalBloomRenderer {
             camera.x, camera.y, camera.z);
         renderCrystalGroundBursts(minecraft, fogConsumer, poseStack.last(), state, age,
             camera.x, camera.y, camera.z);
+        renderCrystalSpawnLight(minecraft, fogConsumer, poseStack.last(), state, age,
+            camera.x, camera.y, camera.z);
         renderCrystalAura(poseStack, fogConsumer, state, age, camera.x, camera.y, camera.z);
         renderPreBurstGroundLight(minecraft, fogConsumer, poseStack.last(), state, effectAge,
             camera.x, camera.y, camera.z);
@@ -277,6 +279,83 @@ public final class CrystalBloomRenderer {
             fogQuad(out, poseStack.last(), radius * 0.52, radius * 0.52, 0.0, true,
                 Math.min(255, red + 28), Math.min(255, green + 28), Math.min(255, blue + 28), coreAlpha);
             poseStack.popPose();
+        }
+    }
+
+    /**
+     * Immediate emissive flash when each spire breaks through the ground.
+     * The base flare and four rising translucent light sheets use full-bright
+     * vertices, so the spawn reads as a luminous event rather than a dark mesh
+     * with only a faint ground ring.
+     */
+    private static void renderCrystalSpawnLight(Minecraft minecraft, VertexConsumer out,
+                                                PoseStack.Pose pose, EventSyncPayload state,
+                                                double age, double cameraX, double cameraY,
+                                                double cameraZ) {
+        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
+            double dt = age - spire.startsAt();
+            if (dt < 0.0 || dt > 1.8) continue;
+            double flash = Math.exp(-dt * 1.55)
+                * (0.82 + 0.18 * Math.sin(dt * 25.0 + spire.index() * 1.9));
+            double wx = state.targetX() + spire.x();
+            double wz = state.targetZ() + spire.z();
+            double dx = wx - cameraX, dz = wz - cameraZ;
+            if (dx * dx + dz * dz > 190.0 * 190.0) continue;
+
+            int groundY = shockGroundY(minecraft, wx, wz, state.targetY());
+            CrystalBloomGeometry.Growth growth =
+                CrystalBloomGeometry.growth(spire.index(), dt, spire.height());
+            double grownHeight = Math.max(0.0, spire.height() * growth.heightFraction());
+            double columnHeight = Math.max(5.0, Math.min(16.0, 4.0 + grownHeight * 0.22));
+            double width = 0.38 + 0.48 * flash;
+            float[] hue = hueColor(CrystalBloomGeometry.form(spire.index(), state.shaderSeed()).hue());
+            int red = channel((float)Math.min(1.0, 0.76 + hue[0] * 0.24));
+            int green = channel((float)Math.min(1.0, 0.76 + hue[1] * 0.24));
+            int blue = channel((float)Math.min(1.0, 0.80 + hue[2] * 0.20));
+            int baseAlpha = channel((float)(0.92 * flash));
+            double baseY = groundY + 0.26 - cameraY;
+
+            // A concentrated white-hot flare at the exact point where the crystal appears.
+            double flareRadius = 1.15 + 1.25 * flash;
+            for (int seg = 0; seg < 16; seg++) {
+                double a0 = seg * Math.PI * 2.0 / 16.0;
+                double a1 = (seg + 1) * Math.PI * 2.0 / 16.0;
+                shockVertex(out, pose, dx, baseY, dz, 255, 250, 255, baseAlpha);
+                shockVertex(out, pose, dx + Math.cos(a0) * flareRadius, baseY,
+                    dz + Math.sin(a0) * flareRadius, red, green, blue, baseAlpha);
+                shockVertex(out, pose, dx + Math.cos(a1) * flareRadius, baseY,
+                    dz + Math.sin(a1) * flareRadius, red, green, blue, baseAlpha);
+                shockVertex(out, pose, dx, baseY, dz, 255, 250, 255, baseAlpha);
+            }
+
+            // Four crossed light sheets rise with the newly emerging crystal.
+            for (int beam = 0; beam < 4; beam++) {
+                double angle = beam * Math.PI * 0.5 + spire.index() * 0.19;
+                double nx = -Math.sin(angle) * width;
+                double nz = Math.cos(angle) * width;
+                double topY = baseY + columnHeight;
+                int midAlpha = channel((float)(0.46 * flash));
+                fogVertex(out, pose, dx - nx, baseY, dz - nz, 0.5f, 0.5f,
+                    255, 252, 255, baseAlpha, 0.0f, 1.0f, 0.0f);
+                fogVertex(out, pose, dx + nx, baseY, dz + nz, 0.5f, 0.5f,
+                    red, green, blue, baseAlpha, 0.0f, 1.0f, 0.0f);
+                fogVertex(out, pose, dx + nx * 0.22, topY, dz + nz * 0.22, 0.5f, 0.5f,
+                    red, green, blue, 0, 0.0f, 1.0f, 0.0f);
+                fogVertex(out, pose, dx - nx * 0.22, topY, dz - nz * 0.22, 0.5f, 0.5f,
+                    255, 252, 255, 0, 0.0f, 1.0f, 0.0f);
+                // A narrow inner streak keeps the initial flash bright at a distance.
+                double innerWidth = width * 0.22;
+                fogVertex(out, pose, dx - nx * 0.22, baseY, dz - nz * 0.22, 0.5f, 0.5f,
+                    255, 255, 255, midAlpha, 0.0f, 1.0f, 0.0f);
+                fogVertex(out, pose, dx + nx * 0.22, baseY, dz + nz * 0.22, 0.5f, 0.5f,
+                    255, 255, 255, midAlpha, 0.0f, 1.0f, 0.0f);
+                fogVertex(out, pose, dx + innerWidth * 0.18, topY * 0.72 + baseY * 0.28,
+                    dz + innerWidth * 0.18, 0.5f, 0.5f, red, green, blue, 0,
+                    0.0f, 1.0f, 0.0f);
+                fogVertex(out, pose, dx - innerWidth * 0.18, topY * 0.72 + baseY * 0.28,
+                    dz - innerWidth * 0.18, 0.5f, 0.5f, red, green, blue, 0,
+                    0.0f, 1.0f, 0.0f);
+            }
         }
     }
 
