@@ -329,49 +329,45 @@ public final class CrystalBloomRenderer {
     private static void renderShockwave(Minecraft minecraft, VertexConsumer out,
                                         PoseStack.Pose pose, EventSyncPayload state, double age,
                                         double cameraX, double cameraY, double cameraZ) {
-        // World-space model of the original WGSL ground front. The source itself
-        // shades pixels; the radial bands below sample its exact Gaussian envelope.
-        if (age <= CrystalBloomShockwave.START_TIME
-            || age >= CrystalBloomShockwave.GROUND_END_TIME) return;
-        double frontRadius = CrystalBloomShockwave.groundRadius(age);
-        double halfWidth = 10.0;
+        if (age <= CrystalBloomShockwave.START_TIME || age >= CrystalBloomShockwave.GROUND_END_TIME) return;
+        // Main blast plus two staggered pressure fronts rolling over the terrain.
+        final double[] delays = {0.0, 0.38, 0.82};
+        final double[] speeds = {170.0, 142.0, 116.0};
+        final double[] widths = {5.0, 3.6, 2.8};
+        final double[] strengths = {1.0, 0.72, 0.48};
+        int segments = 224;
         double cameraRadius = Math.hypot(cameraX - state.targetX(), cameraZ - state.targetZ());
-        // Keep the same practical 180-block model draw radius as the crystal meshes.
-        if (Math.abs(cameraRadius - frontRadius) > 180.0 + halfWidth) return;
-
-        int segments = 192;
-        int radialBands = 4;
-        double bandWidth = halfWidth * 2.0 / radialBands;
-        for (int i = 0; i < segments; i++) {
-            double a0 = i * Math.PI * 2.0 / segments;
-            double a1 = (i + 1) * Math.PI * 2.0 / segments;
-            for (int band = 0; band < radialBands; band++) {
-                double offset = -halfWidth + (band + 0.5) * bandWidth;
-                double innerRadius = Math.max(0.0,
-                    frontRadius - halfWidth + band * bandWidth);
-                double outerRadius = Math.max(0.0, frontRadius - halfWidth
-                    + (band + 1) * bandWidth);
-                double x0 = state.targetX() + Math.cos(a0) * innerRadius;
-                double z0 = state.targetZ() + Math.sin(a0) * innerRadius;
-                double x1 = state.targetX() + Math.cos(a1) * innerRadius;
-                double z1 = state.targetZ() + Math.sin(a1) * innerRadius;
-                double x2 = state.targetX() + Math.cos(a1) * outerRadius;
-                double z2 = state.targetZ() + Math.sin(a1) * outerRadius;
-                double x3 = state.targetX() + Math.cos(a0) * outerRadius;
-                double z3 = state.targetZ() + Math.sin(a0) * outerRadius;
-                int y0 = shockGroundY(minecraft, x0, z0, state.targetY());
-                int y1 = shockGroundY(minecraft, x1, z1, state.targetY());
-                int y2 = shockGroundY(minecraft, x2, z2, state.targetY());
-                int y3 = shockGroundY(minecraft, x3, z3, state.targetY());
-                float[] spectral = spectrum((float)(i / (double)segments * 6.0 + (age - 22.0) * 0.8));
-                float pulse = (float)CrystalBloomShockwave.groundIntensity(age, frontRadius + offset);
-                int red = channel((float)((0.95 * 0.82 + spectral[0] * 0.18) * pulse));
-                int green = channel((float)((0.90 * 0.82 + spectral[1] * 0.18) * pulse));
-                int blue = channel((float)((1.05 * 0.82 + spectral[2] * 0.18) * pulse));
-                shockVertex(out, pose, x0-cameraX, y0+0.18-cameraY, z0-cameraZ, red, green, blue);
-                shockVertex(out, pose, x1-cameraX, y1+0.18-cameraY, z1-cameraZ, red, green, blue);
-                shockVertex(out, pose, x2-cameraX, y2+0.18-cameraY, z2-cameraZ, red, green, blue);
-                shockVertex(out, pose, x3-cameraX, y3+0.18-cameraY, z3-cameraZ, red, green, blue);
+        for (int wave = 0; wave < delays.length; wave++) {
+            double dt = age - CrystalBloomShockwave.START_TIME - delays[wave];
+            if (dt <= 0.0) continue;
+            double radius = speeds[wave] * dt * (1.0 - 0.12 * Math.min(1.0, dt / 3.0));
+            double width = widths[wave];
+            if (Math.abs(cameraRadius - radius) > 180.0 + width) continue;
+            double envelope = Math.exp(-dt * (wave == 0 ? 0.72 : 0.48)) * strengths[wave];
+            for (int i = 0; i < segments; i++) {
+                double a0 = i * Math.PI * 2.0 / segments, a1 = (i + 1) * Math.PI * 2.0 / segments;
+                float[] spectral = spectrum((float)(i / (double)segments * 6.0 + age * 0.32 + wave * 0.13));
+                for (int band = 0; band < 3; band++) {
+                    double inner = Math.max(0.0, radius - width + 2.0 * width * band / 3.0);
+                    double outer = radius - width + 2.0 * width * (band + 1) / 3.0;
+                    double mid = (inner + outer) * 0.5;
+                    double pulse = Math.exp(-Math.pow((mid - radius) / (width * 0.72), 2.0)) * envelope;
+                    if (pulse < 0.008) continue;
+                    int red = channel((float)((0.72 + spectral[0] * 0.28) * pulse));
+                    int green = channel((float)((0.78 + spectral[1] * 0.22) * pulse));
+                    int blue = channel((float)((0.9 + spectral[2] * 0.1) * pulse));
+                    double x0=state.targetX()+Math.cos(a0)*inner, z0=state.targetZ()+Math.sin(a0)*inner;
+                    double x1=state.targetX()+Math.cos(a1)*inner, z1=state.targetZ()+Math.sin(a1)*inner;
+                    double x2=state.targetX()+Math.cos(a1)*outer, z2=state.targetZ()+Math.sin(a1)*outer;
+                    double x3=state.targetX()+Math.cos(a0)*outer, z3=state.targetZ()+Math.sin(a0)*outer;
+                    int y0=shockGroundY(minecraft,x0,z0,state.targetY()), y1=shockGroundY(minecraft,x1,z1,state.targetY());
+                    int y2=shockGroundY(minecraft,x2,z2,state.targetY()), y3=shockGroundY(minecraft,x3,z3,state.targetY());
+                    float lift=0.12f+wave*0.035f;
+                    shockVertex(out,pose,x0-cameraX,y0+lift-cameraY,z0-cameraZ,red,green,blue);
+                    shockVertex(out,pose,x1-cameraX,y1+lift-cameraY,z1-cameraZ,red,green,blue);
+                    shockVertex(out,pose,x2-cameraX,y2+lift-cameraY,z2-cameraZ,red,green,blue);
+                    shockVertex(out,pose,x3-cameraX,y3+lift-cameraY,z3-cameraZ,red,green,blue);
+                }
             }
         }
     }
@@ -968,10 +964,15 @@ public final class CrystalBloomRenderer {
             double cy = (a.y() + b.y() + d.y()) / 3.0;
             double cz = (a.z() + b.z() + d.z()) / 3.0;
             double core = Math.exp(-Math.hypot(cx, cz) / Math.max(1.0, crystalRadius));
-            double verticalPulse = Math.pow(0.5 + 0.5 * Math.sin(cy * 0.045 - pulsePhase * Math.PI * 2.0), 10.0)
-                * resonance * 3.0;
+            // A narrow luminous front climbs from the crystal foot to its tip.
+            double riseProgress = clamp01((elapsed - 0.12) / 2.65);
+            double riseCenter = -40.0 + (height + 40.0) * riseProgress;
+            double riseWidth = Math.max(2.8, height * 0.055);
+            double risingBand = Math.exp(-Math.pow((cy - riseCenter) / riseWidth, 2.0))
+                * (1.0 - smoothstep(0.82, 1.0, riseProgress));
+            double verticalPulse = risingBand * (0.35 + 1.25 * resonance);
             double wakeGlow = (0.3 + 0.7 * smoothstep(0.0, 1.6, elapsed)) * wake;
-            double lit = (0.12 + 0.9 * core * core + verticalPulse * (0.3 + core))
+            double lit = (0.12 + 0.9 * core * core + verticalPulse * (0.55 + core * 1.8))
                 * wakeGlow * (1.0 + 1.5 * resonance) + burst * 2.0;
             double pathAbsorb = Math.exp(-Math.max(0.0, height - cy) / Math.max(1.0, height * 1.6) * 0.8);
             double skyReflection = 0.035 + 0.12 * smoothstep(-0.12, 0.6, ny);
