@@ -377,7 +377,10 @@ final class CrystalBloomPostShader {
             ? 2.0 * Math.atan(1.0 / projectionY)
             : Math.toRadians(minecraft.options.fov().get());
         put4(frame, 0.05, far, renderDistance, fovRadians);
-        put4(frame, state.targetX(), state.targetY(), state.targetZ(), age);
+        // The original pass receives whole elapsed ticks here and adds frame.time.w * 0.05 itself.
+        // `age` already includes the partial tick for the mesh fallback, so passing it here double-counts it.
+        double wholeTickAge = (minecraft.level.getGameTime() - state.startGameTime()) / 20.0;
+        put4(frame, state.targetX(), state.targetY(), state.targetZ(), wholeTickAge);
         put4(frame, state.targetX(), state.targetZ(), 0.0, 7.0);
         put4(frame, state.shaderSeed(), 1.0, 0.0, state.y());
         // Original render.set-params[14]: 0 while terrain is enabled; this is
