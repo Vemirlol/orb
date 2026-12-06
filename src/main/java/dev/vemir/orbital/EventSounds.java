@@ -62,8 +62,8 @@ public final class EventSounds {
     private EventSounds() {}
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String id, String soundPath) {
-        ResourceLocation location = ResourceLocation.fromNamespaceAndPath(OrbitalEvents.MOD_ID, soundPath);
-        return SOUNDS.register(id, () -> SoundEvent.createVariableRangeEvent(location));
+        ResourceLocation eventId = ResourceLocation.fromNamespaceAndPath(OrbitalEvents.MOD_ID, id);
+        return SOUNDS.register(id, () -> SoundEvent.createVariableRangeEvent(eventId));
     }
 
     public static void play(ServerLevel level, BlockPos pos,
