@@ -54,27 +54,42 @@ public final class CrystalBloomMotes {
     }
 
     public static double height(Mote mote, double time) {
-        double phase = fract(time * 0.03 + mote.layer() * 0.2);
-        return -28.0 + phase * 80.0;
+        // Each mote has its own lift speed and phase: the field no longer rises
+        // in five synchronized sheets. A slow secondary bob breaks the conveyor-belt look.
+        double speed = 0.021 + 0.019 * mote.randomZ();
+        double phase = fract(time * speed + mote.layer() * 0.137 + mote.randomX() * 0.71);
+        double lift = -34.0 + phase * (78.0 + 18.0 * mote.randomY());
+        return lift + 0.65 * Math.sin(time * (0.55 + mote.randomX()) + mote.randomZ() * 19.0);
     }
 
     public static double x(Mote mote, double time) {
-        return mote.baseX() + 0.72 * Math.sin(time * 0.4 + mote.randomX() * 20.0);
+        double phase = mote.randomX() * 19.0 + mote.randomZ() * 7.0;
+        return mote.baseX()
+            + (0.85 + 1.35 * mote.randomY()) * Math.sin(time * (0.24 + 0.22 * mote.randomZ()) + phase)
+            + 0.38 * Math.sin(time * 0.71 + mote.randomY() * 31.0);
     }
 
     public static double z(Mote mote, double time) {
-        return mote.baseZ() + 0.72 * Math.cos(time * 0.33 + mote.randomY() * 17.0);
+        double phase = mote.randomY() * 23.0 + mote.randomX() * 5.0;
+        return mote.baseZ()
+            + (0.75 + 1.25 * mote.randomX()) * Math.cos(time * (0.19 + 0.24 * mote.randomY()) + phase)
+            + 0.42 * Math.cos(time * 0.63 + mote.randomZ() * 27.0);
     }
 
     public static double brightness(Mote mote, double time) {
-        double phase = fract(time * 0.03 + mote.layer() * 0.2);
+        double phase = fract(time * (0.021 + 0.019 * mote.randomZ())
+            + mote.layer() * 0.137 + mote.randomX() * 0.71);
         double ramp = smoothstep(1.0, 5.0, time - 22.0);
         double fade = 1.0 - smoothstep(31.0, 59.0, time);
-        double twinkle = 0.55 + 0.45 * Math.sin(time * (0.8 + 1.6 * mote.randomX()) + mote.randomY() * 30.0);
+        double twinkleRate = 1.1 + 2.8 * mote.randomX();
+        double twinkle = 0.28 + 0.72 * Math.pow(0.5 + 0.5
+            * Math.sin(time * twinkleRate + mote.randomY() * 37.0), 3.0);
         double x = x(mote, time), z = z(mote, time);
         double edge = 1.0 - smoothstep(50.0, 125.0,
             Math.hypot(x, z) + 25.0 * (mote.edgeNoise() - 0.5));
-        return ramp * fade * Math.sin(phase * Math.PI) * twinkle * edge;
+        double pulse = 0.78 + 0.22 * Math.sin(time * (0.35 + mote.randomZ() * 0.8)
+            + mote.randomY() * 18.0);
+        return ramp * fade * Math.sin(phase * Math.PI) * twinkle * edge * pulse;
     }
 
     /** Exact unsigned PCG3D sequence used by the original WGSL mote cells. */
