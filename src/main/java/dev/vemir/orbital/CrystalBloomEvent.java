@@ -32,13 +32,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 
 public final class CrystalBloomEvent {
-    private static final double DETONATION = 22.0;
+    private static final double DETONATION = 40.0;
     private static final int BLAST_RADIUS = 130;
     private static final int BLAST_ABOVE = 24;
     private static final int CORE_RADIUS = 16;
     private static final int TERRAIN_WORK_PER_TICK = 16;
     private static final int CORE_SKY_SLICE = 32;
-    private static final double[] CLEANUP_TIMES = {22.1, 22.8, 24.0, 26.0, 29.0};
+    private static final double[] CLEANUP_TIMES = {40.1, 40.8, 42.0, 44.0, 47.0};
 
     private final ServerLevel level;
     private final BlockPos target;
@@ -54,6 +54,7 @@ public final class CrystalBloomEvent {
     private int cleanupIndex;
     private boolean shattered;
     private boolean coreWellDug;
+    private final Set<Integer> pushedSpires = new HashSet<>();
 
     public CrystalBloomEvent(ServerLevel level, BlockPos target, double targetX, double targetY, double targetZ, int seed) {
         this.level = level;
@@ -73,6 +74,7 @@ public final class CrystalBloomEvent {
     public boolean tick() {
         double time = ageTicks / 20.0;
         playDueSounds();
+        pushPlayersFromEmergingSpires(time);
 
         if (!coreWellDug && time >= DETONATION + 0.1) {
             digCentralWell();
@@ -105,8 +107,36 @@ public final class CrystalBloomEvent {
             nextLandedPiece++;
         }
         ageTicks++;
-        return ageTicks < 60 * 20 || nextTerrainStep < terrainSteps.size()
+        return ageTicks < 78 * 20 || nextTerrainStep < terrainSteps.size()
             || nextLandedPiece < landedPieces.size();
+    }
+
+    private void pushPlayersFromEmergingSpires(double time) {
+        for (int i = 0; i < CrystalBloomGeometry.SPIRE_COUNT; i++) {
+            CrystalBloomGeometry.Spire spire = CrystalBloomGeometry.place(i, shaderSeed);
+            if (time < spire.startsAt() || !pushedSpires.add(i)) continue;
+            double cx = targetX + spire.x();
+            double cz = targetZ + spire.z();
+            final double radius = 10.0;
+            for (ServerPlayer player : level.players()) {
+                double dx = player.getX() - cx;
+                double dz = player.getZ() - cz;
+                double distance = Math.hypot(dx, dz);
+                if (distance >= radius || Math.abs(player.getY() - targetY) > 8.0) continue;
+                if (distance < 1.0e-4) {
+                    double angle = i * 2.399963229728653;
+                    dx = Math.cos(angle);
+                    dz = Math.sin(angle);
+                    distance = 1.0;
+                }
+                double strength = 0.55 + 1.15 * (1.0 - distance / radius);
+                var velocity = player.getDeltaMovement();
+                player.setDeltaMovement(velocity.x + dx / distance * strength,
+                    Math.max(velocity.y, 0.28 + 0.18 * (1.0 - distance / radius)),
+                    velocity.z + dz / distance * strength);
+                player.hurtMarked = true;
+            }
+        }
     }
 
     private record TerrainStep(double at, ChunkPos chunk, int fissureIndex, double radius, int spireIndex, int spireHalf, int skySlice, int frostPart) {}
@@ -150,9 +180,9 @@ public final class CrystalBloomEvent {
         }
         cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, SoundSource.MASTER, 10.0F, 1.0F, false));
         cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, SoundSource.MASTER, 10.0F, 1.0F, false));
-        cues.add(new SoundCue(21.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.MASTER, 10.0F, 1.0F, false));
-        cues.add(new SoundCue(23.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, SoundSource.MASTER, 10.0F, 1.0F, false));
-        cues.add(new SoundCue(27.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, SoundSource.MASTER, 9.0F, 1.0F, false));
+        cues.add(new SoundCue(39.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.MASTER, 10.0F, 1.0F, false));
+        cues.add(new SoundCue(41.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, SoundSource.MASTER, 10.0F, 1.0F, false));
+        cues.add(new SoundCue(45.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, SoundSource.MASTER, 9.0F, 1.0F, false));
         cues.sort(Comparator.comparingDouble(cue -> cue.seconds));
         return cues;
     }
@@ -236,13 +266,14 @@ public final class CrystalBloomEvent {
         for (DigCell cell : digCells) {
             double digTime = CrystalBloomGeometry.craterDigTime(cell.radius(), previousDigTime);
             previousDigTime = digTime;
-            steps.add(new TerrainStep(digTime, cell.chunk(), -1, 0.0, -1, -1, -1, -1));
-            steps.add(new TerrainStep(digTime + 0.05, cell.chunk(), -1, 0.0, -2, -1, -1, -1));
+            double scheduledDigTime = digTime + (DETONATION - 22.0);
+            steps.add(new TerrainStep(scheduledDigTime, cell.chunk(), -1, 0.0, -1, -1, -1, -1));
+            steps.add(new TerrainStep(scheduledDigTime + 0.05, cell.chunk(), -1, 0.0, -2, -1, -1, -1));
             if (cell.radius() <= CORE_RADIUS + 12.0) {
                 int top = Math.min(level.getMaxBuildHeight() - 1, groundY() + BLAST_ABOVE);
                 int slices = (level.getMaxBuildHeight() - 1 - top + CORE_SKY_SLICE - 1) / CORE_SKY_SLICE;
                 for (int slice = 0; slice < slices; slice++) {
-                    steps.add(new TerrainStep(digTime + 0.05 + slice * 0.02,
+                    steps.add(new TerrainStep(scheduledDigTime + 0.05 + slice * 0.02,
                         cell.chunk(), -1, 0.0, -1, -1, slice, -1));
                 }
             }
@@ -251,7 +282,7 @@ public final class CrystalBloomEvent {
             CrystalBloomGeometry.Fissure fissure = CrystalBloomGeometry.fissure(i, shaderSeed);
             for (double radius = CrystalBloomGeometry.CRACK_START_RADIUS;
                  radius < fissure.length(); radius += 3.0) {
-                steps.add(new TerrainStep(CrystalBloomGeometry.fissureOpenTime(radius),
+                steps.add(new TerrainStep(CrystalBloomGeometry.fissureOpenTime(radius) + (DETONATION - 22.0),
                     null, i, radius, -1, -1, -1, -1));
             }
         }
@@ -268,7 +299,7 @@ public final class CrystalBloomEvent {
                     double dx = cx * 16.0 + 8.0 - targetX;
                     double dz = cz * 16.0 + 8.0 - targetZ;
                     if (Math.hypot(dx, dz) <= frostReach + 12.0) {
-                        steps.add(new TerrainStep(24.8 + part * 0.25, new ChunkPos(cx, cz),
+                        steps.add(new TerrainStep(24.8 + (DETONATION - 22.0) + part * 0.25, new ChunkPos(cx, cz),
                             -1, 0.0, -1, -1, -1, part));
                     }
                 }
