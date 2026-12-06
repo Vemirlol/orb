@@ -1161,68 +1161,74 @@ public final class CrystalBloomRenderer {
         for (int tri = 0; tri < indices.length; tri += 3) {
             CrystalSpireMesh.Vertex a = vertices.get(indices[tri]);
             CrystalSpireMesh.Vertex b = vertices.get(indices[tri + 1]);
-            CrystalSpireMesh.Vertex d = vertices.get(indices[tri + 2]);
-            double nx = (a.nx() + b.nx() + d.nx()) / 3.0;
-            double ny = (a.ny() + b.ny() + d.ny()) / 3.0;
-            double nz = (a.nz() + b.nz() + d.nz()) / 3.0;
-            double nl = Math.max(1.0e-6, Math.sqrt(nx*nx + ny*ny + nz*nz));
-            nx /= nl; ny /= nl; nz /= nl;
+            CrystalSpireMesh.Vertex c = vertices.get(indices[tri + 2]);
 
-            double vx = cameraX - worldX - (a.x() + b.x() + d.x()) / 3.0;
-            double vy = cameraY - worldY - (a.y() + b.y() + d.y()) / 3.0;
-            double vz = cameraZ - worldZ - (a.z() + b.z() + d.z()) / 3.0;
-            double vl = Math.max(1.0e-6, Math.sqrt(vx*vx + vy*vy + vz*vz));
-            vx /= vl; vy /= vl; vz /= vl;
-            double ndv = Math.max(0.0, nx*vx + ny*vy + nz*vz);
-            double fresnel = 0.045 + 0.955 * Math.pow(1.0 - ndv, 5.0);
-
-            double cx = (a.x() + b.x() + d.x()) / 3.0;
-            double cy = (a.y() + b.y() + d.y()) / 3.0;
-            double cz = (a.z() + b.z() + d.z()) / 3.0;
-            double core = Math.exp(-Math.hypot(cx, cz) / Math.max(1.0, crystalRadius));
-            // Original Crystal Bloom pulse: a narrow band travels upward through
-            // the crystal, accelerating during resonance (CB_RES = 14 s).
-            // A single narrow emissive front climbs from the foot to the tip.
-            // The old sinusoid painted repeated horizontal bands over the whole spire.
-            double normalizedY = Mth.clamp((float)(cy / Math.max(0.01, height)), 0.0f, 1.0f);
-            double waveFront = smoothstep(0.0, 2.4, elapsed);
-            double waveDistance = Math.abs(normalizedY - waveFront);
-            double verticalPulse = (1.0 - smoothstep(0.018, 0.105, waveDistance))
-                * smoothstep(0.0, 0.22, elapsed) * (1.0 - smoothstep(2.4, 2.75, elapsed));
-            double trailingGlow = (1.0 - smoothstep(waveFront - 0.02, waveFront + 0.34, normalizedY))
-                * smoothstep(0.0, 0.18, elapsed);
-            double wakeGlow = (0.12 + 0.38 * trailingGlow + 0.5 * verticalPulse) * wake;
-            double lit = (0.12 + 0.9 * core * core
-                + verticalPulse * (0.3 + core))
-                * wakeGlow * (1.0 + 1.5 * resonance) + burst * 2.0;
-            double pathAbsorb = Math.exp(-Math.max(0.0, height - cy) / Math.max(1.0, height * 2.2) * 0.45);
-            double skyReflection = 0.08 + 0.18 * smoothstep(-0.12, 0.6, ny);
-            double groundReflection = 0.06 * (1.0 - smoothstep(-0.12, 0.02, ny));
-            double sunCatch = Math.pow(Math.max(0.0, nx * -0.42 + ny * 0.78 + nz * -0.46), 18.0) * 0.10;
-            double edge = fresnel * (0.92 + 2.15 * resonance);
-            double innerPulse = 0.5 + 0.5 * Math.sin(age * 2.1 - normalizedY * 8.0 + baseHue * 12.0);
-            double emissiveCore = core * core * (0.22 + 0.34 * innerPulse)
-                + verticalPulse * (0.55 + 0.45 * innerPulse);
-            // Keep illumination continuous across adjacent triangles; the mesh normals
-            // define the smooth silhouette, not artificial per-face brightness bands.
-            double facet = 1.0;
-
-            float[] color = new float[3];
-            for (int channel = 0; channel < 3; channel++) {
-                double env = skyReflection + groundReflection + sunCatch;
-                double crystal = base[channel] * (lit * 1.82 + emissiveCore * 0.48) * pathAbsorb;
-                double edgeLight = base[channel] * edge * 1.72;
-                double whiteCore = (0.16 + 0.28 * core + 0.28 * verticalPulse + 0.12 * emissiveCore) * wakeGlow;
-                color[channel] = (float)Math.min(1.0,
-                    (env * 0.72 + crystal + edgeLight + whiteCore) * facet);
-            }
-            putTextured(out, pose, a, color, uvRadius, uvMinY, uvMaxY);
-            putTextured(out, pose, b, color, uvRadius, uvMinY, uvMaxY);
-            putTextured(out, pose, d, color, uvRadius, uvMinY, uvMaxY);
-            putTextured(out, pose, d, color, uvRadius, uvMinY, uvMaxY);
+            // Shade each vertex from its own interpolated mesh normal. This removes
+            // the old single colour per triangle, so light rolls continuously over
+            // the crystal while its intentionally sharp silhouette and facets remain.
+            putTextured(out, pose, a, crystalVertexColor(a, base, cameraX, cameraY, cameraZ,
+                worldX, worldY, worldZ, height, age, resonance, wake, burst, baseHue,
+                elapsed), uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, b, crystalVertexColor(b, base, cameraX, cameraY, cameraZ,
+                worldX, worldY, worldZ, height, age, resonance, wake, burst, baseHue,
+                elapsed), uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, c, crystalVertexColor(c, base, cameraX, cameraY, cameraZ,
+                worldX, worldY, worldZ, height, age, resonance, wake, burst, baseHue,
+                elapsed), uvRadius, uvMinY, uvMaxY);
+            putTextured(out, pose, c, crystalVertexColor(c, base, cameraX, cameraY, cameraZ,
+                worldX, worldY, worldZ, height, age, resonance, wake, burst, baseHue,
+                elapsed), uvRadius, uvMinY, uvMaxY);
         }
     }
 
+
+    /** Per-vertex smooth lighting for the intact crystal surface. */
+    private static float[] crystalVertexColor(CrystalSpireMesh.Vertex vertex, float[] base,
+                                               double cameraX, double cameraY, double cameraZ,
+                                               double worldX, double worldY, double worldZ,
+                                               double height, double age, double resonance,
+                                               double wake, double burst, double baseHue,
+                                               double elapsed) {
+        double nx = vertex.nx(), ny = vertex.ny(), nz = vertex.nz();
+        double vx = cameraX - worldX - vertex.x();
+        double vy = cameraY - worldY - vertex.y();
+        double vz = cameraZ - worldZ - vertex.z();
+        double vl = Math.max(1.0e-6, Math.sqrt(vx*vx + vy*vy + vz*vz));
+        vx /= vl; vy /= vl; vz /= vl;
+        double ndv = Math.max(0.0, nx*vx + ny*vy + nz*vz);
+        double fresnel = 0.045 + 0.955 * Math.pow(1.0 - ndv, 5.0);
+
+        double core = Math.exp(-Math.hypot(vertex.x(), vertex.z())
+            / Math.max(1.0, height * 0.42));
+        double normalizedY = Mth.clamp((float)(vertex.y() / Math.max(0.01, height)), 0.0f, 1.0f);
+        double waveFront = smoothstep(0.0, 2.4, elapsed);
+        double waveDistance = Math.abs(normalizedY - waveFront);
+        double verticalPulse = (1.0 - smoothstep(0.018, 0.105, waveDistance))
+            * smoothstep(0.0, 0.22, elapsed) * (1.0 - smoothstep(2.4, 2.75, elapsed));
+        double trailingGlow = (1.0 - smoothstep(waveFront - 0.02, waveFront + 0.34, normalizedY))
+            * smoothstep(0.0, 0.18, elapsed);
+        double wakeGlow = (0.12 + 0.38 * trailingGlow + 0.5 * verticalPulse) * wake;
+        double lit = (0.12 + 0.9 * core * core + verticalPulse * (0.3 + core))
+            * wakeGlow * (1.0 + 1.5 * resonance) + burst * 2.0;
+        double pathAbsorb = Math.exp(-Math.max(0.0, height - vertex.y())
+            / Math.max(1.0, height * 2.2) * 0.45);
+        double skyReflection = 0.08 + 0.18 * smoothstep(-0.12, 0.6, ny);
+        double groundReflection = 0.06 * (1.0 - smoothstep(-0.12, 0.02, ny));
+        double sunCatch = Math.pow(Math.max(0.0, nx * -0.42 + ny * 0.78 + nz * -0.46), 18.0) * 0.10;
+        double edge = fresnel * (0.92 + 2.15 * resonance);
+        double innerPulse = 0.5 + 0.5 * Math.sin(age * 2.1 - normalizedY * 8.0 + baseHue * 12.0);
+        double emissiveCore = core * core * (0.22 + 0.34 * innerPulse)
+            + verticalPulse * (0.55 + 0.45 * innerPulse);
+        float[] color = new float[3];
+        for (int channel = 0; channel < 3; channel++) {
+            double env = skyReflection + groundReflection + sunCatch;
+            double crystal = base[channel] * (lit * 1.82 + emissiveCore * 0.48) * pathAbsorb;
+            double edgeLight = base[channel] * edge * 1.72;
+            double whiteCore = (0.16 + 0.28 * core + 0.28 * verticalPulse + 0.12 * emissiveCore) * wakeGlow;
+            color[channel] = (float)Math.min(1.0, env * 0.72 + crystal + edgeLight + whiteCore);
+        }
+        return color;
+    }
     private static void putTextured(VertexConsumer out, PoseStack.Pose pose,
                                      CrystalSpireMesh.Vertex vertex, float[] color,
                                      double radius, double minY, double maxY) {
