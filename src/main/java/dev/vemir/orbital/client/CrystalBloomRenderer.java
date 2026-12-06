@@ -554,68 +554,99 @@ public final class CrystalBloomRenderer {
             double tipX = state.targetX() + spire.x() + ax * height;
             double tipY = state.targetY() + ay * height;
             double tipZ = state.targetZ() + spire.z() + az * height;
-            double ux = Math.cos(form.heading() + Math.PI * 0.5);
-            double uz = Math.sin(form.heading() + Math.PI * 0.5);
-            double ex = ux * Math.cos(form.rotation()) - uz * Math.sin(form.rotation());
-            double ez = ux * Math.sin(form.rotation()) + uz * Math.cos(form.rotation());
-            double e2x = ay * ez;
-            double e2y = az * ex - ax * ez;
-            double e2z = -ay * ex;
-            double e2Length = Math.sqrt(e2x * e2x + e2y * e2y + e2z * e2z);
-            if (e2Length < 1.0e-5) continue;
-            e2x /= e2Length; e2y /= e2Length; e2z /= e2Length;
+
+            // Stable orthonormal frame around the beam axis. Unlike two crossed
+            // paper-thin quads, this creates a real translucent 3D light volume.
+            double sx = -az, sy = 0.0, sz = ax;
+            double sl = Math.sqrt(sx * sx + sz * sz);
+            if (sl < 1.0e-5) { sx = 1.0; sz = 0.0; sl = 1.0; }
+            sx /= sl; sz /= sl;
+            double tx = ay * sz;
+            double ty = az * sx - ax * sz;
+            double tz = -ay * sx;
+            double tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+            if (tl < 1.0e-5) continue;
+            tx /= tl; ty /= tl; tz /= tl;
+
             float[] rgb = hueColor(form.hue() + shaderAge * 0.018);
             for (int beam = 0; beam < 2; beam++) {
                 double seed = CrystalBloomGeometry.terrainRandom(spire.index(), state.shaderSeed(), 701 + beam * 3);
                 double seed2 = CrystalBloomGeometry.terrainRandom(spire.index(), state.shaderSeed(), 702 + beam * 3);
                 double seed3 = CrystalBloomGeometry.terrainRandom(spire.index(), state.shaderSeed(), 703 + beam * 3);
-                double phi = seed * Math.PI * 2.0 + shaderAge * (0.04 + 0.06 * seed2) * (beam == 0 ? -1.0 : 1.0);
+                double phi = seed * Math.PI * 2.0
+                    + shaderAge * (0.04 + 0.06 * seed2) * (beam == 0 ? -1.0 : 1.0);
                 double tilt = 0.08 + 0.18 * seed3;
-                double radialX = ex * Math.cos(phi) + e2x * Math.sin(phi);
-                double radialY = e2y * Math.sin(phi);
-                double radialZ = ez * Math.cos(phi) + e2z * Math.sin(phi);
+                double radialX = sx * Math.cos(phi) + tx * Math.sin(phi);
+                double radialY = sy * Math.cos(phi) + ty * Math.sin(phi);
+                double radialZ = sz * Math.cos(phi) + tz * Math.sin(phi);
                 double dx = ax * Math.cos(tilt) + radialX * Math.sin(tilt);
-                double dy = ay * Math.cos(tilt) + radialY * Math.sin(tilt) + 0.25;
+                double dy = ay * Math.cos(tilt) + radialY * Math.sin(tilt);
                 double dz = az * Math.cos(tilt) + radialZ * Math.sin(tilt);
                 double dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 dx /= dl; dy /= dl; dz /= dl;
+
                 double length = 46.0;
-                double pulse = 0.55 + 0.45 * Math.pow(0.5 + 0.5 *
-                    Math.sin(shaderAge * 3.2 - length * 0.008 + seed2 * 6.0), 3.0);
-                double fall = Math.exp(-length / 240.0) * (0.65 + 0.35 * seed2);
-                double strength = beamStrength * pulse * fall;
-                double sx = -dz, sz = dx;
-                double sl = Math.sqrt(sx * sx + sz * sz);
-                if (sl < 1.0e-5) { sx = 1.0; sz = 0.0; sl = 1.0; }
-                sx /= sl; sz /= sl;
-                double tx = dy * sz - dz * 0.0;
-                double ty = dz * sx - dx * sz;
-                double tz = dx * 0.0 - dy * sx;
-                double tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
-                if (tl < 1.0e-5) { tx = 0.0; ty = 1.0; tz = 0.0; tl = 1.0; }
-                tx /= tl; ty /= tl; tz /= tl;
-                for (int segment = 0; segment < 8; segment++) {
-                    double t0 = segment / 8.0;
-                    double t1 = (segment + 1) / 8.0;
+                double pulse = 0.62 + 0.38 * Math.pow(0.5 + 0.5 *
+                    Math.sin(shaderAge * 2.6 - length * 0.008 + seed2 * 6.0), 2.0);
+                double strength = beamStrength * pulse * (0.72 + 0.28 * seed2);
+                double wobble = 0.10 * Math.sin(shaderAge * 1.35 + seed3 * 6.28);
+
+                for (int segment = 0; segment < 10; segment++) {
+                    double t0 = segment / 10.0;
+                    double t1 = (segment + 1) / 10.0;
                     double d0 = length * t0, d1 = length * t1;
-                    double w0 = 0.18 + d0 * 0.006, w1 = 0.18 + d1 * 0.006;
-                    double alpha = Math.min(0.34, strength * (0.27 + 0.20 * resonance)
-                        * Math.exp(-d0 / 330.0));
-                    for (int plane = 0; plane < 2; plane++) {
-                        double px = plane == 0 ? sx : tx;
-                        double py = plane == 0 ? 0.0 : ty;
-                        double pz = plane == 0 ? sz : tz;
-                        double[][] v = {
-                            {tipX + dx*d0 - px*w0, tipY + dy*d0 - py*w0, tipZ + dz*d0 - pz*w0},
-                            {tipX + dx*d0 + px*w0, tipY + dy*d0 + py*w0, tipZ + dz*d0 + pz*w0},
-                            {tipX + dx*d1 + px*w1, tipY + dy*d1 + py*w1, tipZ + dz*d1 + pz*w1},
-                            {tipX + dx*d1 - px*w1, tipY + dy*d1 - py*w1, tipZ + dz*d1 - pz*w1}
+                    double x0 = tipX + dx * d0 + sx * wobble * t0;
+                    double y0 = tipY + dy * d0 + sy * wobble * t0;
+                    double z0 = tipZ + dz * d0 + sz * wobble * t0;
+                    double x1 = tipX + dx * d1 + sx * wobble * t1;
+                    double y1 = tipY + dy * d1 + sy * wobble * t1;
+                    double z1 = tipZ + dz * d1 + sz * wobble * t1;
+                    double taper0 = 1.0 - 0.38 * t0;
+                    double taper1 = 1.0 - 0.38 * t1;
+                    double halo0 = (1.15 + 0.25 * resonance) * taper0;
+                    double halo1 = (1.15 + 0.25 * resonance) * taper1;
+                    double core0 = 0.30 * taper0;
+                    double core1 = 0.30 * taper1;
+
+                    // Broad soft outer shell: 12 faces make the shaft visibly volumetric.
+                    for (int side = 0; side < 12; side++) {
+                        double a0 = side * Math.PI * 2.0 / 12.0;
+                        double a1 = (side + 1) * Math.PI * 2.0 / 12.0;
+                        double c0 = Math.cos(a0), q0 = Math.sin(a0);
+                        double c1 = Math.cos(a1), q1 = Math.sin(a1);
+                        double alpha = Math.min(0.18, strength * 0.17 * Math.exp(-d0 / 110.0));
+                        double[][] p = {
+                            {x0 + (sx*c0 + tx*q0)*halo0, y0 + (sy*c0 + ty*q0)*halo0, z0 + (sz*c0 + tz*q0)*halo0},
+                            {x0 + (sx*c1 + tx*q1)*halo0, y0 + (sy*c1 + ty*q1)*halo0, z0 + (sz*c1 + tz*q1)*halo0},
+                            {x1 + (sx*c1 + tx*q1)*halo1, y1 + (sy*c1 + ty*q1)*halo1, z1 + (sz*c1 + tz*q1)*halo1},
+                            {x1 + (sx*c0 + tx*q0)*halo1, y1 + (sy*c0 + ty*q0)*halo1, z1 + (sz*c0 + tz*q0)*halo1}
                         };
-                        for (double[] p : v) {
-                            fogVertex(out, pose, p[0] - cameraX, p[1] - cameraY, p[2] - cameraZ,
-                                0.5f, 0.5f, channel(rgb[0] * 1.0f), channel(rgb[1] * 1.0f),
-                                channel(rgb[2] * 1.0f), channel((float)alpha),
-                                (float)-dx, (float)-dy, (float)-dz);
+                        for (double[] v : p) {
+                            fogVertex(out, pose, v[0]-cameraX, v[1]-cameraY, v[2]-cameraZ,
+                                0.5f, 0.5f, channel(rgb[0]), channel(rgb[1]), channel(rgb[2]),
+                                channel((float)alpha), (float)(sx*c0 + tx*q0),
+                                (float)(sy*c0 + ty*q0), (float)(sz*c0 + tz*q0));
+                        }
+                    }
+
+                    // Narrow white-hot heart inside the haze gives the beam depth and focus.
+                    for (int side = 0; side < 8; side++) {
+                        double a0 = side * Math.PI * 2.0 / 8.0;
+                        double a1 = (side + 1) * Math.PI * 2.0 / 8.0;
+                        double c0 = Math.cos(a0), q0 = Math.sin(a0);
+                        double c1 = Math.cos(a1), q1 = Math.sin(a1);
+                        double[][] p = {
+                            {x0 + (sx*c0 + tx*q0)*core0, y0 + (sy*c0 + ty*q0)*core0, z0 + (sz*c0 + tz*q0)*core0},
+                            {x0 + (sx*c1 + tx*q1)*core0, y0 + (sy*c1 + ty*q1)*core0, z0 + (sz*c1 + tz*q1)*core0},
+                            {x1 + (sx*c1 + tx*q1)*core1, y1 + (sy*c1 + ty*q1)*core1, z1 + (sz*c1 + tz*q1)*core1},
+                            {x1 + (sx*c0 + tx*q0)*core1, y1 + (sy*c0 + ty*q0)*core1, z1 + (sz*c0 + tz*q0)*core1}
+                        };
+                        for (double[] v : p) {
+                            fogVertex(out, pose, v[0]-cameraX, v[1]-cameraY, v[2]-cameraZ,
+                                0.5f, 0.5f, 245, 248, 255,
+                                channel((float)Math.min(0.42, strength * 0.38 * Math.exp(-d0 / 180.0))),
+                                (float)(sx*c0 + tx*q0), (float)(sy*c0 + ty*q0),
+                                (float)(sz*c0 + tz*q0));
                         }
                     }
                 }
