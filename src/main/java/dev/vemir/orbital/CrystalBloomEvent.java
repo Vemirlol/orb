@@ -32,13 +32,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 
 public final class CrystalBloomEvent {
-    private static final double DETONATION = 40.0;
+    private static final double DETONATION = 70.0;
     private static final int BLAST_RADIUS = 130;
     private static final int BLAST_ABOVE = 24;
     private static final int CORE_RADIUS = 16;
     private static final int TERRAIN_WORK_PER_TICK = 16;
     private static final int CORE_SKY_SLICE = 32;
-    private static final double[] CLEANUP_TIMES = {40.1, 40.8, 42.0, 44.0, 47.0};
+    private static final double[] CLEANUP_TIMES = {70.1, 70.8, 72.0, 74.0, 77.0};
 
     private final ServerLevel level;
     private final BlockPos target;
@@ -94,7 +94,10 @@ public final class CrystalBloomEvent {
             if (step.frostPart() >= 0) frostAndStrew(step.chunk(), step.frostPart());
             else if (step.skySlice() >= 0) clearCoreSkyChunk(step.chunk(), step.skySlice());
             else if (step.spireIndex() == -2) buildStumpSolidsInChunk(step.chunk());
-            else if (step.spireIndex() >= 0) digSpireFoot(step.spireIndex(), step.spireHalf());
+            else if (step.spireIndex() >= 0) {
+                if (step.spireHalf() == -2) buildSpireMound(step.spireIndex());
+                else digSpireFoot(step.spireIndex(), step.spireHalf());
+            }
             else if (step.chunk() != null) digChunk(step.chunk());
             else digFissureSegment(step.fissureIndex(), step.radius());
         }
@@ -107,7 +110,7 @@ public final class CrystalBloomEvent {
             nextLandedPiece++;
         }
         ageTicks++;
-        return ageTicks < 78 * 20 || nextTerrainStep < terrainSteps.size()
+        return ageTicks < 108 * 20 || nextTerrainStep < terrainSteps.size()
             || nextLandedPiece < landedPieces.size();
     }
 
@@ -180,9 +183,9 @@ public final class CrystalBloomEvent {
         }
         cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, SoundSource.MASTER, 10.0F, 1.0F, false));
         cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, SoundSource.MASTER, 10.0F, 1.0F, false));
-        cues.add(new SoundCue(39.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.MASTER, 10.0F, 1.0F, false));
-        cues.add(new SoundCue(41.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, SoundSource.MASTER, 10.0F, 1.0F, false));
-        cues.add(new SoundCue(45.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, SoundSource.MASTER, 9.0F, 1.0F, false));
+        cues.add(new SoundCue(69.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.MASTER, 10.0F, 1.0F, false));
+        cues.add(new SoundCue(71.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, SoundSource.MASTER, 10.0F, 1.0F, false));
+        cues.add(new SoundCue(75.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, SoundSource.MASTER, 9.0F, 1.0F, false));
         cues.sort(Comparator.comparingDouble(cue -> cue.seconds));
         return cues;
     }
@@ -209,25 +212,14 @@ public final class CrystalBloomEvent {
                 if (ageTicks < due) continue;
                 // Do not replay an old cue to a player who joined long after it ended.
                 if (ageTicks - due > 200) { cue.played.add(id); continue; }
-                // csound (no explicit source position) is heard at the listener; punch is a
-                // positional playsound at the spire, as in crystal.rs.
+                // Send an explicit mod payload and start the sound on the client.
+                // This bypasses server-side attenuation/notification paths entirely.
                 double sx = cue.positional ? cue.x : player.getX();
                 double sy = cue.positional ? cue.y : player.getY() + 1.6;
                 double sz = cue.positional ? cue.z : player.getZ();
-                // Send every cue explicitly to this player's connection. Global
-                // cues are placed at the listener so distance attenuation cannot mute
-                // them; the six crystal punches retain their world-space positions.
-                if (!cue.positional) {
-                    // Global cues are listener-local. Use the server player's notify
-                    // path instead of a manually positioned packet so the client
-                    // receives the sound at its own ear position in every dimension.
-                    player.playNotifySound(cue.sound.get(), cue.source, cue.volume, cue.pitch);
-                } else {
-                    ClientboundSoundPacket packet = new ClientboundSoundPacket(
-                        BuiltInRegistries.SOUND_EVENT.wrapAsHolder(cue.sound.get()),
-                        cue.source, sx, sy, sz, cue.volume, cue.pitch, level.random.nextLong());
-                    player.connection.send(packet);
-                }
+                player.connection.send(new dev.vemir.orbital.network.CrystalBloomSoundPayload(
+                    BuiltInRegistries.SOUND_EVENT.getKey(cue.sound.get()),
+                    sx, sy, sz, cue.volume, cue.pitch, cue.positional));
                 cue.played.add(id);
             }
         }
@@ -249,9 +241,13 @@ public final class CrystalBloomEvent {
             CrystalBloomGeometry.SpireForm form = CrystalBloomGeometry.form(i, shaderSeed);
             double holeRadius = form.radius() * 1.15 + 1.0;
             int extent = (int)Math.ceil(holeRadius + 4.0);
+            // The earth swells into a rough mound first. The small central
+            // opening is punched only just before the crystal begins to emerge.
+            steps.add(new TerrainStep(Math.max(0.0, spire.startsAt() - 1.25),
+                null, -1, 0.0, i, -2, -1, -1));
             if (extent > 22) {
-                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, 0, -1, -1));
-                steps.add(new TerrainStep(spire.startsAt() - 0.25, null, -1, 0.0, i, 1, -1, -1));
+                steps.add(new TerrainStep(spire.startsAt() - 0.25, null, -1, 0.0, i, 0, -1, -1));
+                steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, 1, -1, -1));
             } else {
                 steps.add(new TerrainStep(spire.startsAt(), null, -1, 0.0, i, -1, -1, -1));
             }
@@ -335,6 +331,51 @@ public final class CrystalBloomEvent {
                     if (!old.isAir() && !old.hasBlockEntity()) {
                         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
                     }
+                }
+            }
+        }
+    }
+
+    /**
+     * Raises a broken ring of real earth blocks around the crystal site.
+     * It is deliberately scheduled before cb_punch so the mound is visible
+     * for a short beat before the crystal breaks through its centre.
+     */
+    private void buildSpireMound(int index) {
+        CrystalBloomGeometry.Spire spire = CrystalBloomGeometry.place(index, shaderSeed);
+        CrystalBloomGeometry.SpireForm form = CrystalBloomGeometry.form(index, shaderSeed);
+        double centerX = targetX + spire.x();
+        double centerZ = targetZ + spire.z();
+        double innerRadius = 1.8 + form.radius() * 0.035;
+        double outerRadius = 6.0 + Math.min(4.0, form.radius() * 0.12);
+        int maxHeight = 2 + (int)Math.round(CrystalBloomGeometry.terrainRandom(index, shaderSeed, 0x52A) * 2.0);
+        int extent = (int)Math.ceil(outerRadius + 1.0);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        for (int z = (int)Math.floor(centerZ) - extent; z <= (int)Math.floor(centerZ) + extent; z++) {
+            for (int x = (int)Math.floor(centerX) - extent; x <= (int)Math.floor(centerX) + extent; x++) {
+                if (!level.hasChunkAt(new BlockPos(x, target.getY(), z))) continue;
+                double distance = Math.hypot(x + 0.5 - centerX, z + 0.5 - centerZ);
+                if (distance <= innerRadius || distance >= outerRadius) continue;
+
+                double radial = (distance - innerRadius) / (outerRadius - innerRadius);
+                double profile = Math.sin(Math.PI * radial);
+                double noise = CrystalBloomGeometry.terrainNoise(x, z, 2.8, shaderSeed ^ (0x52B + index));
+                int moundHeight = Math.max(1, (int)Math.round(profile * maxHeight + (noise - 0.5) * 1.4));
+                int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                BlockState ground = level.getBlockState(new BlockPos(x, surfaceY - 1, z));
+                if (!ground.isSolid() || ground.hasBlockEntity()) continue;
+
+                BlockState material = noise > 0.78 ? Blocks.GRAVEL.defaultBlockState()
+                    : noise > 0.48 ? Blocks.COARSE_DIRT.defaultBlockState()
+                    : Blocks.ROOTED_DIRT.defaultBlockState();
+                for (int layer = 0; layer < moundHeight; layer++) {
+                    pos.set(x, surfaceY + layer, z);
+                    BlockState old = level.getBlockState(pos);
+                    if (!old.isAir() && !old.canBeReplaced()) break;
+                    BlockState placed = layer == moundHeight - 1 && noise < 0.32
+                        ? Blocks.DIRT.defaultBlockState() : material;
+                    level.setBlock(pos, placed, 3);
                 }
             }
         }
