@@ -121,16 +121,14 @@ public final class CrystalBloomRenderer {
         double age = (minecraft.level.getGameTime() - state.startGameTime() + partialTick) / 20.0;
         if (age < 0.0) return;
 
-        // The post-process ray marcher is temporarily bypassed. Its reconstructed
-        // world ray is the path that kept producing camera/player-locked crystals.
-        // Render the event through a clean, identity pose stack and explicitly
-        // convert every world-space vertex to camera-relative coordinates below.
-        // This isolates and fixes the solid 3D geometry independently of GLSL.
-        // Vertex positions below are explicitly camera-relative (world - camera).
-        // RenderType's shader already receives the active level model-view matrix,
-        // which applies camera rotation. Applying event.getModelViewMatrix() to this
-        // private PoseStack as well would rotate the vertices a second time and make
-        // the world geometry appear to follow the player's view.
+        // Prefer the original ray-marched Crystal Bloom pass. Its camera transform
+        // is now built from a rotation-only view matrix and world-space camera
+        // position. If shader compilation or framebuffer setup fails, the pass
+        // returns false and the 3D mesh renderer below remains available as fallback.
+        if (CrystalBloomPostShader.render(event, minecraft, state, age)) return;
+
+        // Fallback geometry is rendered through vanilla RenderTypes with explicit
+        // camera-relative world vertices. The active level shader applies rotation.
         PoseStack poseStack = new PoseStack();
         var camera = event.getCamera().getPosition();
 
