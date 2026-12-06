@@ -388,11 +388,11 @@ public final class CrystalBloomRenderer {
                     orbitalWaveVertex(minecraft, out, pose, x0, z0, r0, frontRadius, width,
                         amplitudes[wave], envelope, travelTime, state, cameraX, cameraY, cameraZ);
                     orbitalWaveVertex(minecraft, out, pose, x1, z1, r0, frontRadius, width,
-                        amplitudes[wave], envelope, state, cameraX, cameraY, cameraZ);
+                        amplitudes[wave], envelope, travelTime, state, cameraX, cameraY, cameraZ);
                     orbitalWaveVertex(minecraft, out, pose, x2, z2, r1, frontRadius, width,
-                        amplitudes[wave], envelope, state, cameraX, cameraY, cameraZ);
+                        amplitudes[wave], envelope, travelTime, state, cameraX, cameraY, cameraZ);
                     orbitalWaveVertex(minecraft, out, pose, x3, z3, r1, frontRadius, width,
-                        amplitudes[wave], envelope, state, cameraX, cameraY, cameraZ);
+                        amplitudes[wave], envelope, travelTime, state, cameraX, cameraY, cameraZ);
                 }
             }
         }
