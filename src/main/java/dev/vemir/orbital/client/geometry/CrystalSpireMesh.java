@@ -9,9 +9,9 @@ import java.util.List;
 /**
  * CPU-side triangle mesh builder for the original Crystal Bloom convex crystal.
  *
- * The source shader describes each crystal as thirteen half-spaces: six tapered
- * hexagonal body planes, six tip planes and a closed bottom. This class intersects
- * those planes to build the same faceted solid as explicit triangles.
+ * The source shader describes each crystal as thirteen half-spaces. The client mesh
+ * refines that silhouette into twelve tapered body facets and twelve tip facets,
+ * retaining the same axial proportions while making the visible crystals richer.
  */
 public final class CrystalSpireMesh {
     private static final double SINK = 40.0;
@@ -62,16 +62,16 @@ public final class CrystalSpireMesh {
         double bodyHeight = height - tip;
         double sideSlope = (radius - topRadius) / Math.max(bodyHeight + SINK, 1.0);
 
-        List<Plane> planes = new ArrayList<>(13);
-        for (int k = 0; k < 6; k++) {
-            double angle = k * Math.PI / 3.0;
+        List<Plane> planes = new ArrayList<>(25);
+        for (int k = 0; k < 12; k++) {
+            double angle = k * TAU / 12.0;
             double nx = Math.cos(angle);
             double nz = Math.sin(angle);
-            double skew = 1.0 + 0.35 * (fract(form.hue() * 91.7 + k * 0.618) - 0.5);
+            double skew = 1.0 + 0.11 * Math.sin(k * 2.3999632297 + form.hue() * 91.7);
             planes.add(new Plane(new V(nx, sideSlope, nz), (radius - sideSlope * SINK) * skew));
         }
-        for (int k = 0; k < 6; k++) {
-            double angle = k * Math.PI / 3.0;
+        for (int k = 0; k < 12; k++) {
+            double angle = k * TAU / 12.0;
             double nx = Math.cos(angle);
             double nz = Math.sin(angle);
             double m = (topRadius - (nx * form.apexX() + nz * form.apexZ()) * topRadius) / Math.max(tip, 0.5);
