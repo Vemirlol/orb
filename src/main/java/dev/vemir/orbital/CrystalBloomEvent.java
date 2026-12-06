@@ -183,9 +183,8 @@ public final class CrystalBloomEvent {
         }
         cues.add(new SoundCue(7.3, targetX, targetY, targetZ, EventSounds.CRYSTAL_BLOOM, SoundSource.MASTER, 10.0F, 1.0F, false));
         cues.add(new SoundCue(14.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_RESONANCE, SoundSource.MASTER, 10.0F, 1.0F, false));
+        // One decisive shatter cue ends the sequence; no trailing tinkle/after stingers.
         cues.add(new SoundCue(69.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_SHATTER, SoundSource.MASTER, 10.0F, 1.0F, false));
-        cues.add(new SoundCue(71.4, targetX, targetY, targetZ, EventSounds.CRYSTAL_TINKLE, SoundSource.MASTER, 10.0F, 1.0F, false));
-        cues.add(new SoundCue(75.0, targetX, targetY, targetZ, EventSounds.CRYSTAL_AFTER, SoundSource.MASTER, 9.0F, 1.0F, false));
         cues.sort(Comparator.comparingDouble(cue -> cue.seconds));
         return cues;
     }
