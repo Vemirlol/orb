@@ -316,10 +316,10 @@ public final class CrystalBloomRenderer {
          * per second) with a cyan-white refractive crest. Here the fronts are
          * represented by continuous terrain-conforming 3D mesh ribbons, not sprites.
          */
-        final double[] speeds = {50.0, 25.0};
-        final double[] widths = {4.8, 3.7};
-        final double[] amplitudes = {1.0, 0.72};
-        final double[] strengths = {1.28, 0.98};
+        final double[] speeds = {68.0, 38.0, 22.0};
+        final double[] widths = {5.6, 4.2, 3.4};
+        final double[] amplitudes = {1.15, 0.88, 0.58};
+        final double[] strengths = {1.9, 1.45, 1.08};
         final int angularSegments = 192;
         final int radialSegments = 16;
         double cameraRadius = Math.hypot(cameraX - state.targetX(), cameraZ - state.targetZ());
@@ -393,9 +393,9 @@ public final class CrystalBloomRenderer {
         // 20 / |r - 50(t-.5)| and 5 / |r - 25(t-.5)|, with its source fade.
         double primaryError = Math.abs(radius - 50.0 * travelTime);
         double secondaryError = Math.abs(radius - 25.0 * travelTime);
-        double railgunBand = 20.0 / (primaryError + 0.35)
-            + 5.0 / (secondaryError + 0.35);
-        double railgunGlow = Mth.clamp((float)(railgunBand * 0.34 * envelope), 0.0f, 1.0f);
+        double railgunBand = 28.0 / (primaryError + 0.28)
+            + 9.0 / (secondaryError + 0.28);
+        double railgunGlow = Mth.clamp((float)(railgunBand * 0.42 * envelope), 0.0f, 1.0f);
         double glow = Math.min(1.0, envelope * (0.24 + 0.68 * crest + 0.20 * Math.abs(wake))
             + railgunGlow);
         int red = channel((float)(0.62 * glow + 0.28 * glow * crest));
@@ -935,8 +935,8 @@ public final class CrystalBloomRenderer {
         double dx = x + 0.5 - state.targetX();
         double dz = z + 0.5 - state.targetZ();
         double radius = Math.hypot(dx, dz);
-        double landingTime = 40.0 + piece.restTime();
-        if (radius > 130.0 * 1.07 + 1.0 || 40.1 + radius / 70.0 + 0.06 > landingTime) {
+        double landingTime = 70.0 + piece.restTime();
+        if (radius > 130.0 * 1.07 + 1.0 || 70.1 + radius / 70.0 + 0.06 > landingTime) {
             return ground;
         }
 
