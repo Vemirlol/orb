@@ -125,7 +125,10 @@ public final class CrystalBloomRenderer {
         // returns false and the 3D mesh renderer below remains available as fallback.
         // Keep world-space meshes active even when the post pass succeeds: it only
         // composites scene refraction and does not draw the solid spires or debris.
-        CrystalBloomPostShader.render(event, minecraft, state, age);
+        // Hold the original shader timeline at its pre-break state until the delayed
+        // detonation. At 70s, resume its original 22s break/shock sequence.
+        double shaderAge = age < 70.0 ? 0.0 : age - 48.0;
+        CrystalBloomPostShader.render(event, minecraft, state, shaderAge);
 
         // Spread terrain-footprint calculations across the growth phase. Doing
         // every fragment's ground survey on the first burst frame stalls rendering.
@@ -145,8 +148,8 @@ public final class CrystalBloomRenderer {
                 MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(bufferBuilder);
         RenderType crystalRenderType = NeoForgeRenderTypes.getTranslucentParticlesTarget(CRYSTAL_TEXTURE);
         VertexConsumer crystalConsumer = buffers.getBuffer(crystalRenderType);
-        double effectAge = age - 18.0;
-        if (age < 40.0) {
+        double effectAge = age - 48.0;
+        if (age < 70.0) {
         for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
             double elapsed = age - spire.startsAt();
             if (elapsed <= 0.0) continue;
@@ -224,8 +227,8 @@ public final class CrystalBloomRenderer {
     private static void renderCrystalFog(Minecraft minecraft, PoseStack poseStack,
                                          VertexConsumer out, EventSyncPayload state, double age,
                                          double cameraX, double cameraY, double cameraZ) {
-        if (age < 2.8 || age >= 40.0) return;
-        double eventFade = 1.0 - smoothstep(38.0, 40.0, age);
+        if (age < 2.8 || age >= 70.0) return;
+        double eventFade = 1.0 - smoothstep(68.0, 70.0, age);
         for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
             double elapsed = age - spire.startsAt();
             if (elapsed < -0.05) continue;
