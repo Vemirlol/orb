@@ -330,48 +330,91 @@ public final class CrystalBloomRenderer {
                                         PoseStack.Pose pose, EventSyncPayload state, double age,
                                         double cameraX, double cameraY, double cameraZ) {
         if (age <= CrystalBloomShockwave.START_TIME || age >= CrystalBloomShockwave.GROUND_END_TIME) return;
-        // Main blast plus two staggered pressure fronts rolling over the terrain.
-        final double[] delays = {0.0, 0.38, 0.82};
-        final double[] speeds = {170.0, 142.0, 116.0};
-        final double[] widths = {5.0, 3.6, 2.8};
-        final double[] strengths = {1.0, 0.72, 0.48};
-        int segments = 224;
+
+        /*
+         * Orbital Railgun-style ground shock: two expanding circular fronts.
+         * The reference shader produces two radial bands (50 and 25 world units
+         * per second) with a cyan-white refractive crest. Here the fronts are
+         * represented by continuous terrain-conforming 3D mesh ribbons, not sprites.
+         */
+        final double[] speeds = {50.0, 25.0};
+        final double[] widths = {3.6, 2.8};
+        final double[] amplitudes = {0.82, 0.52};
+        final double[] strengths = {1.0, 0.72};
+        final int angularSegments = 192;
+        final int radialSegments = 16;
         double cameraRadius = Math.hypot(cameraX - state.targetX(), cameraZ - state.targetZ());
-        for (int wave = 0; wave < delays.length; wave++) {
-            double dt = age - CrystalBloomShockwave.START_TIME - delays[wave];
-            if (dt <= 0.0) continue;
-            double radius = speeds[wave] * dt * (1.0 - 0.12 * Math.min(1.0, dt / 3.0));
+        double dt = age - CrystalBloomShockwave.START_TIME;
+
+        for (int wave = 0; wave < speeds.length; wave++) {
+            double travelTime = Math.max(0.0, dt - 0.5);
+            if (travelTime <= 0.0) continue;
+            double frontRadius = speeds[wave] * travelTime;
             double width = widths[wave];
-            if (Math.abs(cameraRadius - radius) > 180.0 + width) continue;
-            double envelope = Math.exp(-dt * (wave == 0 ? 0.72 : 0.48)) * strengths[wave];
-            for (int i = 0; i < segments; i++) {
-                double a0 = i * Math.PI * 2.0 / segments, a1 = (i + 1) * Math.PI * 2.0 / segments;
-                float[] spectral = spectrum((float)(i / (double)segments * 6.0 + age * 0.32 + wave * 0.13));
-                for (int band = 0; band < 3; band++) {
-                    double inner = Math.max(0.0, radius - width + 2.0 * width * band / 3.0);
-                    double outer = radius - width + 2.0 * width * (band + 1) / 3.0;
-                    double mid = (inner + outer) * 0.5;
-                    double pulse = Math.exp(-Math.pow((mid - radius) / (width * 0.72), 2.0)) * envelope;
-                    if (pulse < 0.008) continue;
-                    int red = channel((float)((0.72 + spectral[0] * 0.28) * pulse));
-                    int green = channel((float)((0.78 + spectral[1] * 0.22) * pulse));
-                    int blue = channel((float)((0.9 + spectral[2] * 0.1) * pulse));
-                    double x0=state.targetX()+Math.cos(a0)*inner, z0=state.targetZ()+Math.sin(a0)*inner;
-                    double x1=state.targetX()+Math.cos(a1)*inner, z1=state.targetZ()+Math.sin(a1)*inner;
-                    double x2=state.targetX()+Math.cos(a1)*outer, z2=state.targetZ()+Math.sin(a1)*outer;
-                    double x3=state.targetX()+Math.cos(a0)*outer, z3=state.targetZ()+Math.sin(a0)*outer;
-                    int y0=shockGroundY(minecraft,x0,z0,state.targetY()), y1=shockGroundY(minecraft,x1,z1,state.targetY());
-                    int y2=shockGroundY(minecraft,x2,z2,state.targetY()), y3=shockGroundY(minecraft,x3,z3,state.targetY());
-                    float lift=0.12f+wave*0.035f;
-                    shockVertex(out,pose,x0-cameraX,y0+lift-cameraY,z0-cameraZ,red,green,blue);
-                    shockVertex(out,pose,x1-cameraX,y1+lift-cameraY,z1-cameraZ,red,green,blue);
-                    shockVertex(out,pose,x2-cameraX,y2+lift-cameraY,z2-cameraZ,red,green,blue);
-                    shockVertex(out,pose,x3-cameraX,y3+lift-cameraY,z3-cameraZ,red,green,blue);
+            if (frontRadius < 0.5 || Math.abs(cameraRadius - frontRadius) > 180.0 + width) continue;
+
+            double envelope = Math.exp(-travelTime * 0.075) * strengths[wave];
+            for (int segment = 0; segment < angularSegments; segment++) {
+                double a0 = segment * Math.PI * 2.0 / angularSegments;
+                double a1 = (segment + 1) * Math.PI * 2.0 / angularSegments;
+
+                for (int radial = 0; radial < radialSegments; radial++) {
+                    double q0 = -1.0 + 2.0 * radial / radialSegments;
+                    double q1 = -1.0 + 2.0 * (radial + 1) / radialSegments;
+                    double r0 = frontRadius + q0 * width;
+                    double r1 = frontRadius + q1 * width;
+                    if (r1 <= 0.0) continue;
+
+                    double x0 = state.targetX() + Math.cos(a0) * r0;
+                    double z0 = state.targetZ() + Math.sin(a0) * r0;
+                    double x1 = state.targetX() + Math.cos(a1) * r0;
+                    double z1 = state.targetZ() + Math.sin(a1) * r0;
+                    double x2 = state.targetX() + Math.cos(a1) * r1;
+                    double z2 = state.targetZ() + Math.sin(a1) * r1;
+                    double x3 = state.targetX() + Math.cos(a0) * r1;
+                    double z3 = state.targetZ() + Math.sin(a0) * r1;
+
+                    orbitalWaveVertex(minecraft, out, pose, x0, z0, r0, frontRadius, width,
+                        amplitudes[wave], envelope, state, cameraX, cameraY, cameraZ);
+                    orbitalWaveVertex(minecraft, out, pose, x1, z1, r0, frontRadius, width,
+                        amplitudes[wave], envelope, state, cameraX, cameraY, cameraZ);
+                    orbitalWaveVertex(minecraft, out, pose, x2, z2, r1, frontRadius, width,
+                        amplitudes[wave], envelope, state, cameraX, cameraY, cameraZ);
+                    orbitalWaveVertex(minecraft, out, pose, x3, z3, r1, frontRadius, width,
+                        amplitudes[wave], envelope, state, cameraX, cameraY, cameraZ);
                 }
             }
         }
     }
 
+    /**
+     * Emits one vertex of the continuous orbital-style pressure surface.
+     * The raised crest, shallow trough and fading ripples make the front read
+     * as a travelling wave instead of a flat luminous circle.
+     */
+    private static void orbitalWaveVertex(Minecraft minecraft, VertexConsumer out, PoseStack.Pose pose,
+                                          double worldX, double worldZ, double radius,
+                                          double frontRadius, double width, double amplitude,
+                                          double envelope, EventSyncPayload state,
+                                          double cameraX, double cameraY, double cameraZ) {
+        double q = (radius - frontRadius) / width;
+        double crest = Math.exp(-Math.pow(q / 0.22, 2.0));
+        double trough = Math.exp(-Math.pow((Math.abs(q) - 0.58) / 0.17, 2.0));
+        double wakeDistance = Math.max(0.0, -q * width);
+        double wake = Math.sin(wakeDistance * 1.55 - frontRadius * 0.035)
+            * Math.exp(-wakeDistance * 0.22) * 0.12;
+        double displacement = amplitude * (crest - 0.22 * trough + wake) * envelope;
+        int groundY = shockGroundY(minecraft, worldX, worldZ, state.targetY());
+
+        // Pale cyan source palette; the leading crest approaches white.
+        double glow = Math.min(1.0, envelope * (0.16 + 0.92 * crest + 0.26 * Math.abs(wake)));
+        int red = channel((float)(0.62 * glow + 0.28 * glow * crest));
+        int green = channel((float)(0.93 * glow + 0.07 * glow * crest));
+        int blue = channel((float)(0.93 * glow + 0.07 * glow * crest));
+
+        shockVertex(out, pose, worldX - cameraX, groundY + 0.10 + displacement - cameraY,
+            worldZ - cameraZ, red, green, blue);
+    }
 
     /**
      * Faceted ground mesh for the geode lining. The original shader lights the
