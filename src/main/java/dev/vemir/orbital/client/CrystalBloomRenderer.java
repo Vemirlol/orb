@@ -208,6 +208,8 @@ public final class CrystalBloomRenderer {
         VertexConsumer fogConsumer = buffers.getBuffer(fogRenderType);
         renderCrystalFog(minecraft, poseStack, fogConsumer, state, age,
             camera.x, camera.y, camera.z);
+        renderPreDetonationCrystalGlow(minecraft, poseStack, fogConsumer, state, age,
+            camera.x, camera.y, camera.z);
         renderCrystalGroundBursts(minecraft, fogConsumer, poseStack.last(), state, age,
             camera.x, camera.y, camera.z);
         renderCrystalSpawnLight(minecraft, fogConsumer, poseStack.last(), state, age,
@@ -279,6 +281,80 @@ public final class CrystalBloomRenderer {
             fogQuad(out, poseStack.last(), radius * 0.52, radius * 0.52, 0.0, true,
                 Math.min(255, red + 28), Math.min(255, green + 28), Math.min(255, blue + 28), coreAlpha);
             poseStack.popPose();
+        }
+    }
+
+    /**
+     * High-intensity warning glow around every active crystal. The ground pool
+     * expands from the crystal foot, with a white-hot centre and coloured outer
+     * halo. It ramps sharply during the final seconds so the whole field clearly
+     * communicates that the detonation is imminent, even without post shaders.
+     */
+    private static void renderPreDetonationCrystalGlow(Minecraft minecraft, PoseStack poseStack,
+                                                       VertexConsumer out, EventSyncPayload state,
+                                                       double age, double cameraX, double cameraY,
+                                                       double cameraZ) {
+        if (age < 1.0 || age >= 70.0) return;
+        double warning = smoothstep(42.0, 67.0, age);
+        double finalSurge = smoothstep(61.0, 69.4, age);
+        double eventFade = 1.0 - smoothstep(69.65, 70.0, age);
+        double globalPulse = 0.82 + 0.18 * Math.sin(age * 2.8)
+            + 0.20 * finalSurge * Math.pow(0.5 + 0.5 * Math.sin(age * 5.2), 3.0);
+
+        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
+            double elapsed = age - spire.startsAt();
+            if (elapsed < 0.0) continue;
+            CrystalBloomGeometry.Growth growth =
+                CrystalBloomGeometry.growth(spire.index(), elapsed, spire.height());
+            if (growth.heightFraction() < 0.035) continue;
+
+            double wx = state.targetX() + spire.x();
+            double wz = state.targetZ() + spire.z();
+            double dx = wx - cameraX, dz = wz - cameraZ;
+            if (dx * dx + dz * dz > 190.0 * 190.0) continue;
+
+            int groundY = shockGroundY(minecraft, wx, wz, state.targetY());
+            CrystalBloomGeometry.SpireForm form =
+                CrystalBloomGeometry.form(spire.index(), state.shaderSeed());
+            float[] hue = hueColor(form.hue() + age * 0.009);
+            double localGrow = smoothstep(0.0, 1.8, elapsed);
+            double pulse = globalPulse * (0.86 + 0.14 * Math.sin(age * 4.0 + spire.index() * 1.73));
+            double strength = eventFade * localGrow * (0.42 + 0.48 * warning + 0.42 * finalSurge) * pulse;
+            double radius = Math.max(9.0, Math.min(23.0, form.radius() * 0.82 + 7.0));
+            int red = channel(Math.min(1.0f, hue[0] * 0.92f + 0.08f));
+            int green = channel(Math.min(1.0f, hue[1] * 0.92f + 0.08f));
+            int blue = channel(Math.min(1.0f, hue[2] * 0.92f + 0.08f));
+
+            poseStack.pushPose();
+            poseStack.translate(dx, groundY + 0.24 - cameraY, dz);
+            PoseStack.Pose pose = poseStack.last();
+            fogQuad(out, pose, radius, radius, 0.0, true,
+                red, green, blue, channel((float)Math.min(0.58, strength * 0.52)));
+            fogQuad(out, pose, radius * 0.63, radius * 0.63, 0.0, true,
+                Math.min(255, red + 22), Math.min(255, green + 22), Math.min(255, blue + 22),
+                channel((float)Math.min(0.72, strength * (0.62 + 0.10 * finalSurge))));
+            fogQuad(out, pose, radius * 0.28, radius * 0.28, 0.0, true,
+                255, 248, 255, channel((float)Math.min(0.82, strength * (0.48 + 0.26 * finalSurge))));
+            poseStack.popPose();
+
+            double coronaHeight = Math.min(18.0, 5.0 + growth.heightFraction() * 8.0);
+            double halfWidth = 1.7 + 1.3 * warning + 1.0 * finalSurge;
+            int coronaAlpha = channel((float)Math.min(0.44, strength * (0.25 + 0.18 * finalSurge)));
+            for (int sheet = 0; sheet < 4; sheet++) {
+                double a = sheet * Math.PI * 0.5 + form.heading();
+                double nx = -Math.sin(a) * halfWidth;
+                double nz = Math.cos(a) * halfWidth;
+                double baseY = groundY + 0.25 - cameraY;
+                double topY = baseY + coronaHeight;
+                fogVertex(out, poseStack.last(), dx - nx, baseY, dz - nz, 0.0f, 1.0f,
+                    red, green, blue, coronaAlpha, 0.0f, 0.0f, 1.0f);
+                fogVertex(out, poseStack.last(), dx + nx, baseY, dz + nz, 1.0f, 1.0f,
+                    red, green, blue, coronaAlpha, 0.0f, 0.0f, 1.0f);
+                fogVertex(out, poseStack.last(), dx + nx * 0.25, topY, dz + nz * 0.25, 1.0f, 0.0f,
+                    255, 248, 255, channel(coronaAlpha * 0.12f), 0.0f, 0.0f, 1.0f);
+                fogVertex(out, poseStack.last(), dx - nx * 0.25, topY, dz - nz * 0.25, 0.0f, 0.0f,
+                    255, 248, 255, channel(coronaAlpha * 0.12f), 0.0f, 0.0f, 1.0f);
+            }
         }
     }
 
@@ -699,7 +775,7 @@ public final class CrystalBloomRenderer {
                 shaderTime * (9.0 + spire.index() * 0.31) + spire.index() * 2.9);
             double pulse = Mth.clamp((float)(slowFlicker * fastFlicker), 0.28f, 1.0f);
             // The crystals visibly strain and strobe as detonation approaches.
-            double alphaStrength = 0.16 + 0.28 * resonance + 0.30 * nearBurst;
+            double alphaStrength = 0.30 + 0.34 * resonance + 0.34 * nearBurst;
             int alpha = channel((float)(alphaStrength * strength * pulse));
             if (alpha < 2) continue;
 
