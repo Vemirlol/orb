@@ -125,9 +125,11 @@ public final class CrystalBloomRenderer {
         // returns false and the 3D mesh renderer below remains available as fallback.
         // Keep world-space meshes active even when the post pass succeeds: it only
         // composites scene refraction and does not draw the solid spires or debris.
-        // Hold the original shader timeline at its pre-break state until the delayed
-        // detonation. At 70s, resume its original 22s break/shock sequence.
-        double shaderAge = age < 70.0 ? 0.0 : age - 48.0;
+        // Keep the original 0..31s shader timeline aligned with the event's
+        // 48s delay. Freezing this at zero until detonation suppresses every
+        // pre-break post effect: crystal aura and air refraction need seconds 14..22.
+        // At event age 70s the shader reaches its original detonation time (22s).
+        double shaderAge = age - 48.0;
         CrystalBloomPostShader.render(event, minecraft, state, shaderAge);
 
         // Spread terrain-footprint calculations across the growth phase. Doing
