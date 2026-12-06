@@ -81,5 +81,7 @@ tasks.register('generateCrystalBloomAudio', Exec) {
 }
 
 tasks.named('processResources') {
-    dependsOn tasks.named('generateCrystalBloomAudio')
+    // Use the original Crystal Bloom recordings. The procedural replacement is
+    // intentionally not part of the normal build; only decode the preserved sources.
+    dependsOn tasks.named('decodeCrystalBloomAudio')
 }
