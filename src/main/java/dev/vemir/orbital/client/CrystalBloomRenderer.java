@@ -316,9 +316,9 @@ public final class CrystalBloomRenderer {
                     {Math.cos(a0) * r1, Math.sin(a0) * r1}
                 };
                 float[] rgb = hueColor((a0 + a1) / (Math.PI * 4.0) + mid * 0.0015 + shaderAge * 0.012);
-                int cr = channel(rgb[0] * (0.55 + 0.45 * resonance));
-                int cg = channel(rgb[1] * (0.55 + 0.45 * resonance));
-                int cb = channel(rgb[2] * (0.55 + 0.45 * resonance));
+                int cr = channel((float)(rgb[0] * (0.55 + 0.45 * resonance)));
+                int cg = channel((float)(rgb[1] * (0.55 + 0.45 * resonance)));
+                int cb = channel((float)(rgb[2] * (0.55 + 0.45 * resonance)));
                 for (double[] p : v) {
                     double wx = state.targetX() + p[0];
                     double wz = state.targetZ() + p[1];
