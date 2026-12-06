@@ -115,7 +115,7 @@ public final class CrystalSpireMesh {
             }
 
             V worldApex = transform(apex, e1, axis, e2);
-            V worldNormal = transform(axis, e1, axis, e2).normalized();
+            V worldNormal = transform(new V(0, 1, 0), e1, axis, e2).normalized();
             int apexIndex = vertices.size();
             vertices.add(new Vertex((float)worldApex.x(), (float)worldApex.y(), (float)worldApex.z(),
                 (float)worldNormal.x(), (float)worldNormal.y(), (float)worldNormal.z(),
