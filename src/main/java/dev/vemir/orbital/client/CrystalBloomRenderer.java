@@ -610,14 +610,21 @@ public final class CrystalBloomRenderer {
                 color[i] = Math.min(1.0f, color[i] * intensity * 1.22f + 0.16f * intensity);
             poseStack.pushPose();
             poseStack.translate(dx, dy, dz);
-            float ax = (float)(0.25 + mote.randomX());
-            float ay = 1.0f;
-            float az = (float)(0.25 + mote.randomY());
-            poseStack.mulPose(new Quaternionf().rotationAxis((float)(age * 1.8 + mote.layer()),
+            float ax = (float)(0.15 + mote.randomX());
+            float ay = (float)(0.45 + mote.randomZ());
+            float az = (float)(0.15 + mote.randomY());
+            double spinRate = 0.45 + 2.35 * mote.randomZ();
+            double spinPhase = mote.randomY() * Math.PI * 2.0;
+            poseStack.mulPose(new Quaternionf().rotationAxis((float)(age * spinRate + spinPhase),
                 new Vector3f(ax, ay, az).normalize()));
-            float scale = (float)(mote.size() * (1.05 + 0.22 * Math.sin(age * 2.0 + mote.randomY() * 20.0)));
-            // Turn the tiny octahedra into recognizable elongated crystal splinters.
-            poseStack.scale(scale * 0.78f, scale * (1.75f + 0.55f * (float)mote.randomZ()), scale * 0.78f);
+            float scale = (float)(mote.size() * (0.72 + 0.62 * Math.sin(age * (1.1 + mote.randomX() * 2.0)
+                + mote.randomY() * 20.0)));
+            // Three silhouettes: needle splinters, compact chips and broad flakes.
+            double shape = mote.randomZ();
+            float sx = shape < 0.28 ? 0.58f : shape > 0.78 ? 1.18f : 0.78f;
+            float sy = shape < 0.28 ? 2.65f : shape > 0.78 ? 0.92f : 1.75f;
+            float sz = shape > 0.78 ? 1.22f : 0.72f;
+            poseStack.scale(scale * sx, scale * sy, scale * sz);
             writeMesh(out, poseStack.last(), mesh, color);
             poseStack.popPose();
         }
@@ -1033,16 +1040,19 @@ public final class CrystalBloomRenderer {
             double skyReflection = 0.08 + 0.18 * smoothstep(-0.12, 0.6, ny);
             double groundReflection = 0.06 * (1.0 - smoothstep(-0.12, 0.02, ny));
             double sunCatch = Math.pow(Math.max(0.0, nx * -0.42 + ny * 0.78 + nz * -0.46), 18.0) * 0.48;
-            double edge = fresnel * (0.72 + 1.65 * resonance);
-            double facet = 0.58 + 0.26 * Math.max(0.0, nx * -0.38 + ny * 0.82 + nz * -0.42)
-                + 0.035 * ((tri / 3 * 7) % 4);
+            double edge = fresnel * (0.92 + 2.15 * resonance);
+            double innerPulse = 0.5 + 0.5 * Math.sin(age * 2.1 - normalizedY * 8.0 + baseHue * 12.0);
+            double emissiveCore = core * core * (0.22 + 0.34 * innerPulse)
+                + verticalPulse * (0.55 + 0.45 * innerPulse);
+            double facet = 0.54 + 0.30 * Math.max(0.0, nx * -0.38 + ny * 0.82 + nz * -0.42)
+                + 0.045 * ((tri / 3 * 7) % 4);
 
             float[] color = new float[3];
             for (int channel = 0; channel < 3; channel++) {
                 double env = skyReflection + groundReflection + sunCatch;
-                double crystal = base[channel] * lit * 1.6 * pathAbsorb;
-                double edgeLight = base[channel] * edge * 1.42;
-                double whiteCore = (0.12 + 0.22 * core + 0.18 * verticalPulse) * wakeGlow;
+                double crystal = base[channel] * (lit * 1.82 + emissiveCore * 0.48) * pathAbsorb;
+                double edgeLight = base[channel] * edge * 1.72;
+                double whiteCore = (0.16 + 0.28 * core + 0.28 * verticalPulse + 0.12 * emissiveCore) * wakeGlow;
                 color[channel] = (float)Math.min(1.0,
                     (env * 0.72 + crystal + edgeLight + whiteCore) * facet);
             }
