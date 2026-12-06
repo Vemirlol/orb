@@ -189,7 +189,8 @@ public final class CrystalBloomRenderer {
                 camera.x, camera.y, camera.z, elapsed);
             poseStack.popPose();
         }
-            renderOrbiters(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
+            // Orbiters use the original 0..22s shader clock, not the delayed event clock.
+            renderOrbiters(poseStack, crystalConsumer, state, effectAge, camera.x, camera.y, camera.z);
         } else {
             renderDebris(minecraft, poseStack, crystalConsumer, state, effectAge, camera.x, camera.y, camera.z);
         }
@@ -318,7 +319,9 @@ public final class CrystalBloomRenderer {
          * per second) with a cyan-white refractive crest. Here the fronts are
          * represented by continuous terrain-conforming 3D mesh ribbons, not sprites.
          */
-        final double[] speeds = {68.0, 38.0, 22.0};
+        // Keep the leading ground crest synchronized with the shader/fissure front (170 blocks/s);
+        // the two slower bands are trailing luminous echoes, not the physical shock front.
+        final double[] speeds = {CrystalBloomShockwave.GROUND_SPEED, 85.0, 42.0};
         final double[] widths = {5.6, 4.2, 3.4};
         final double[] amplitudes = {1.15, 0.88, 0.58};
         final double[] strengths = {1.9, 1.45, 1.08};
