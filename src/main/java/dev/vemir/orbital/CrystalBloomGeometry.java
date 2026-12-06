@@ -41,7 +41,7 @@ public final class CrystalBloomGeometry {
         if (i < 0 || i >= SPIRE_COUNT) throw new IllegalArgumentException("spire index must be 0..45");
         if (i < 5) {
             double a = mh(0, seed, 1) * TAU + i * 2.39996 + (mh(i, seed, 2) - 0.5) * 0.5;
-            double r = 42.0 + 34.0 * mh(i, seed, 3);
+            double r = 20.0 + 24.0 * mh(i, seed, 3);
             double t = 3.5 + i * 0.62 + (mh(i, seed, 4) - 0.5) * 0.12;
             return new Spire(i, Math.cos(a) * r, Math.sin(a) * r, t,
                 170.0 + 80.0 * mh(i, seed, 5));
@@ -55,8 +55,10 @@ public final class CrystalBloomGeometry {
         int j = (i - 6) % 4;
         double fc = c;
         double ac = mh(7, seed, 6) * TAU + fc * 2.39996 + (mh(c, seed, 7) - 0.5) * 0.4;
-        double rc = 34.0 + 108.0 * Math.sqrt((fc + 0.5) / 10.0)
-            + (mh(c, seed, 8) - 0.5) * 16.0;
+        double baseRadius = c < 2
+            ? 26.0 + 88.0 * Math.sqrt((fc + 0.5) / 10.0)
+            : 34.0 + 108.0 * Math.sqrt((fc + 0.5) / 10.0);
+        double rc = baseRadius + (mh(c, seed, 8) - 0.5) * 16.0;
         double x = Math.cos(ac) * rc;
         double z = Math.sin(ac) * rc;
         if (j > 0) {
