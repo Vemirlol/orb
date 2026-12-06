@@ -46,7 +46,7 @@ public final class CrystalBloomRenderer {
     private static final ResourceLocation CRYSTAL_FOG_TEXTURE = ResourceLocation.fromNamespaceAndPath(
         "orbital_events", "textures/entity/crystal_bloom_fog.png");
     // Original crystalbloom.wgsl: shard debris finishes its visible burst by CB_END.
-    private static final double DEBRIS_VISUAL_END = 31.0;
+    private static final double DEBRIS_VISUAL_END = 49.0;
     private static EventSyncPayload lastCrystalState;
     private static int debrisSeed = Integer.MIN_VALUE;
     private static long debrisStartTime = Long.MIN_VALUE;
@@ -143,7 +143,8 @@ public final class CrystalBloomRenderer {
                 MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(bufferBuilder);
         RenderType crystalRenderType = NeoForgeRenderTypes.getTranslucentParticlesTarget(CRYSTAL_TEXTURE);
         VertexConsumer crystalConsumer = buffers.getBuffer(crystalRenderType);
-        if (age < 22.0) {
+        double effectAge = age >= 40.0 ? age - 18.0 : age;
+        if (age < 40.0) {
         for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
             double elapsed = age - spire.startsAt();
             if (elapsed <= 0.0) continue;
@@ -178,12 +179,12 @@ public final class CrystalBloomRenderer {
             writeCrystalMesh(minecraft, crystalConsumer, poseStack.last(), mesh, form.hue(), elapsed,
                 spire.x(), spire.z(), grownHeight, state.targetX() + spire.x(),
                 state.targetY(), state.targetZ() + spire.z(),
-                camera.x, camera.y, camera.z, age);
+                camera.x, camera.y, camera.z, Math.min(age, 22.0));
             poseStack.popPose();
         }
             renderOrbiters(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
         } else {
-            renderDebris(minecraft, poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
+            renderDebris(minecraft, poseStack, crystalConsumer, state, effectAge, camera.x, camera.y, camera.z);
         }
 
         renderMotes(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
@@ -199,10 +200,10 @@ public final class CrystalBloomRenderer {
         VertexConsumer fogConsumer = buffers.getBuffer(fogRenderType);
         renderCrystalFog(minecraft, poseStack, fogConsumer, state, age,
             camera.x, camera.y, camera.z);
-        renderShockwave(minecraft, fogConsumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
-        renderFissures(minecraft, fogConsumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
-        renderCraterLining(minecraft, fogConsumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
-        renderLateWellGlow(minecraft, fogConsumer, poseStack.last(), state, age, camera.x, camera.y, camera.z);
+        renderShockwave(minecraft, fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
+        renderFissures(minecraft, fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
+        renderCraterLining(minecraft, fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
+        renderLateWellGlow(minecraft, fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
         buffers.endBatch(fogRenderType);
             }
         } finally {
@@ -221,8 +222,8 @@ public final class CrystalBloomRenderer {
     private static void renderCrystalFog(Minecraft minecraft, PoseStack poseStack,
                                          VertexConsumer out, EventSyncPayload state, double age,
                                          double cameraX, double cameraY, double cameraZ) {
-        if (age < 2.8 || age >= 22.0) return;
-        double eventFade = 1.0 - smoothstep(20.0, 22.0, age);
+        if (age < 2.8 || age >= 40.0) return;
+        double eventFade = 1.0 - smoothstep(38.0, 40.0, age);
         for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
             double elapsed = age - spire.startsAt();
             if (elapsed < -0.05) continue;
