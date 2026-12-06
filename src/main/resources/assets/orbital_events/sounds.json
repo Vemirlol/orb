@@ -93,7 +93,7 @@
     "subtitle": "subtitles.orbital_events.crystal_resonance",
     "sounds": [
       {
-        "name": "orbital_events:crystalbloom/tinkle",
+        "name": "orbital_events:crystalbloom/resonance",
         "attenuation_distance": 256
       }
     ]
@@ -102,7 +102,7 @@
     "subtitle": "subtitles.orbital_events.crystal_shatter",
     "sounds": [
       {
-        "name": "orbital_events:crystalbloom/after",
+        "name": "orbital_events:crystalbloom/shatter",
         "attenuation_distance": 256
       }
     ]
