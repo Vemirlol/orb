@@ -297,14 +297,14 @@ public final class CrystalBloomRenderer {
         if (fade <= 0.005) return;
 
         // Broad low haze: overlapping rings fade out instead of forming a hard disc.
-        final int rings = 10;
-        final int segments = 72;
+        final int rings = 6;
+        final int segments = 40;
         for (int ring = 0; ring < rings; ring++) {
             double r0 = reach * ring / rings;
             double r1 = reach * (ring + 1) / rings;
             double mid = (r0 + r1) * 0.5;
             double radial = Math.exp(-mid / 88.0) * (0.55 + 0.45 * Math.sin(mid * 0.075 - shaderAge * 1.7));
-            double alphaValue = Math.min(0.34, (0.10 + 0.20 * resonance) * radial * fade * throb);
+            double alphaValue = Math.min(0.16, (0.055 + 0.095 * resonance) * radial * fade * throb);
             if (alphaValue < 0.003) continue;
             for (int segment = 0; segment < segments; segment++) {
                 double a0 = segment * Math.PI * 2.0 / segments;
@@ -362,7 +362,7 @@ public final class CrystalBloomRenderer {
                 for (double[] p : v) {
                     int gy = shockGroundY(minecraft, p[0], p[1], state.targetY());
                     fogVertex(out, pose, p[0] - cameraX, gy + 0.22 - cameraY, p[1] - cameraZ,
-                        0.5f, 0.5f, cr, cg, cb, channel((float)Math.min(0.85, vein)),
+                        0.5f, 0.5f, cr, cg, cb, channel((float)Math.min(0.42, vein)),
                         0.0f, 1.0f, 0.0f);
                 }
             }
@@ -414,7 +414,7 @@ public final class CrystalBloomRenderer {
                 double seed2 = CrystalBloomGeometry.terrainRandom(spire.index(), state.shaderSeed(), 702 + beam * 3);
                 double seed3 = CrystalBloomGeometry.terrainRandom(spire.index(), state.shaderSeed(), 703 + beam * 3);
                 double phi = seed * Math.PI * 2.0 + shaderAge * (0.04 + 0.06 * seed2) * (beam == 0 ? -1.0 : 1.0);
-                double tilt = 0.30 + 0.55 * seed3;
+                double tilt = 0.08 + 0.18 * seed3;
                 double radialX = ex * Math.cos(phi) + e2x * Math.sin(phi);
                 double radialY = e2y * Math.sin(phi);
                 double radialZ = ez * Math.cos(phi) + e2z * Math.sin(phi);
@@ -423,7 +423,7 @@ public final class CrystalBloomRenderer {
                 double dz = az * Math.cos(tilt) + radialZ * Math.sin(tilt);
                 double dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 dx /= dl; dy /= dl; dz /= dl;
-                double length = 145.0;
+                double length = 46.0;
                 double pulse = 0.55 + 0.45 * Math.pow(0.5 + 0.5 *
                     Math.sin(shaderAge * 3.2 - length * 0.008 + seed2 * 6.0), 3.0);
                 double fall = Math.exp(-length / 240.0) * (0.65 + 0.35 * seed2);
@@ -442,7 +442,7 @@ public final class CrystalBloomRenderer {
                     double t0 = segment / 8.0;
                     double t1 = (segment + 1) / 8.0;
                     double d0 = length * t0, d1 = length * t1;
-                    double w0 = 0.42 + d0 * 0.018, w1 = 0.42 + d1 * 0.018;
+                    double w0 = 0.18 + d0 * 0.006, w1 = 0.18 + d1 * 0.006;
                     double alpha = Math.min(0.34, strength * (0.27 + 0.20 * resonance)
                         * Math.exp(-d0 / 330.0));
                     for (int plane = 0; plane < 2; plane++) {
@@ -627,8 +627,8 @@ public final class CrystalBloomRenderer {
         final double[] widths = {10.5, 7.8, 5.4, 3.8};
         final double[] amplitudes = {4.6, 3.1, 1.9, 1.0};
         final double[] strengths = {3.4, 2.5, 1.75, 1.2};
-        final int angularSegments = 192;
-        final int radialSegments = 20;
+        final int angularSegments = 72;
+        final int radialSegments = 8;
         double cameraRadius = Math.hypot(cameraX - state.targetX(), cameraZ - state.targetZ());
         double dt = age - CrystalBloomShockwave.START_TIME;
 
@@ -711,7 +711,7 @@ public final class CrystalBloomRenderer {
 
         // Keep the same crest geometry and travel profile, but let the terrain
         // and scenery show through the shock front instead of making it opaque.
-        int alpha = channel((float)(0.46 * glow));
+        int alpha = channel((float)(0.19 * glow));
         shockVertex(out, pose, worldX - cameraX, groundY + 0.10 + displacement - cameraY,
             worldZ - cameraZ, red, green, blue, alpha);
     }
@@ -726,9 +726,9 @@ public final class CrystalBloomRenderer {
                                            double cameraX, double cameraY, double cameraZ) {
         if (age < 22.1 || age >= 31.0) return;
         double after = 1.0 - smoothstep(28.0, 31.0, age);
-        int rings = 26;
-        int segments = 96;
-        double step = 4.0;
+        int rings = 18;
+        int segments = 48;
+        double step = 6.0;
         for (int ring = 0; ring < rings; ring++) {
             double r0 = Math.max(2.0, ring * step);
             double r1 = (ring + 1) * step;
@@ -818,13 +818,13 @@ public final class CrystalBloomRenderer {
         double dt = age - 22.0;
         if (dt < 0.0 || dt > 6.0) return;
         double flashRadius = 28.0 + 520.0 * Math.min(dt, 0.65);
-        double flashAlpha = 0.42 * Math.exp(-dt * 4.2);
+        double flashAlpha = 0.16 * Math.exp(-dt * 4.2);
         double domeRadius = 42.0 + 275.0 * (1.0 - Math.exp(-dt * 1.05));
-        double domeAlpha = 0.28 * Math.exp(-dt * 0.34);
+        double domeAlpha = 0.10 * Math.exp(-dt * 0.34);
         double cx = state.targetX() - cameraX;
         double cy = state.targetY() + 38.0 - cameraY;
         double cz = state.targetZ() - cameraZ;
-        final int longitude = 48, latitude = 20;
+        final int longitude = 32, latitude = 12;
         for (int layer = 0; layer < 2; layer++) {
             double radius = layer == 0 ? flashRadius : domeRadius;
             double opacity = layer == 0 ? flashAlpha : domeAlpha;
@@ -867,7 +867,7 @@ public final class CrystalBloomRenderer {
         for (int fissure = 0; fissure < CrystalBloomGeometry.CRACK_COUNT; fissure++) {
             CrystalBloomGeometry.Fissure crack = CrystalBloomGeometry.fissure(fissure, state.shaderSeed());
             double length = crack.length();
-            for (double r = CrystalBloomGeometry.CRACK_START_RADIUS; r < length; r += 2.0) {
+            for (double r = CrystalBloomGeometry.CRACK_START_RADIUS; r < length; r += 4.0) {
                 double openedAt = CrystalBloomGeometry.fissureOpenTime(r);
                 if (age < openedAt || age >= 31.0) continue;
                 double heading = CrystalBloomGeometry.fissureAngle(fissure, r, state.shaderSeed());
