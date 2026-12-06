@@ -187,7 +187,7 @@ public final class CrystalBloomRenderer {
             renderDebris(minecraft, poseStack, crystalConsumer, state, effectAge, camera.x, camera.y, camera.z);
         }
 
-        renderMotes(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
+        renderMotes(poseStack, crystalConsumer, state, effectAge, camera.x, camera.y, camera.z);
         // The source glitter pass is five expanding spherical shells. The desired
         // Crystal Bloom presentation keeps the actual spire debris but omits this
         // decorative point-shell layer, which looked like particle spheres.
