@@ -128,13 +128,12 @@ public final class CrystalBloomRenderer {
         // Render the event through a clean, identity pose stack and explicitly
         // convert every world-space vertex to camera-relative coordinates below.
         // This isolates and fixes the solid 3D geometry independently of GLSL.
+        // Vertex positions below are explicitly camera-relative (world - camera).
+        // RenderType's shader already receives the active level model-view matrix,
+        // which applies camera rotation. Applying event.getModelViewMatrix() to this
+        // private PoseStack as well would rotate the vertices a second time and make
+        // the world geometry appear to follow the player's view.
         PoseStack poseStack = new PoseStack();
-        // The stage model-view matrix carries camera orientation and may include
-        // translation. Geometry is camera-relative, so retain rotation only.
-        Matrix4f cameraRotation = new Matrix4f(event.getModelViewMatrix());
-        cameraRotation.m30(0.0F).m31(0.0F).m32(0.0F);
-        poseStack.last().pose().set(cameraRotation);
-        poseStack.last().normal().set(new Matrix3f(cameraRotation));
         var camera = event.getCamera().getPosition();
 
         poseStack.pushPose();
