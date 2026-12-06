@@ -3,7 +3,8 @@ set -euo pipefail
 
 ROOT="src/main/resources/assets/orbital_events/sounds/crystalbloom"
 TMP="build/crystal-audio"
-mkdir -p "$TMP"
+GENERATED="build/generated/crystalBloomResources/assets/orbital_events/sounds/crystalbloom"
+mkdir -p "$TMP" "$GENERATED"
 
 command -v ffmpeg >/dev/null 2>&1 || {
   echo "ffmpeg is required to generate Crystal Bloom audio" >&2
@@ -46,11 +47,19 @@ ffmpeg -hide_banner -loglevel error -y -i "$ROOT/shatter.ogg" \
   -af "asetrate=44100*0.94,aresample=44100,atempo=1.06383,highpass=f=28,lowpass=f=9800,aecho=0.84:0.72:88|176|320:0.22|0.12|0.06,afade=t=out:st=15.45:d=1.5" \
   -t 16.95 -c:a libvorbis -q:a 5 "$TMP/shatter.ogg"
 
-for name in wake bloom punch1 punch2 punch3 resonance shatter; do
+# Four existing resource files stay in src/main/resources. The three punch
+# files replace the decoded base64 copies in Gradle's generated resource folder.
+for name in wake bloom resonance shatter; do
   install -m 0644 "$TMP/$name.ogg" "$ROOT/$name.ogg"
+done
+for name in punch1 punch2 punch3; do
+  install -m 0644 "$TMP/$name.ogg" "$GENERATED/$name.ogg"
 done
 
 echo "Generated Crystal Bloom audio:"
-for name in wake bloom punch1 punch2 punch3 resonance shatter; do
+for name in wake bloom resonance shatter; do
   ffprobe -v error -show_entries format=duration -of csv=p=0 "$ROOT/$name.ogg" | awk -v n="$name" '{print n ": " $1 " s"}'
+done
+for name in punch1 punch2 punch3; do
+  ffprobe -v error -show_entries format=duration -of csv=p=0 "$GENERATED/$name.ogg" | awk -v n="$name" '{print n ": " $1 " s"}'
 done
