@@ -30,6 +30,7 @@ import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.NeoForgeRenderTypes;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 
@@ -140,7 +141,7 @@ public final class CrystalBloomRenderer {
             // closed every frame; otherwise off-heap memory grows during the event.
             try (ByteBufferBuilder bufferBuilder = new ByteBufferBuilder(256)) {
                 MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(bufferBuilder);
-        RenderType crystalRenderType = RenderType.entityTranslucent(CRYSTAL_TEXTURE);
+        RenderType crystalRenderType = NeoForgeRenderTypes.getTranslucentParticlesTarget(CRYSTAL_TEXTURE);
         VertexConsumer crystalConsumer = buffers.getBuffer(crystalRenderType);
         if (age < 22.0) {
         for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
@@ -191,7 +192,7 @@ public final class CrystalBloomRenderer {
 
         // A separate soft-textured pass adds low-density mist around the rising spires.
         // It uses ordinary translucent geometry so it remains compatible with GL 3.2.
-        RenderType fogRenderType = RenderType.entityTranslucent(CRYSTAL_FOG_TEXTURE);
+        RenderType fogRenderType = NeoForgeRenderTypes.getTranslucentParticlesTarget(CRYSTAL_FOG_TEXTURE);
         VertexConsumer fogConsumer = buffers.getBuffer(fogRenderType);
         renderCrystalFog(minecraft, poseStack, fogConsumer, state, age,
             camera.x, camera.y, camera.z);
