@@ -965,7 +965,7 @@ public final class CrystalBloomRenderer {
             poseStack.mulPose(new Quaternionf().rotationAxis((float)rotation,
                 new Vector3f((float)piece.spinX(), (float)piece.spinY(), (float)piece.spinZ())));
             poseStack.scale((float)scale, (float)scale, (float)scale);
-            writeMesh(consumer, poseStack.last(), piece.mesh(), familyColor(piece.family()));
+            writeMesh(consumer, poseStack.last(), piece.mesh(), familyColor(piece.family()), 1.65f);
             poseStack.popPose();
         }
     }
@@ -1228,6 +1228,12 @@ public final class CrystalBloomRenderer {
 
     private static void writeMesh(VertexConsumer out, PoseStack.Pose pose,
                                   CrystalSpireMesh.Mesh mesh, float[] hue) {
+        writeMesh(out, pose, mesh, hue, 1.0f);
+    }
+
+    /** Emissive variant used for airborne shards so they retain their crystal colour while falling. */
+    private static void writeMesh(VertexConsumer out, PoseStack.Pose pose,
+                                  CrystalSpireMesh.Mesh mesh, float[] hue, float emission) {
         int[] indices = mesh.indices();
         var vertices = mesh.vertices();
         double uvRadius = textureRadius(mesh);
@@ -1243,7 +1249,7 @@ public final class CrystalBloomRenderer {
             float nz = (a.nz() + b.nz() + c.nz()) / 3.0f;
             float light = Math.max(0.0f, nx * -0.38f + ny * 0.82f + nz * -0.42f);
             float facet = 0.48f + 0.47f * light + 0.025f * ((triangle / 3 * 7) % 4);
-            float[] faceColor = {hue[0] * facet, hue[1] * facet, hue[2] * facet};
+            float[] faceColor = {Math.min(1.0f, hue[0] * facet * emission + 0.12f * (emission - 1.0f)), Math.min(1.0f, hue[1] * facet * emission + 0.12f * (emission - 1.0f)), Math.min(1.0f, hue[2] * facet * emission + 0.12f * (emission - 1.0f))};
             putTextured(out, pose, a, faceColor, uvRadius, uvMinY, uvMaxY);
             putTextured(out, pose, b, faceColor, uvRadius, uvMinY, uvMaxY);
             putTextured(out, pose, c, faceColor, uvRadius, uvMinY, uvMaxY);
