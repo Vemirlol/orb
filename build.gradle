@@ -73,6 +73,7 @@ tasks.register('decodeCrystalBloomAudio') {
 tasks.register('generateCrystalBloomAudio', Exec) {
     dependsOn tasks.named('decodeCrystalBloomAudio')
     inputs.file(file('scripts/build_crystal_audio.sh'))
+    inputs.file(file('scripts/generate_crystal_audio.py'))
     inputs.files(fileTree('src/main/resources/assets/orbital_events/sounds/crystalbloom') {
         include 'wake.ogg', 'bloom.ogg', 'resonance.ogg', 'shatter.ogg'
     })
