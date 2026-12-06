@@ -77,8 +77,6 @@ public final class CrystalSpireMesh {
 
         List<Vertex> vertices = new ArrayList<>(segments * 3 + 1);
         List<Integer> indices = new ArrayList<>(segments * 12);
-        int bottomStart = 0;
-        int topStart = segments;
         int apexIndex = segments * 2;
         for (int i = 0; i < segments; i++) {
             double angle = TAU * i / segments;
@@ -105,10 +103,10 @@ public final class CrystalSpireMesh {
 
         for (int i = 0; i < segments; i++) {
             int next = (i + 1) % segments;
-            int b0 = bottomStart + i * 2;
-            int t0 = topStart + i * 2;
-            int b1 = bottomStart + next * 2;
-            int t1 = topStart + next * 2;
+            int b0 = i * 2;
+            int t0 = i * 2 + 1;
+            int b1 = next * 2;
+            int t1 = next * 2 + 1;
             // Two smooth body triangles and one narrow tip triangle per segment.
             indices.add(b0); indices.add(b1); indices.add(t1);
             indices.add(b0); indices.add(t1); indices.add(t0);
