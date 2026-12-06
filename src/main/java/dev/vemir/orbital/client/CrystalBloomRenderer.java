@@ -34,11 +34,11 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 
 /**
- * Client-side solid-mesh renderer for Crystal Bloom.
+ * Client-side geometry renderer for Crystal Bloom.
  *
- * The primary render path is the original crystalbloom.wgsl ray-marched post pass,
- * composed with the original strike.wgsl helpers and the Minecraft depth adapter.
- * The older triangle renderer below remains only as a compatibility fallback.
+ * The active path submits textured 3D meshes and translucent fog through vanilla
+ * RenderTypes. The original WGSL ray-marched post pass is intentionally not invoked:
+ * its direct framebuffer/OpenGL management is not safe across shader-pack pipelines.
  */
 @EventBusSubscriber(modid = "orbital_events", value = Dist.CLIENT)
 public final class CrystalBloomRenderer {
@@ -70,11 +70,11 @@ public final class CrystalBloomRenderer {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        // Draw before the shader-pack composite/post chain. AFTER_LEVEL is too late
-        // for several deferred renderers (including shader-pack pipelines): they may
-        // already have composited or rebound the main target, causing custom geometry
-        // to bypass entity lighting, depth and transparency handling.
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        // This event contains translucent crystal meshes and fog sheets. NeoForge
+        // warns that AFTER_TRANSLUCENT_BLOCKS can mishandle translucency because
+        // terrain transparency sorting is still in progress; AFTER_PARTICLES is
+        // the intended stage for custom translucent world effects.
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
 
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
