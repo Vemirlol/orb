@@ -187,7 +187,9 @@ public final class CrystalBloomRenderer {
         }
 
         renderMotes(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
-        renderGlitter(poseStack, crystalConsumer, state, age, camera.x, camera.y, camera.z);
+        // The source glitter pass is five expanding spherical shells. The desired
+        // Crystal Bloom presentation keeps the actual spire debris but omits this
+        // decorative point-shell layer, which looked like particle spheres.
         buffers.endBatch(crystalRenderType);
 
         // Fog and ground effects share NeoForge's translucent particles target.
@@ -408,7 +410,16 @@ public final class CrystalBloomRenderer {
         int groundY = shockGroundY(minecraft, worldX, worldZ, state.targetY());
 
         // Pale cyan source palette; the leading crest approaches white.
-        double glow = Math.min(1.0, envelope * (0.16 + 0.92 * crest + 0.26 * Math.abs(wake)));
+        // Port the Orbital Railgun shockwave's inverse-distance light bands:
+        // 20 / |r - 50(t-.5)| and 5 / |r - 25(t-.5)|, with its source fade.
+        double travelTime = Math.max(0.0, age - CrystalBloomShockwave.START_TIME - 0.5);
+        double primaryError = Math.abs(radius - 50.0 * travelTime);
+        double secondaryError = Math.abs(radius - 25.0 * travelTime);
+        double railgunBand = 20.0 / (primaryError + 0.35)
+            + 5.0 / (secondaryError + 0.35);
+        double railgunGlow = Mth.clamp((float)(railgunBand * 0.20 * envelope), 0.0f, 1.0f);
+        double glow = Math.min(1.0, envelope * (0.12 + 0.42 * crest + 0.12 * Math.abs(wake))
+            + railgunGlow);
         int red = channel((float)(0.62 * glow + 0.28 * glow * crest));
         int green = channel((float)(0.93 * glow + 0.07 * glow * crest));
         int blue = channel((float)(0.93 * glow + 0.07 * glow * crest));
@@ -1015,22 +1026,26 @@ public final class CrystalBloomRenderer {
             double risingBand = Math.exp(-Math.pow((cy - riseCenter) / riseWidth, 2.0))
                 * (1.0 - smoothstep(0.82, 1.0, riseProgress));
             double verticalPulse = risingBand * (0.35 + 1.25 * resonance);
-            double wakeGlow = (0.3 + 0.7 * smoothstep(0.0, 1.6, elapsed)) * wake;
-            double lit = (0.12 + 0.9 * core * core + verticalPulse * (0.55 + core * 1.8))
-                * wakeGlow * (1.0 + 1.5 * resonance) + burst * 2.0;
-            double pathAbsorb = Math.exp(-Math.max(0.0, height - cy) / Math.max(1.0, height * 1.6) * 0.8);
-            double skyReflection = 0.035 + 0.12 * smoothstep(-0.12, 0.6, ny);
-            double groundReflection = 0.025 * (1.0 - smoothstep(-0.12, 0.02, ny));
-            double sunCatch = Math.pow(Math.max(0.0, nx * -0.42 + ny * 0.78 + nz * -0.46), 18.0) * 0.34;
-            double edge = fresnel * (0.45 + 1.35 * resonance);
-            double facet = 0.46 + 0.22 * Math.max(0.0, nx * -0.38 + ny * 0.82 + nz * -0.42)
-                + 0.025 * ((tri / 3 * 7) % 4);
+            // Keep the crystal visibly self-emissive throughout its growth.
+            // The previous core-only term left most side facets dark until the
+            // destruction flash, because the outer faces have almost no core value.
+            double wakeGlow = (0.78 + 0.22 * smoothstep(0.0, 1.6, elapsed)) * wake;
+            double lit = (0.72 + 1.05 * core * core
+                + verticalPulse * (0.75 + core * 2.0))
+                * wakeGlow * (1.0 + 1.25 * resonance) + burst * 2.0;
+            double pathAbsorb = Math.exp(-Math.max(0.0, height - cy) / Math.max(1.0, height * 2.2) * 0.45);
+            double skyReflection = 0.08 + 0.18 * smoothstep(-0.12, 0.6, ny);
+            double groundReflection = 0.06 * (1.0 - smoothstep(-0.12, 0.02, ny));
+            double sunCatch = Math.pow(Math.max(0.0, nx * -0.42 + ny * 0.78 + nz * -0.46), 18.0) * 0.48;
+            double edge = fresnel * (0.72 + 1.65 * resonance);
+            double facet = 0.58 + 0.26 * Math.max(0.0, nx * -0.38 + ny * 0.82 + nz * -0.42)
+                + 0.035 * ((tri / 3 * 7) % 4);
 
             float[] color = new float[3];
             for (int channel = 0; channel < 3; channel++) {
                 double env = skyReflection + groundReflection + sunCatch;
-                double crystal = base[channel] * lit * 1.55 * pathAbsorb;
-                double edgeLight = base[channel] * edge;
+                double crystal = base[channel] * lit * 2.05 * pathAbsorb;
+                double edgeLight = base[channel] * edge * 1.15;
                 color[channel] = (float)Math.min(1.0, (env * 0.55 + crystal + edgeLight) * facet);
             }
             putTextured(out, pose, a, color, uvRadius, uvMinY, uvMaxY);
