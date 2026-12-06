@@ -108,9 +108,9 @@ public final class CrystalSpireMesh {
             int b1 = next * 2;
             int t1 = next * 2 + 1;
             // Two smooth body triangles and one narrow tip triangle per segment.
-            indices.add(b0); indices.add(b1); indices.add(t1);
-            indices.add(b0); indices.add(t1); indices.add(t0);
-            indices.add(t0); indices.add(t1); indices.add(apexIndex);
+            indices.add(b0); indices.add(t1); indices.add(b1);
+            indices.add(b0); indices.add(t0); indices.add(t1);
+            indices.add(t0); indices.add(apexIndex); indices.add(t1);
         }
         int[] indexArray = new int[indices.size()];
         for (int i = 0; i < indexArray.length; i++) indexArray[i] = indices.get(i);
