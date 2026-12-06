@@ -381,7 +381,8 @@ final class CrystalBloomPostShader {
         // `age` already includes the partial tick for the mesh fallback, so passing it here double-counts it.
         double wholeTickAge = (minecraft.level.getGameTime() - state.startGameTime()) / 20.0;
         put4(frame, state.targetX(), state.targetY(), state.targetZ(), wholeTickAge);
-        put4(frame, state.targetX(), state.targetZ(), 0.0, 7.0);
+        // Original lib.rs sends the hit block centre here, not the precise ray-hit point.
+        put4(frame, state.x() + 0.5, state.z() + 0.5, 0.0, 7.0);
         put4(frame, state.shaderSeed(), 1.0, 0.0, state.y());
         // Original render.set-params[14]: 0 while terrain is enabled; this is
         // the time of the latest landed piece, not the strike clock. The native
