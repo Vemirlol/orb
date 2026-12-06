@@ -78,12 +78,6 @@ def synth(kind, duration, out_path):
             elif kind == "shatter":
                 value += 0.36*math.sin(TAU*(38+10*math.sin(t*0.4))*t)*math.exp(-t*0.24)
                 value += 0.13*hiss*math.exp(-t*0.65)
-                for j, (when, amp, freq) in enumerate(peaks):
-                    dt = t-when
-                    if dt >= 0:
-                        decay = math.exp(-dt*(2.0 if j < 2 else 1.25))
-                        sweep = freq*(1.0 + 0.20*math.exp(-dt*3.0))
-                        value += amp*0.18*decay*math.sin(TAU*sweep*dt)
                 value *= 1.0 - smooth(duration-2.0,duration,t)
 
             elif kind.startswith("punch"):
