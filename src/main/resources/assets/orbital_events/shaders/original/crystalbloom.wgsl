@@ -898,7 +898,7 @@ fn crystal_bloom(in: StageIn) -> vec4<f32> {
             gnoise2(uv * vec2<f32>(86.0, 38.0) + vec2<f32>(31.0 - time * 0.55, -time * 3.1))
         ) - 0.5;
         let shimmer = 0.5 + 0.5 * sin(time * pulse_f * 6.0 + sh * 0.7);
-        off = off + hw * 0.010 * saturate(sh) * res * shimmer * k;
+        off = off + hw * 0.022 * saturate(sh) * res * shimmer * k;
     }
     if (det && dt < 4.0 && pT.z > 0.0) {
         let rs = CB_SHOCK_V * dt;
@@ -1245,13 +1245,13 @@ fn crystal_bloom(in: StageIn) -> vec4<f32> {
             let closest = base.xy + axis2 * along;
             let screenDelta = (uv - closest) * vec2<f32>(aspect, 1.0);
             let projectedHeight = sqrt(axisLen2);
-            let auraWidth = clamp(projectedHeight * 0.055, 0.0018, 0.018);
+            let auraWidth = clamp(projectedHeight * 0.095, 0.0035, 0.038);
             let aura = exp(-dot(screenDelta, screenDelta) / (auraWidth * auraWidth));
             let innerAura = exp(-dot(screenDelta, screenDelta) / (auraWidth * auraWidth * 0.12));
             let pulse = 0.78 + 0.22 * sin(time * (2.0 + f32(j) * 0.07) + f32(j) * 1.7);
-            let strength = lp[j].w * (0.16 + 0.22 * res) * pulse * k;
+            let strength = lp[j].w * (0.72 + 0.35 * res) * pulse * k;
             add = add + lc[j] * aura * strength;
-            add = add + mix(lc[j], vec3<f32>(1.0), 0.62) * innerAura * strength * 0.34;
+            add = add + mix(lc[j], vec3<f32>(1.0), 0.72) * innerAura * strength * 0.58;
         }
     }
 
