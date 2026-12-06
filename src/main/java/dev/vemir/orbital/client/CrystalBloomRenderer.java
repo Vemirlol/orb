@@ -186,7 +186,7 @@ public final class CrystalBloomRenderer {
             writeCrystalMesh(minecraft, crystalConsumer, poseStack.last(), mesh, form.hue(), elapsed,
                 spire.x(), spire.z(), grownHeight, state.targetX() + spire.x(),
                 state.targetY(), state.targetZ() + spire.z(),
-                camera.x, camera.y, camera.z, elapsed);
+                camera.x, camera.y, camera.z, effectAge);
             poseStack.popPose();
         }
             // Orbiters use the original 0..22s shader clock, not the delayed event clock.
@@ -208,6 +208,8 @@ public final class CrystalBloomRenderer {
         VertexConsumer fogConsumer = buffers.getBuffer(fogRenderType);
         renderCrystalFog(minecraft, poseStack, fogConsumer, state, age,
             camera.x, camera.y, camera.z);
+        renderCrystalAura(poseStack, fogConsumer, state, age, camera.x, camera.y, camera.z);
+        renderShockDome(fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
         renderShockwave(minecraft, fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
         renderFissures(minecraft, fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
         renderCraterLining(minecraft, fogConsumer, poseStack.last(), state, effectAge, camera.x, camera.y, camera.z);
@@ -261,6 +263,54 @@ public final class CrystalBloomRenderer {
             poseStack.translate(dx, groundY + 0.18 - cameraY, dz);
             fogQuad(out, poseStack.last(), radius, radius, 0.0, true,
                 red, green, blue, groundAlpha);
+            poseStack.popPose();
+        }
+    }
+
+    /** Strong, shader-independent emissive aura around every growing spire. */
+    private static void renderCrystalAura(PoseStack poseStack, VertexConsumer out,
+                                          EventSyncPayload state, double age,
+                                          double cameraX, double cameraY, double cameraZ) {
+        if (age < 2.0 || age >= 70.0) return;
+        double eventFade = 1.0 - smoothstep(68.0, 70.0, age);
+        double resonance = smoothstep(14.0, 21.5, age - 48.0);
+        for (CrystalBloomGeometry.Spire spire : CrystalBloomGeometry.layout(state.shaderSeed())) {
+            double elapsed = age - spire.startsAt();
+            if (elapsed <= 0.0) continue;
+            CrystalBloomGeometry.Growth growth =
+                CrystalBloomGeometry.growth(spire.index(), elapsed, spire.height());
+            double height = spire.height() * growth.heightFraction();
+            if (height < 1.0) continue;
+            CrystalBloomGeometry.SpireForm form =
+                CrystalBloomGeometry.form(spire.index(), state.shaderSeed());
+            double dx = state.targetX() + spire.x() - cameraX;
+            double dz = state.targetZ() + spire.z() - cameraZ;
+            if (dx * dx + dz * dz > 220.0 * 220.0) continue;
+            float[] hue = hueColor(form.hue() + age * 0.012);
+            double strength = smoothstep(0.25, 1.6, elapsed) * eventFade;
+            int alpha = channel((float)((0.30 + 0.24 * resonance) * strength));
+            if (alpha < 3) continue;
+            double radius = Math.max(1.8, form.radius() * 1.48);
+            poseStack.pushPose();
+            poseStack.translate(dx, state.targetY() - cameraY, dz);
+            final int segments = 48;
+            for (int i = 0; i < segments; i++) {
+                double a0 = i * Math.PI * 2.0 / segments;
+                double a1 = (i + 1) * Math.PI * 2.0 / segments;
+                double x0 = Math.cos(a0) * radius, z0 = Math.sin(a0) * radius;
+                double x1 = Math.cos(a1) * radius, z1 = Math.sin(a1) * radius;
+                float u0 = (float)i / segments, u1 = (float)(i + 1) / segments;
+                fogVertex(out, poseStack.last(), x0, 0.0, z0, u0, 1.0f,
+                    channel(hue[0]), channel(hue[1]), channel(hue[2]), alpha, (float)Math.cos(a0), 0.0f, (float)Math.sin(a0));
+                fogVertex(out, poseStack.last(), x1, 0.0, z1, u1, 1.0f,
+                    channel(hue[0]), channel(hue[1]), channel(hue[2]), alpha, (float)Math.cos(a1), 0.0f, (float)Math.sin(a1));
+                fogVertex(out, poseStack.last(), x1, height, z1, u1, 0.0f,
+                    255, 245, 255, alpha, (float)Math.cos(a1), 0.0f, (float)Math.sin(a1));
+                fogVertex(out, poseStack.last(), x0, height, z0, u0, 0.0f,
+                    255, 245, 255, alpha, (float)Math.cos(a0), 0.0f, (float)Math.sin(a0));
+            }
+            fogQuad(out, poseStack.last(), radius * 1.35, radius * 1.35, 0.0, true,
+                channel(hue[0]), channel(hue[1]), channel(hue[2]), Math.min(150, alpha + 55));
             poseStack.popPose();
         }
     }
@@ -509,6 +559,53 @@ public final class CrystalBloomRenderer {
     }
 
     /** Nine source-shaped fissures, rendered as tapered, wandering solid ribbons rather than particles. */
+    /** Expanding double-sided pressure dome and initial flash; works without WGSL. */
+    private static void renderShockDome(VertexConsumer out, PoseStack.Pose pose,
+                                        EventSyncPayload state, double age,
+                                        double cameraX, double cameraY, double cameraZ) {
+        double dt = age - 22.0;
+        if (dt < 0.0 || dt > 6.0) return;
+        double flashRadius = 28.0 + 520.0 * Math.min(dt, 0.65);
+        double flashAlpha = 0.42 * Math.exp(-dt * 4.2);
+        double domeRadius = 42.0 + 275.0 * (1.0 - Math.exp(-dt * 1.05));
+        double domeAlpha = 0.28 * Math.exp(-dt * 0.34);
+        double cx = state.targetX() - cameraX;
+        double cy = state.targetY() + 38.0 - cameraY;
+        double cz = state.targetZ() - cameraZ;
+        final int longitude = 48, latitude = 20;
+        for (int layer = 0; layer < 2; layer++) {
+            double radius = layer == 0 ? flashRadius : domeRadius;
+            double opacity = layer == 0 ? flashAlpha : domeAlpha;
+            if (opacity < 0.008) continue;
+            int r = layer == 0 ? 255 : 130;
+            int g = layer == 0 ? 250 : 225;
+            int b = 255;
+            int alpha = channel((float)opacity);
+            for (int lat = 0; lat < latitude; lat++) {
+                double p0 = -Math.PI / 2.0 + Math.PI * lat / latitude;
+                double p1 = -Math.PI / 2.0 + Math.PI * (lat + 1) / latitude;
+                for (int lon = 0; lon < longitude; lon++) {
+                    double t0 = Math.PI * 2.0 * lon / longitude;
+                    double t1 = Math.PI * 2.0 * (lon + 1) / longitude;
+                    double x00 = Math.cos(p0) * Math.cos(t0), y00 = Math.sin(p0), z00 = Math.cos(p0) * Math.sin(t0);
+                    double x10 = Math.cos(p0) * Math.cos(t1), y10 = Math.sin(p0), z10 = Math.cos(p0) * Math.sin(t1);
+                    double x11 = Math.cos(p1) * Math.cos(t1), y11 = Math.sin(p1), z11 = Math.cos(p1) * Math.sin(t1);
+                    double x01 = Math.cos(p1) * Math.cos(t0), y01 = Math.sin(p1), z01 = Math.cos(p1) * Math.sin(t0);
+                    for (int side = 0; side < 2; side++) {
+                        double[][] v = side == 0
+                            ? new double[][]{{x00,y00,z00},{x10,y10,z10},{x11,y11,z11},{x01,y01,z01}}
+                            : new double[][]{{x01,y01,z01},{x11,y11,z11},{x10,y10,z10},{x00,y00,z00}};
+                        for (double[] q : v) {
+                            fogVertex(out, pose, cx + q[0] * radius, cy + q[1] * radius, cz + q[2] * radius,
+                                (float)(q[0] * 0.5 + 0.5), (float)(q[1] * 0.5 + 0.5),
+                                r, g, b, alpha, (float)q[0], (float)q[1], (float)q[2]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static void renderFissures(Minecraft minecraft, VertexConsumer out,
                                        PoseStack.Pose pose, EventSyncPayload state, double age,
                                        double cameraX, double cameraY, double cameraZ) {
