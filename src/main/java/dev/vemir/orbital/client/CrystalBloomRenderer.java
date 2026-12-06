@@ -533,6 +533,7 @@ public final class CrystalBloomRenderer {
         out.addVertex(pose, (float)x, (float)y, (float)z)
             .setColor(red, green, blue, 255)
             .setUv(0.5f, 0.5f)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
             .setLight(LightTexture.FULL_BRIGHT)
             .setNormal(pose, 0.0f, 1.0f, 0.0f);
     }
@@ -1080,8 +1081,7 @@ public final class CrystalBloomRenderer {
         int r = channel(hue[0] * vertex.r() * facet);
         int g = channel(hue[1] * vertex.g() * facet);
         int b = channel(hue[2] * vertex.b() * facet);
-        // DEBUG_QUADS is the vanilla POSITION_COLOR pipeline; mesh normals are retained
-        // in the geometry for the later lit-material pipeline, not submitted to this format.
+        // Legacy untextured mesh writer; retained for the separate opaque/debug geometry path.
         out.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
             .setColor(r, g, b, 255);
     }
