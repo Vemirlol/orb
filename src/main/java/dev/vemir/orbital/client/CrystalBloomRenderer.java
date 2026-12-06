@@ -353,7 +353,8 @@ public final class CrystalBloomRenderer {
             double width = widths[wave];
             if (frontRadius < 0.5 || Math.abs(cameraRadius - frontRadius) > 180.0 + width) continue;
 
-            double envelope = Math.exp(-travelTime * 0.075) * strengths[wave];
+            double sourceFade = Mth.clamp((float)(3.0 / travelTime - 0.375), 0.0f, 1.0f);
+            double envelope = sourceFade * strengths[wave];
             for (int segment = 0; segment < angularSegments; segment++) {
                 double a0 = segment * Math.PI * 2.0 / angularSegments;
                 double a1 = (segment + 1) * Math.PI * 2.0 / angularSegments;
