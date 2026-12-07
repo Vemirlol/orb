@@ -2,9 +2,6 @@ name: Build THOM Voxy Compatibility
 on:
   push:
     branches: [fix/thom-voxy-compatibility]
-    paths:
-      - 'compat/thom-voxy-fix/**'
-      - '.github/workflows/build-thom-voxy-fix.yml'
   workflow_dispatch:
 
 permissions:
