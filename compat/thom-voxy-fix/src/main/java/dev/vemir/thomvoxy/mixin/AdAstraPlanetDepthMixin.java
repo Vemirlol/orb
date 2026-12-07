@@ -18,7 +18,6 @@ import java.util.Set;
 @Pseudo
 @Mixin(targets = "earth.terrarium.adastra.client.dimension.ModSkyRenderer", remap = false)
 public abstract class AdAstraPlanetDepthMixin {
-    // ResourceLocation paths do not include the .png extension.
     @Unique
     private static final Set<String> THOMVOXY$PLANET_TEXTURES = Set.of(
         "earth", "moon", "mars", "venus", "mercury",
@@ -34,7 +33,12 @@ public abstract class AdAstraPlanetDepthMixin {
         Vec3 globalRotation, float scale, ResourceLocation texture,
         boolean blend, CallbackInfo ci
     ) {
-        if (!thomvoxy$isPlanetTexture(texture) || !thomvoxy$isShaderPackActive()) return;
+        boolean shaderPackActive = thomvoxy$isShaderPackActive();
+        System.out.println("[THOM-VOXY-DIAG] Ad Astra sky quad reached: texture="
+            + texture + ", planet=" + thomvoxy$isPlanetTexture(texture)
+            + ", irisShaderPack=" + shaderPackActive
+            + ", depthMask=" + GL11C.glGetBoolean(GL11C.GL_DEPTH_WRITEMASK));
+        if (!thomvoxy$isPlanetTexture(texture) || !shaderPackActive) return;
         this.thomvoxy$previousDepthMask = GL11C.glGetBoolean(GL11C.GL_DEPTH_WRITEMASK);
         this.thomvoxy$changedDepthMask = true;
         RenderSystem.depthMask(true);
