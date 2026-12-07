@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.vemir.thomvoxy.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "VoxyRenderSystemMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
