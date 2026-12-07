@@ -6,7 +6,7 @@ license="MIT"
 modId="thom_voxy_fix"
 version="${mod_version}"
 displayName="The Heart of Magic - Voxy Compatibility"
-description="Restores a valid Minecraft render target before Voxy's opaque rendering pass when the default framebuffer is bound."
+description="Fixes a Voxy framebuffer crash and preserves Ad Astra planet billboards against distant terrain rendering with Iris shaders."
 
 [[dependencies.thom_voxy_fix]]
 modId="neoforge"
@@ -26,6 +26,13 @@ side="CLIENT"
 modId="voxy"
 type="optional"
 versionRange="[0.6.0,0.7.0)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.thom_voxy_fix]]
+modId="ad_astra"
+type="optional"
+versionRange="[1.16.26,)"
 ordering="AFTER"
 side="CLIENT"
 
