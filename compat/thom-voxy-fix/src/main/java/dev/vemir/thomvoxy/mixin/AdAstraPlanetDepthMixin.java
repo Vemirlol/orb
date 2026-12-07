@@ -49,7 +49,7 @@ public abstract class AdAstraPlanetDepthMixin {
         boolean blend,
         CallbackInfo ci
     ) {
-        if (!thomvoxy$isPlanetTexture(texture)) {
+        if (!thomvoxy$isPlanetTexture(texture) || !thomvoxy$isShaderPackActive()) {
             return;
         }
 
@@ -76,6 +76,17 @@ public abstract class AdAstraPlanetDepthMixin {
     }
 
     @Unique
+    @Unique
+    private static boolean thomvoxy$isShaderPackActive() {
+        try {
+            Class<?> irisApi = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object instance = irisApi.getMethod("getInstance").invoke(null);
+            return Boolean.TRUE.equals(irisApi.getMethod("isShaderPackInUse").invoke(instance));
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return false;
+        }
+    }
+
     @Unique
     private static boolean thomvoxy$isPlanetTexture(ResourceLocation texture) {
         if (!"ad_astra".equals(texture.getNamespace())) {
