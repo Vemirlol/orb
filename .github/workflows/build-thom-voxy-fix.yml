@@ -1,0 +1,33 @@
+name: Build THOM Voxy Compatibility
+on:
+  push:
+    branches: [fix/thom-voxy-compatibility]
+    paths:
+      - 'compat/thom-voxy-fix/**'
+      - '.github/workflows/build-thom-voxy-fix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build compatibility mod
+        run: gradle -p compat/thom-voxy-fix build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thom-voxy-fix-neoforge-1.21.1
+          path: compat/thom-voxy-fix/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
