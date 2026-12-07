@@ -27,12 +27,7 @@ public abstract class VoxyRenderSystemMixin {
         cancellable = true,
         remap = false
     )
-    private void thomvoxy$restoreMainFramebuffer(
-        @Coerce Object viewport,
-        int sourceDepthTexture,
-        int sourceColourTexture,
-        CallbackInfo ci
-    ) {
+    private void thomvoxy$restoreMainFramebuffer(@Coerce Object viewport, CallbackInfo ci) {
         if (GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING) != 0) {
             return;
         }
