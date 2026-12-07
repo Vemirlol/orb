@@ -76,6 +76,7 @@ public abstract class AdAstraPlanetDepthMixin {
     }
 
     @Unique
+    @Unique
     private static boolean thomvoxy$isPlanetTexture(ResourceLocation texture) {
         if (!"ad_astra".equals(texture.getNamespace())) {
             return false;
