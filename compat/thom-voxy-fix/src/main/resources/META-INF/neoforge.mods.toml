@@ -32,7 +32,7 @@ side="CLIENT"
 [[dependencies.thom_voxy_fix]]
 modId="ad_astra"
 type="optional"
-versionRange="[1.16.26,)"
+versionRange="[1.16.26,1.17)"
 ordering="AFTER"
 side="CLIENT"
 
