@@ -1,0 +1,34 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="thom_voxy_fix"
+version="${mod_version}"
+displayName="The Heart of Magic - Voxy Compatibility"
+description="Restores a valid Minecraft render target before Voxy's opaque rendering pass when the default framebuffer is bound."
+
+[[dependencies.thom_voxy_fix]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.thom_voxy_fix]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.thom_voxy_fix]]
+modId="voxy"
+type="optional"
+versionRange="[0.6.0,0.7.0)"
+ordering="AFTER"
+side="CLIENT"
+
+[[mixins]]
+config="thom_voxy_fix.mixins.json"
+requiredMods=["voxy"]
