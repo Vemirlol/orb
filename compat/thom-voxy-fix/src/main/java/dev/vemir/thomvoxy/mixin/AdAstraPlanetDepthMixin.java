@@ -27,6 +27,12 @@ import java.util.Set;
 @Mixin(targets = "earth.terrarium.adastra.client.dimension.ModSkyRenderer", remap = false)
 public abstract class AdAstraPlanetDepthMixin {
     @Unique
+    private static final Set<String> THOMVOXY$PLANET_TEXTURES = Set.of(
+        "earth.png", "moon.png", "mars.png", "venus.png", "mercury.png",
+        "glacio.png", "phobos.png", "deimos.png", "vicinus.png"
+    );
+
+    @Unique
     private boolean thomvoxy$previousDepthMask;
 
     @Unique
@@ -81,16 +87,6 @@ public abstract class AdAstraPlanetDepthMixin {
         }
 
         String file = path.substring(path.lastIndexOf('/') + 1);
-        return Set.of(
-            "earth.png",
-            "moon.png",
-            "mars.png",
-            "venus.png",
-            "mercury.png",
-            "glacio.png",
-            "phobos.png",
-            "deimos.png",
-            "vicinus.png"
-        ).contains(file);
+        return THOMVOXY$PLANET_TEXTURES.contains(file);
     }
 }
