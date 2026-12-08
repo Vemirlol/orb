@@ -1,0 +1,33 @@
+name: Build End Jump Pearl JAR
+
+on:
+  push:
+    branches: [build/end-jump-pearl]
+    paths:
+      - 'end-jump-pearl/**'
+      - '.github/workflows/build-end-jump-pearl.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build mod JAR
+        run: gradle -p end-jump-pearl build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EndJumpPearl-NeoForge-1.21.1
+          path: end-jump-pearl/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
