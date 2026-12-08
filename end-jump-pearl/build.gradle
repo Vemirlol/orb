@@ -33,6 +33,7 @@ repositories {
 
 // Explicitly package the NeoForge mod descriptor in the final JAR.
 tasks.named('jar') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from('src/main/resources/META-INF/neoforge.mods.toml') {
         into 'META-INF'
     }
