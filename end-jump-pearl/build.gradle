@@ -30,3 +30,35 @@ neoForge {
 repositories {
     mavenCentral()
 }
+
+// Explicitly package the NeoForge mod descriptor in the final JAR.
+tasks.named('jar') {
+    from('src/main/resources/META-INF/neoforge.mods.toml') {
+        into 'META-INF'
+    }
+}
+
+tasks.register('verifyModJar') {
+    dependsOn tasks.named('jar')
+    doLast {
+        def archive = tasks.named('jar').get().archiveFile.get().asFile
+        def zip = new java.util.zip.ZipFile(archive)
+        try {
+            if (zip.getEntry('META-INF/neoforge.mods.toml') == null) {
+                throw new GradleException('JAR is missing META-INF/neoforge.mods.toml')
+            }
+            if (zip.getEntry('ru/openai/endjumppearl/EndJumpPearl.class') == null) {
+                throw new GradleException('JAR is missing the mod entrypoint class')
+            }
+            if (zip.getEntry('data/endjumppearl/recipes/end_jump.json') == null) {
+                throw new GradleException('JAR is missing the crafting recipe')
+            }
+        } finally {
+            zip.close()
+        }
+    }
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('verifyModJar')
+}
