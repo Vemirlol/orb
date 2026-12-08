@@ -1,0 +1,32 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.107'
+}
+
+group = 'ru.openai'
+version = '1.0.0'
+
+base {
+    archivesName = 'EndJumpPearl-NeoForge-1.21.1'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = '21.1.172'
+
+    runs {
+        client { client() }
+        server { server() }
+    }
+
+    mods {
+        endjumppearl {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+}
