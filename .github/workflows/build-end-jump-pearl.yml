@@ -6,6 +6,7 @@ on:
     paths:
       - 'end-jump-pearl/**'
       - '.github/workflows/build-end-jump-pearl.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
