@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="endjumppearl"
+version="1.0.0"
+displayName="End Jump Pearl"
+authors="OpenAI"
+description='''Adds an item crafted from four Ender Pearls. Use it to teleport to the End at 4000 100 4000 and gain 10 seconds of Levitation.'''
+
+[[dependencies.endjumppearl]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,22)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.endjumppearl]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"
